@@ -1,0 +1,133 @@
+using Serilog;
+using UbuhlebethuConnectPro.WebApp.ApiClient;
+using UbuhlebethuConnectPro.WebApp.Filters;
+using UbuhlebethuConnectPro.WebApp.Handlers;
+using UbuhlebethuConnectPro.WebApp.Middleware;
+using Microsoft.AspNetCore.Authentication.Cookies;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Serilog bootstrap logger (before host is built)
+// ─────────────────────────────────────────────────────────────────────────────
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .CreateBootstrapLogger();
+
+try
+{
+    var builder = WebApplication.CreateBuilder(args);
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Serilog
+    // ─────────────────────────────────────────────────────────────────────────
+    builder.Host.UseSerilog((ctx, lc) => lc
+        .ReadFrom.Configuration(ctx.Configuration)
+        .WriteTo.Console()
+        .WriteTo.File("logs/webapp-.log", rollingInterval: RollingInterval.Day));
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Standard Cookie Authentication
+    // ─────────────────────────────────────────────────────────────────────────
+    builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+        .AddCookie(options => {
+            options.LoginPath = "/Account/Login";
+            options.AccessDeniedPath = "/Account/AccessDenied";
+            options.SlidingExpiration = true;
+            options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        });
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Session (needed for JWT storage in the webapp)
+    // ─────────────────────────────────────────────────────────────────────────
+    builder.Services.AddDistributedMemoryCache();
+    builder.Services.AddSession(options =>
+    {
+        options.IdleTimeout = TimeSpan.FromHours(8);
+        options.Cookie.HttpOnly = true;
+        options.Cookie.IsEssential = true;
+    });
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // HTTP context accessor (needed by JwtHandler)
+    // ─────────────────────────────────────────────────────────────────────────
+    builder.Services.AddHttpContextAccessor();
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // JwtHandler (DelegatingHandler) – scoped
+    // ─────────────────────────────────────────────────────────────────────────
+    builder.Services.AddScoped<JwtHandler>();
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Typed HttpClient for ConnectProApiClient with JwtHandler middleware
+    // ─────────────────────────────────────────────────────────────────────────
+    var apiBaseUrl = builder.Configuration["Api:BaseUrl"] ?? "http://localhost:5000";
+    builder.Services.AddHttpClient<IConnectProApiClient, ConnectProApiClient>(client =>
+    {
+        client.BaseAddress = new Uri(apiBaseUrl);
+    })
+    .AddHttpMessageHandler<JwtHandler>();
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // MVC + RequireMfaSetupFilter
+    // ─────────────────────────────────────────────────────────────────────────
+    // builder.Services.AddScoped<RequireMfaSetupFilter>();
+
+    builder.Services.AddControllersWithViews(options =>
+    {
+        // options.Filters.AddService<RequireMfaSetupFilter>();
+        options.Filters.Add<DynamicRoleRefreshFilter>();
+    });
+
+    builder.Services.Configure<UbuhlebethuConnectPro.WebApp.Options.GeminiOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.WebApp.Options.GeminiOptions.Section));
+    builder.Services.Configure<UbuhlebethuConnectPro.WebApp.Options.GroqOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.WebApp.Options.GroqOptions.Section));
+    builder.Services.Configure<UbuhlebethuConnectPro.WebApp.Options.NvidiaOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.WebApp.Options.NvidiaOptions.Section));
+    
+    builder.Services.AddHttpClient<UbuhlebethuConnectPro.WebApp.Services.AI.GeminiAIService>();
+    builder.Services.AddHttpClient<UbuhlebethuConnectPro.WebApp.Services.AI.GroqAIService>();
+    builder.Services.AddHttpClient<UbuhlebethuConnectPro.WebApp.Services.AI.NvidiaAIService>();
+    builder.Services.AddScoped<UbuhlebethuConnectPro.WebApp.Services.AI.IAIService, UbuhlebethuConnectPro.WebApp.Services.AI.CompositeAIService>();
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Build the application
+    // ─────────────────────────────────────────────────────────────────────────
+    var app = builder.Build();
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Middleware pipeline
+    // ─────────────────────────────────────────────────────────────────────────
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseExceptionHandler("/Account/Error");
+        app.UseHsts();
+    }
+
+    app.UseMiddleware<GlobalExceptionMiddleware>();
+
+    app.UseHttpsRedirection();
+    app.UseStaticFiles();
+
+    app.UseRouting();
+
+    app.UseSession();
+
+    app.UseAuthentication();
+    app.UseAuthorization();
+
+    app.MapControllerRoute(
+        name: "default",
+        pattern: "{controller=Dashboard}/{action=Index}/{id?}");
+
+    app.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Application terminated unexpectedly");
+}
+finally
+{
+    Log.CloseAndFlush();
+}
+
+namespace UbuhlebethuConnectPro.WebApp 
+{ 
+    public partial class WebAppProgram { } 
+}

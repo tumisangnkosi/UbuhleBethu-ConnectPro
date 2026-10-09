@@ -1,0 +1,183 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using UbuhlebethuConnectPro.Core.Models.DTOs;
+using UbuhlebethuConnectPro.WebApp.Models.DTOs;
+
+namespace UbuhlebethuConnectPro.WebApp.ApiClient
+{
+    // ─────────────────────────────────────────────────────────────────────────
+    // DTOs used by the API client
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public class UserDto
+    {
+        public string Id { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public IList<string> Roles { get; set; } = new List<string>();
+        public bool IsLockedOut { get; set; }
+        public DateTimeOffset? LockoutEnd { get; set; }
+    }
+
+    public class AuditLogDto
+    {
+        public int Id { get; set; }
+        public string ActionType { get; set; } = string.Empty;
+        public string PerformedBy { get; set; } = string.Empty;
+        public string TargetUserId { get; set; } = string.Empty;
+        public string? Reason { get; set; }
+        public string? Details { get; set; }
+        public DateTime Timestamp { get; set; }
+    }
+
+    public class AuditLogsListDto
+    {
+        public IList<AuditLogDto> Items { get; set; } = new List<AuditLogDto>();
+        public int Page { get; set; }
+        public int PageSize { get; set; }
+        public int TotalPages { get; set; }
+        public int TotalCount { get; set; }
+        public string? Query { get; set; }
+    }
+
+    public class DeactivateRequest
+    {
+        public string? Reason { get; set; }
+    }
+
+    public class ReactivateRequest
+    {
+        public string? Reason { get; set; }
+    }
+
+    /// <summary>Minimal stub for QuoteDto returned by the API.</summary>
+    public class QuoteDto
+    {
+        public Guid Id { get; set; }
+        public string Reference { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public string ClientName { get; set; } = string.Empty;
+        public string ProjectType { get; set; } = string.Empty;
+        public string SiteLocation { get; set; } = string.Empty;
+        public string? ProjectDescription { get; set; }
+        public decimal EstimatedBudget { get; set; }
+        public DateTime RequestDate { get; set; }
+        public bool IsPaid { get; set; }
+        public string Email { get; set; } = string.Empty;
+        public string Phone { get; set; } = string.Empty;
+        public string CreatedBy { get; set; } = string.Empty;
+        public Guid? InvoiceId { get; set; }
+    }
+
+    /// <summary>Minimal stub for creating a quote via the API.</summary>
+    public class QuoteDtoForCreation
+    {
+        public string ClientName { get; set; } = string.Empty;
+        public string? Email { get; set; }
+        public string? Phone { get; set; }
+        public string ProjectType { get; set; } = string.Empty;
+        public string SiteLocation { get; set; } = string.Empty;
+        public string? ProjectDescription { get; set; }
+        public decimal EstimatedBudget { get; set; }
+        public decimal Budget { get; set; }
+    }
+
+    /// <summary>Invoice DTO returned by the API for preview/download.</summary>
+    public class InvoiceDto
+    {
+        public Guid Id { get; set; }
+        public Guid QuoteRequestId { get; set; }
+        public decimal Amount { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public bool IsPaid { get; set; }
+        public string QuoteProjectDescription { get; set; } = string.Empty;
+        public string QuoteClientName { get; set; } = string.Empty;
+        public string QuoteReference { get; set; } = string.Empty;
+        public string QuoteSiteLocation { get; set; } = string.Empty;
+        public string QuoteProjectType { get; set; } = string.Empty;
+    }
+
+    public class NotificationDto
+    {
+        public Guid Id { get; set; }
+        public string UserId { get; set; } = string.Empty;
+        public string Message { get; set; } = string.Empty;
+        public bool IsRead { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+
+    public class UpdateUserRolesRequest
+    {
+        public List<string> Roles { get; set; } = new List<string>();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Interface
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public class CreateUserRequest
+    {
+        public string UserName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+
+    public class UpdateUserRequest
+    {
+        public string? UserName { get; set; }
+        public string? Email { get; set; }
+    }
+
+    public class ResetPasswordRequest
+    {
+        public string? Reason { get; set; }
+    }
+
+    public class ChangePasswordRequest
+    {
+        public string CurrentPassword { get; set; } = string.Empty;
+        public string NewPassword { get; set; } = string.Empty;
+    }
+
+    public class MessageResponse
+    {
+        public string Message { get; set; } = string.Empty;
+    }
+
+    public interface IConnectProApiClient
+    {
+        Task<LoginResponse?> LoginAsync(LoginRequest request);
+        Task<RefreshResponse> RefreshAsync(RefreshRequest request);
+        Task<List<QuoteDto>> GetQuotesAsync();
+        Task<QuoteDto?> GetQuoteAsync(Guid id);
+        Task<QuoteDto> CreateQuoteAsync(QuoteDtoForCreation quoteDto);
+        Task<List<QuoteDto>> GetPendingQuotesAsync();
+        Task<QuoteDto> GenerateDraftEstimateAsync(Guid id);
+        Task<QuoteDto> ApproveQuoteAsync(Guid id);
+        Task<string> SendInvoiceAsync(Guid id);
+        Task<List<UserDto>> GetUsersAsync(string? search = null, string? role = null, int page = 1, int pageSize = 20);
+        Task<UserDto> GetUserAsync(string id);
+        Task<UserDto> CreateUserAsync(CreateUserRequest request);
+        Task<UserDto> UpdateUserAsync(string id, UpdateUserRequest request);
+        Task<string> ResetPasswordAsync(string id, ResetPasswordRequest request);
+        Task ChangePasswordAsync(string id, ChangePasswordRequest request);
+        Task DeactivateUserAsync(string id, DeactivateRequest request);
+        Task ReactivateUserAsync(string id, ReactivateRequest request);
+        Task<AuditLogsListDto> GetAuditLogsAsync(string? q = null, int page = 1, int pageSize = 20);
+        Task<AuditLogsListDto> GetAuditLogsByUserIdAsync(string userId, int page = 1, int pageSize = 20);
+        Task<FileContentResult> ExportAuditLogsAsync(string? q = null);
+        Task<InvoiceDto> GetInvoice(Guid id);
+        Task<FileContentResult> GetInvoiceHtml(Guid id);
+        Task<ManagerDashboardViewModel> GetDashboardStats();
+
+        // New methods for Pure Frontend
+        Task<List<string>> GetUserRolesAsync(string id);
+        Task UpdateUserRolesAsync(string id, UpdateUserRolesRequest request);
+        Task<List<UbuhlebethuConnectPro.WebApp.Models.Job>> GetJobsAsync();
+        Task<List<UbuhlebethuConnectPro.WebApp.Models.QuoteRequest>> GetClientQuotesAsync(string username, DateTime? from, DateTime? to, string? status);
+        Task<List<NotificationDto>> GetUnreadNotificationsAsync(string username);
+        Task MarkNotificationReadAsync(Guid id);
+    }
+}

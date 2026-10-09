@@ -1,0 +1,106 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using UbuhlebethuConnectPro.Core.Models;
+using UbuhlebethuConnectPro.WebApp.ApiClient;
+using UbuhlebethuConnectPro.WebApp.Models;
+using System.Threading.Tasks;
+using System;
+
+namespace UbuhlebethuConnectPro.WebApp.Controllers
+{
+    public class QuotationController : Controller
+    {
+        private readonly IConnectProApiClient _apiClient;
+
+        public QuotationController(IConnectProApiClient apiClient)
+        {
+            _apiClient = apiClient;
+        }
+
+        [Authorize(Roles = "Client,Admin")]
+        [HttpGet]
+        public IActionResult Create()
+        {
+            return View();
+        }
+
+        [Authorize(Roles = "Client,Admin")]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(QuoteRequest request)
+        {
+            if (ModelState.IsValid)
+            {
+                var sanitizer = new Ganss.Xss.HtmlSanitizer();
+                request.ProjectDescription = sanitizer.Sanitize(request.ProjectDescription ?? "");
+
+                var quoteDto = new QuoteDtoForCreation
+                {
+                    ClientName = request.ClientName,
+                    Email = request.Email ?? "",
+                    Phone = request.Phone ?? "",
+                    ProjectType = request.ProjectType,
+                    SiteLocation = request.SiteLocation,
+                    EstimatedBudget = request.EstimatedBudget,
+                    ProjectDescription = request.ProjectDescription
+                };
+
+                var returnedQuote = await _apiClient.CreateQuoteAsync(quoteDto);
+                TempData["SuccessMessage"] = "Quotation request submitted successfully! Ref: " + returnedQuote.Reference;
+            }
+            return View(request);
+        }
+
+        [Authorize]
+        public async Task<IActionResult> Details(Guid id)
+        {
+            var quote = await _apiClient.GetQuoteAsync(id);
+            if (quote == null) return NotFound();
+
+            if (User.IsInRole("Client") && !User.IsInRole("Admin") && !User.IsInRole("SystemAdmin") && !User.IsInRole("Office") && !User.IsInRole("OfficeStaff") && quote.CreatedBy != User.Identity?.Name)
+            {
+                return Forbid();
+            }
+
+            return View(quote);
+        }
+
+        [Authorize(Roles = "Client,Admin")]
+        [HttpGet]
+        public async Task<IActionResult> Index()
+        {
+            var quotes = await _apiClient.GetQuotesAsync();
+            return View(quotes);
+        }
+
+        [HttpPost]
+        [Authorize(Roles = "Office,Admin")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> GenerateDraft(Guid id)
+        {
+            await _apiClient.GenerateDraftEstimateAsync(id);
+            TempData["SuccessMessage"] = "Draft estimate generated successfully.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        [HttpPost]
+        [Authorize(Roles = "Office,Admin")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Approve(Guid id)
+        {
+            await _apiClient.ApproveQuoteAsync(id);
+            TempData["SuccessMessage"] = "Quotation has been approved.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        [HttpPost]
+        [Authorize(Roles = "Office,Admin")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> GenerateInvoice(Guid id)
+        {
+            await _apiClient.SendInvoiceAsync(id);
+            TempData["SuccessMessage"] = "Invoice generated and sent successfully.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+    }
+}

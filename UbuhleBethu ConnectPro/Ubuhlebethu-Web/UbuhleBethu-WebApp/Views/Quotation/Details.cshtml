@@ -1,0 +1,184 @@
+@model UbuhlebethuConnectPro.WebApp.ApiClient.QuoteDto
+@{
+    ViewData["Title"] = "Quotation — " + Model.Reference;
+    string statusBadge = Model.Status.ToString() switch
+    {
+        "Approved" => "badge-success",
+        "Paid"     => "badge-success",
+        "Invoiced" => "badge-primary",
+        "Reviewed" => "badge-info",
+        "Submitted"=> "badge-warning",
+        _          => "badge-neutral"
+    };
+}
+
+<!-- Back nav -->
+<div style="display:flex; align-items:center; gap:12px; margin-bottom:18px;">
+    <a asp-controller="Dashboard" asp-action="ClientPortal" class="btn btn-secondary btn-sm">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 18 9 12 15 6"/>
+        </svg>
+        Back to Portal
+    </a>
+    <div style="font-size:0.78rem; color:var(--text-muted);">
+        Client Portal &rsaquo; Quotations &rsaquo; <strong style="color:var(--text-primary);">@Model.Reference</strong>
+    </div>
+</div>
+
+<!-- Page header -->
+<div class="page-header" style="margin-bottom:16px;">
+    <div>
+        <h1 class="page-title">Quotation @Model.Reference</h1>
+        <p class="page-subtitle">Submitted @Model.RequestDate.ToLocalTime().ToString("dd MMM yyyy")</p>
+    </div>
+    <div class="page-actions">
+        <span class="badge @statusBadge" style="font-size:0.75rem; padding:5px 12px;">@Model.Status</span>
+        @if (Model.Status.ToString() == "Approved" || Model.Status.ToString() == "Invoiced")
+        {
+            <a class="btn btn-action-green btn-sm" href="/Dashboard/PlaceholderAction?message=Make payment is still under construction for final products." style="display:inline-flex; align-items:center;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;margin-right:4px;">
+                    <rect x="2" y="5" width="20" height="14" rx="2" ry="2"></rect>
+                    <line x1="2" y1="10" x2="22" y2="10"></line>
+                </svg>
+                Make Payment
+            </a>
+        }
+        @if (Model.InvoiceId.HasValue)
+        {
+            <a asp-controller="Invoice" asp-action="Preview" asp-route-id="@Model.InvoiceId"
+               class="btn btn-secondary btn-sm">Preview Invoice</a>
+            <a asp-controller="Invoice" asp-action="Download" asp-route-id="@Model.InvoiceId"
+               class="btn btn-primary btn-sm">Download Invoice</a>
+        }
+    </div>
+</div>
+
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; align-items:start;">
+
+    <!-- Quotation Details -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Quotation Details</span>
+        </div>
+        <div class="card-body" style="padding:0;">
+            <div style="padding:0 20px;">
+                <div class="detail-field">
+                    <div class="detail-key">Reference</div>
+                    <div class="detail-val td-primary">@Model.Reference</div>
+                </div>
+                <div class="detail-field">
+                    <div class="detail-key">Client</div>
+                    <div class="detail-val">@Model.ClientName</div>
+                </div>
+                <div class="detail-field">
+                    <div class="detail-key">Project Type</div>
+                    <div class="detail-val">@Model.ProjectType</div>
+                </div>
+                <div class="detail-field">
+                    <div class="detail-key">Site Location</div>
+                    <div class="detail-val">@Model.SiteLocation</div>
+                </div>
+                <div class="detail-field">
+                    <div class="detail-key">Estimate</div>
+                    <div class="detail-val fw-600" style="color:var(--color-primary); font-size:0.9rem;">
+                        R @Model.EstimatedBudget.ToString("N2")
+                    </div>
+                </div>
+                <div class="detail-field">
+                    <div class="detail-key">Status</div>
+                    <div class="detail-val"><span class="badge @statusBadge">@Model.Status</span></div>
+                </div>
+                <div class="detail-field">
+                    <div class="detail-key">Date Submitted</div>
+                    <div class="detail-val">@Model.RequestDate.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scope & Actions -->
+    <div>
+        <div class="card mb-3">
+            <div class="card-header">
+                <span class="card-title">Scope of Work</span>
+            </div>
+            <div class="card-body">
+                <div style="font-size:0.82rem; color:var(--text-secondary); line-height:1.6;">
+                    @(string.IsNullOrEmpty(Model.ProjectDescription) ? "No scope description provided." : Model.ProjectDescription)
+                </div>
+            </div>
+        </div>
+
+        @if (Model.IsPaid)
+        {
+            <div class="alert alert-success">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px; margin-right:6px;">
+                    <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                Payment received. Invoice ID: #@Model.InvoiceId
+            </div>
+        }
+        else if (Model.Status.ToString() == "Approved" || Model.Status.ToString() == "Invoiced")
+        {
+            <div class="card" style="background:var(--color-success-bg); border-color:#bbf7d0;">
+                <div class="card-body">
+                    <div style="font-size:0.78rem; font-weight:700; color:var(--color-success); margin-bottom:8px;">Quotation Approved</div>
+                    <div style="font-size:0.72rem; color:var(--text-secondary); margin-bottom:12px; line-height:1.5;">
+                        Your quotation has been approved. An invoice will be issued upon project commencement.
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="card" style="background:var(--color-content-bg); border:1px solid var(--color-border);">
+                <div class="card-body">
+                    <div style="font-size:0.78rem; font-weight:700; color:var(--text-primary); margin-bottom:6px;">Awaiting Review</div>
+                    <div style="font-size:0.72rem; color:var(--text-muted); line-height:1.5;">
+                        Your quotation request has been received and is under review by our quantity surveying team.
+                        Expected response within 48 hours.
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@if (User.IsInRole("Office") || User.IsInRole("Admin"))
+{
+    <div class="card" style="margin-top:20px; border-color:var(--color-primary-light);">
+        <div class="card-header" style="background-color: var(--color-primary-light); color: white;">
+            <span class="card-title">Office & QS Actions</span>
+        </div>
+        <div class="card-body">
+            <div style="display:flex; gap:10px;">
+                @if (Model.Status.ToString() == "Submitted")
+                {
+                    <form method="post" asp-action="GenerateDraft" asp-route-id="@Model.Id">
+                        <button type="submit" class="btn btn-warning btn-sm">Generate Draft Estimate</button>
+                    </form>
+                }
+                @if (Model.Status.ToString() == "Submitted" || Model.Status.ToString() == "Reviewed")
+                {
+                    <form method="post" asp-action="Approve" asp-route-id="@Model.Id">
+                        <button type="submit" class="btn btn-success btn-sm">Approve Quotation</button>
+                    </form>
+                    <a class="btn btn-danger btn-sm" href="/Dashboard/PlaceholderAction?message=Reject functionality to be implemented">Reject Quotation</a>
+                }
+                @if (Model.Status.ToString() == "Approved" && !Model.InvoiceId.HasValue)
+                {
+                    <form method="post" asp-action="GenerateInvoice" asp-route-id="@Model.Id">
+                        <button type="submit" class="btn btn-primary btn-sm">Generate & Send Invoice</button>
+                    </form>
+                }
+                @if (Model.Status.ToString() == "Approved" || Model.Status.ToString() == "Invoiced")
+                {
+                    <a class="btn btn-success btn-sm" href="/Dashboard/PlaceholderAction?message=Mark as paid is still under construction for final products.">Mark as Paid (Prototype)</a>
+                    <button type="button" class="btn btn-secondary btn-sm" disabled>Quotation Finalized</button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+

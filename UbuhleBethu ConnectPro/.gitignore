@@ -1,0 +1,25 @@
+# .NET build outputs
+[Bb]in/
+[Oo]bj/
+*.dll
+*.pdb
+*.exe
+*.cache
+*.Up2Date
+logs/
+
+# IDE
+.vs/
+.idea/
+*.user
+
+# Android
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+
+# OS
+.DS_Store
+Thumbs.db

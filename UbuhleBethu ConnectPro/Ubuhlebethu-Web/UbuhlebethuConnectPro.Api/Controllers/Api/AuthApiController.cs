@@ -1,0 +1,114 @@
+using System.ComponentModel.DataAnnotations;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using UbuhlebethuConnectPro.Core.Models;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using UbuhlebethuConnectPro.WebApp.Security;
+using UbuhlebethuConnectPro.Core.Models.DTOs;
+
+namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
+{
+    public class LoginRequest
+    {
+        [Required, StringLength(100)] public string Username { get; set; } = string.Empty;
+        [Required, StringLength(200)] public string Password { get; set; } = string.Empty;
+    }
+
+    public class RefreshRequest
+    {
+        [Required] public string Token { get; set; } = string.Empty;
+        [Required] public string RefreshToken { get; set; } = string.Empty;
+    }
+
+    [ApiController]
+    [IgnoreAntiforgeryToken]
+    [Route("api/v1/auth")]
+    public class AuthApiController : ControllerBase
+    {
+        private readonly UserManager<ApplicationUser> _users;
+        private readonly SignInManager<ApplicationUser> _signIn;
+        private readonly IJwtTokenService _tokens;
+        private const string TokenProvider = "ConnectProAPI";
+        private const string RefreshTokenName = "RefreshToken";
+
+        public AuthApiController(UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn, IJwtTokenService tokens)
+        {
+            _users = users; _signIn = signIn; _tokens = tokens;
+        }
+
+        [HttpPost("login")]
+        [EnableRateLimiting("auth")]
+        public async Task<IActionResult> Login([FromBody] LoginRequest req)
+        {
+            var user = await _users.FindByNameAsync(req.Username);
+            if (user == null) return Unauthorized(new { error = "Invalid credentials." });
+            
+            if (user.LockoutEnd.HasValue && user.LockoutEnd > DateTimeOffset.UtcNow)
+                return StatusCode(StatusCodes.Status423Locked, new { error = "Account locked or deactivated." });
+
+            var result = await _signIn.CheckPasswordSignInAsync(user, req.Password, lockoutOnFailure: true);
+            if (result.IsLockedOut) return StatusCode(StatusCodes.Status423Locked, new { error = "Account locked or deactivated." });
+            if (!result.Succeeded) return Unauthorized(new { error = "Invalid credentials." });
+
+            var roles = await _users.GetRolesAsync(user);
+            var jwt = await _tokens.CreateTokenAsync(user);
+            var refreshToken = _tokens.GenerateRefreshToken();
+
+            await _users.SetAuthenticationTokenAsync(user, TokenProvider, RefreshTokenName, refreshToken);
+
+            var userClaims = await _users.GetClaimsAsync(user);
+            bool requiresReset = userClaims.Any(c => c.Type == "RequiresPasswordReset" && c.Value == "true");
+
+            return Ok(new LoginResponse { Token = jwt, RefreshToken = refreshToken, UserName = user.UserName, Roles = roles.ToList(), RequiresPasswordReset = requiresReset });
+        }
+
+        [HttpPost("refresh")]
+        public async Task<IActionResult> Refresh([FromBody] RefreshRequest req)
+        {
+            var handler = new JwtSecurityTokenHandler();
+            if (!handler.CanReadToken(req.Token)) return BadRequest(new { error = "Invalid JWT format." });
+
+            var jwtToken = handler.ReadJwtToken(req.Token);
+            var userId = jwtToken.Claims.FirstOrDefault(c => c.Type == JwtRegisteredClaimNames.Sub || c.Type == ClaimTypes.NameIdentifier)?.Value;
+            
+            if (string.IsNullOrEmpty(userId)) return BadRequest(new { error = "Invalid JWT claims." });
+
+            var user = await _users.FindByIdAsync(userId);
+            if (user == null) return Unauthorized();
+
+            var isValid = await _users.VerifyUserTokenAsync(user, TokenProvider, RefreshTokenName, req.RefreshToken);
+            // Identity's SetAuthenticationTokenAsync just stores it. To verify it manually:
+            var storedToken = await _users.GetAuthenticationTokenAsync(user, TokenProvider, RefreshTokenName);
+            if (storedToken != req.RefreshToken) return Unauthorized(new { error = "Invalid refresh token." });
+
+            // Rotate
+            var newJwt = await _tokens.CreateTokenAsync(user);
+            var newRefreshToken = _tokens.GenerateRefreshToken();
+            await _users.SetAuthenticationTokenAsync(user, TokenProvider, RefreshTokenName, newRefreshToken);
+
+            return Ok(new RefreshResponse { Token = newJwt, RefreshToken = newRefreshToken });
+        }
+
+        [HttpPost("logout")]
+        [Authorize]
+        public async Task<IActionResult> Logout()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId != null)
+            {
+                var user = await _users.FindByIdAsync(userId);
+                if (user != null)
+                {
+                    await _users.RemoveAuthenticationTokenAsync(user, TokenProvider, RefreshTokenName);
+                }
+            }
+            return NoContent();
+        }
+    }
+}
+
+
+
