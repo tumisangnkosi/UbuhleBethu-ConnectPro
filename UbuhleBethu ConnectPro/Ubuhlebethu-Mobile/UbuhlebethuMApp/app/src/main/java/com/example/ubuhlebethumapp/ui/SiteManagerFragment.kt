@@ -434,23 +434,31 @@ class SiteManagerFragment : Fragment(), RefreshableData {
     }
 
     private fun loadFieldWorkers(spinner: Spinner) {
-        viewLifecycleOwner.lifecycleScope.launch {
+        lifecycleScope.launch {
             val ctx = context ?: return@launch
             try {
+                val previousSelectionIndex = spinner.selectedItemPosition
                 val users = ApiClient.userService(ctx).getUsers("FieldWorker")
                 val workerNames = users.map { (it.userName?.ifBlank { it.email }) ?: it.email ?: "Worker" }
                 val displayList = if (workerNames.isNotEmpty()) workerNames else listOf("No field workers registered")
+                
                 spinner.adapter = ArrayAdapter(
                     ctx,
                     android.R.layout.simple_spinner_dropdown_item,
                     displayList
                 )
+
+                if (previousSelectionIndex in displayList.indices) {
+                    spinner.setSelection(previousSelectionIndex, false)
+                }
             } catch (e: Exception) {
-                spinner.adapter = ArrayAdapter(
-                    ctx,
-                    android.R.layout.simple_spinner_dropdown_item,
-                    listOf("No field workers found")
-                )
+                if (isAdded && spinner.adapter == null) {
+                    spinner.adapter = ArrayAdapter(
+                        ctx,
+                        android.R.layout.simple_spinner_dropdown_item,
+                        listOf("No field workers found")
+                    )
+                }
             }
         }
     }
@@ -546,9 +554,12 @@ class SiteManagerFragment : Fragment(), RefreshableData {
         lifecycleScope.launch {
             val ctx = context ?: return@launch
             try {
+                val previousSelectedId = selectedProjectId
+                val previousSelectionIndex = spinner.selectedItemPosition
                 val projects = ApiClient.siteReportService(ctx).getActiveProjects()
                 loadedProjects = projects
 
+                if (!isAdded || view == null) return@launch
                 if (projects.isEmpty()) {
                     statusLabel.text = "No active projects found on the server."
                     spinner.adapter = ArrayAdapter(
@@ -558,16 +569,25 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     )
                 } else {
                     statusLabel.text = "${projects.size} active project(s) loaded"
+                    val titles = projects.map { it.title }
+
                     spinner.adapter = ArrayAdapter(
                         ctx,
                         android.R.layout.simple_spinner_dropdown_item,
-                        projects.map { it.title }
+                        titles
                     )
+
+                    val restoredIndex = projects.indexOfFirst { it.id == previousSelectedId }
+                    if (restoredIndex != -1) {
+                        spinner.setSelection(restoredIndex, false)
+                    } else if (previousSelectionIndex in projects.indices) {
+                        spinner.setSelection(previousSelectionIndex, false)
+                    }
                 }
             } catch (e: HttpException) {
-                statusLabel.text = "Couldn't load projects (${e.code()})"
+                if (isAdded) statusLabel.text = "Couldn't load projects (${e.code()})"
             } catch (e: IOException) {
-                statusLabel.text = "Server unreachable — check the API is running"
+                if (isAdded) statusLabel.text = "Server unreachable — check the API is running"
             }
         }
     }

@@ -496,6 +496,8 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
         lifecycleScope.launch {
             val ctx = context ?: return@launch
             try {
+                val previousSelectedId = selectedProjectId
+                val previousSelectionIndex = if (::spProjectSelect.isInitialized) spProjectSelect.selectedItemPosition else 0
                 val projects = ApiClient.siteReportService(ctx).getActiveProjects()
                 loadedProjects = projects
 
@@ -509,11 +511,19 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
                     )
                 } else {
                     tvProjectLoadStatus.text = "Select a project"
+                    val titles = projects.map { it.title }
                     spProjectSelect.adapter = ArrayAdapter(
                         ctx,
                         android.R.layout.simple_spinner_dropdown_item,
-                        projects.map { it.title }
+                        titles
                     )
+
+                    val restoredIndex = projects.indexOfFirst { it.id == previousSelectedId }
+                    if (restoredIndex != -1) {
+                        spProjectSelect.setSelection(restoredIndex, false)
+                    } else if (previousSelectionIndex in projects.indices) {
+                        spProjectSelect.setSelection(previousSelectionIndex, false)
+                    }
                 }
             } catch (e: Exception) {
                 if (isAdded && ::tvProjectLoadStatus.isInitialized) {
