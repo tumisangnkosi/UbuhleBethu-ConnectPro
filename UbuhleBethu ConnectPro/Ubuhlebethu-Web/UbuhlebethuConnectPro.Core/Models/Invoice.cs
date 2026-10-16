@@ -11,6 +11,34 @@ namespace UbuhlebethuConnectPro.WebApp.Models
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public bool IsPaid { get; set; } = false;
         public string? DocumentUrl { get; set; }
+
+        public DateTime IssueDate { get; set; } = DateTime.UtcNow;
+        public DateTime DueDate { get; set; } = DateTime.UtcNow.AddDays(30);
+        public InvoiceStatus Status { get; set; } = InvoiceStatus.Unpaid;
+        public decimal PaidAmount { get; set; }
+
+        public void UpdateStatus()
+        {
+            if (PaidAmount >= Amount && Amount > 0)
+            {
+                Status = InvoiceStatus.Paid;
+                IsPaid = true;
+            }
+            else if (PaidAmount > 0)
+            {
+                Status = InvoiceStatus.PartiallyPaid;
+                IsPaid = false;
+            }
+            else if (DateTime.UtcNow > DueDate && Status != InvoiceStatus.Paid)
+            {
+                Status = InvoiceStatus.Overdue;
+                IsPaid = false;
+            }
+            else
+            {
+                Status = InvoiceStatus.Unpaid;
+                IsPaid = false;
+            }
+        }
     }
 }
-

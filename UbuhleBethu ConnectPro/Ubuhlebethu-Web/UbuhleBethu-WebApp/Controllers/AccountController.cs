@@ -32,6 +32,71 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             return View();
         }
 
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult Register()
+        {
+            if (User?.Identity?.IsAuthenticated == true)
+            {
+                return RedirectToAction("ClientPortal", "Dashboard");
+            }
+            return View(new UbuhlebethuConnectPro.WebApp.Models.DTOs.RegisterViewModel());
+        }
+
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Register(UbuhlebethuConnectPro.WebApp.Models.DTOs.RegisterViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            try
+            {
+                var registerReq = new UbuhlebethuConnectPro.Core.Models.DTOs.RegisterRequest
+                {
+                    Email = model.Email.Trim(),
+                    Password = model.Password
+                };
+
+                var apiResult = await _apiClient.RegisterAsync(registerReq);
+                if (apiResult == null || string.IsNullOrEmpty(apiResult.Token))
+                {
+                    ModelState.AddModelError(string.Empty, "Registration failed. Please try again.");
+                    return View(model);
+                }
+
+                // Store tokens in session
+                HttpContext.Session.SetString("JwtToken", apiResult.Token);
+                HttpContext.Session.SetString("RefreshToken", apiResult.RefreshToken);
+
+                // Create identity and sign in
+                var claims = new List<Claim>
+                {
+                    new Claim(ClaimTypes.Name, apiResult.UserName ?? model.Email),
+                    new Claim("LastRoleCheck", DateTimeOffset.UtcNow.ToString("O")),
+                    new Claim(ClaimTypes.Role, "Client")
+                };
+
+                var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+                var authProperties = new AuthenticationProperties { IsPersistent = true };
+                authProperties.StoreTokens(new[]
+                {
+                    new AuthenticationToken { Name = "jwt_token", Value = apiResult.Token }
+                });
+
+                await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity), authProperties);
+                return RedirectToAction("ClientPortal", "Dashboard");
+            }
+            catch (Exception ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+                return View(model);
+            }
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(

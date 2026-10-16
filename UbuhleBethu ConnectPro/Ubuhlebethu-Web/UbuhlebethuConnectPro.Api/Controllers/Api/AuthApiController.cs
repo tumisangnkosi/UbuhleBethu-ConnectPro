@@ -65,6 +65,47 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
             return Ok(new LoginResponse { Token = jwt, RefreshToken = refreshToken, UserName = user.UserName, Roles = roles.ToList(), RequiresPasswordReset = requiresReset });
         }
 
+        [HttpPost("register")]
+        [AllowAnonymous]
+        [EnableRateLimiting("auth")]
+        public async Task<IActionResult> Register([FromBody] RegisterRequest req)
+        {
+            if (string.IsNullOrWhiteSpace(req.Email) || string.IsNullOrWhiteSpace(req.Password))
+                return BadRequest(new { error = "Email and password are required." });
+
+            var existing = await _users.FindByEmailAsync(req.Email) ?? await _users.FindByNameAsync(req.Email);
+            if (existing != null)
+                return Conflict(new { error = "An account with this email address already exists." });
+
+            var user = new ApplicationUser
+            {
+                UserName = req.Email,
+                Email = req.Email,
+                EmailConfirmed = true
+            };
+
+            var result = await _users.CreateAsync(user, req.Password);
+            if (!result.Succeeded)
+            {
+                return BadRequest(new { error = string.Join("; ", result.Errors.Select(e => e.Description)) });
+            }
+
+            await _users.AddToRoleAsync(user, "Client");
+
+            var jwt = await _tokens.CreateTokenAsync(user);
+            var refreshToken = _tokens.GenerateRefreshToken();
+            await _users.SetAuthenticationTokenAsync(user, TokenProvider, RefreshTokenName, refreshToken);
+
+            return Ok(new LoginResponse
+            {
+                Token = jwt,
+                RefreshToken = refreshToken,
+                UserName = user.UserName,
+                Roles = new List<string> { "Client" },
+                RequiresPasswordReset = false
+            });
+        }
+
         [HttpPost("refresh")]
         public async Task<IActionResult> Refresh([FromBody] RefreshRequest req)
         {

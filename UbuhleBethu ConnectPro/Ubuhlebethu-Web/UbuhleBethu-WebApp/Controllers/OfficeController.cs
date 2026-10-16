@@ -60,5 +60,18 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             TempData["SuccessMessage"] = "Quote approved and project created.";
             return RedirectToAction("PendingQuotes");
         }
+
+        [HttpGet]
+        [Authorize(Roles = "Office,Admin")]
+        public async Task<IActionResult> AllProposals(string? status = null)
+        {
+            var quotes = await _apiClient.GetQuotesAsync();
+            if (!string.IsNullOrEmpty(status))
+            {
+                quotes = quotes.Where(q => q.Status.Equals(status, StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+            ViewData["Status"] = status ?? "";
+            return View(quotes);
+        }
     }
 }

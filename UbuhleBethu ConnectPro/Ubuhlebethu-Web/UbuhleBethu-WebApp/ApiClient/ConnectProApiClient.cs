@@ -29,6 +29,27 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             return (await response.Content.ReadFromJsonAsync<LoginResponse>());
         }
 
+        public async Task<LoginResponse?> RegisterAsync(RegisterRequest request)
+        {
+            var response = await _httpClient.PostAsJsonAsync("api/v1/auth/register", request);
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                try
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(errorContent);
+                    if (doc.RootElement.TryGetProperty("error", out var errProp))
+                    {
+                        throw new InvalidOperationException(errProp.GetString());
+                    }
+                }
+                catch (InvalidOperationException) { throw; }
+                catch { }
+                throw new InvalidOperationException("Registration failed: " + response.ReasonPhrase);
+            }
+            return await response.Content.ReadFromJsonAsync<LoginResponse>();
+        }
+
         public async Task<RefreshResponse> RefreshAsync(RefreshRequest request)
         {
             var response = await _httpClient.PostAsJsonAsync("api/v1/auth/refresh", request);
@@ -55,6 +76,14 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             var response = await _httpClient.PostAsJsonAsync("api/quotes", quoteDto);
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<QuoteDto>())!;
+        }
+
+        public async Task<QuoteDto?> TrackProposalAsync(string reference, string email)
+        {
+            var response = await _httpClient.GetAsync($"api/quotes/track?reference={Uri.EscapeDataString(reference)}&email={Uri.EscapeDataString(email)}");
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<QuoteDto>();
         }
 
         public async Task<List<QuoteDto>> GetPendingQuotesAsync()

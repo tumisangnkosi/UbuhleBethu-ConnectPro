@@ -146,6 +146,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
             return Ok(quoteDto);
         }
 
+        [AllowAnonymous]
         [HttpPost("")]
         public async Task<IActionResult> SubmitQuote([FromBody] QuoteDtoForCreation form)
         {
@@ -185,6 +186,39 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
             };
 
             return CreatedAtAction(nameof(GetQuote), new { id = created.Id }, quoteDto);
+        }
+
+        [AllowAnonymous]
+        [HttpGet("track")]
+        public async Task<IActionResult> TrackQuote([FromQuery] string reference, [FromQuery] string email)
+        {
+            if (string.IsNullOrWhiteSpace(reference) || string.IsNullOrWhiteSpace(email))
+                return BadRequest("Reference and email are required.");
+
+            var quotes = await _quoteRepo.SearchAsync(reference.Trim(), null);
+            var quote = quotes.FirstOrDefault(q =>
+                string.Equals(q.Reference?.Trim(), reference.Trim(), StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(q.Email?.Trim(), email.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            if (quote == null) return NotFound();
+
+            return Ok(new QuoteDto
+            {
+                Id = quote.Id,
+                Reference = quote.Reference,
+                RequestDate = quote.RequestDate,
+                ProjectType = quote.ProjectType,
+                SiteLocation = quote.SiteLocation,
+                EstimatedBudget = quote.EstimatedBudget,
+                Status = quote.Status,
+                IsPaid = quote.IsPaid,
+                ClientName = quote.ClientName,
+                Email = quote.Email,
+                Phone = quote.Phone,
+                ProjectDescription = quote.ProjectDescription,
+                CreatedBy = quote.CreatedBy,
+                InvoiceId = quote.InvoiceId
+            });
         }
     }
 }

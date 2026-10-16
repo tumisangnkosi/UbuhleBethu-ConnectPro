@@ -69,6 +69,18 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         public string Phone { get; set; } = string.Empty;
         public string CreatedBy { get; set; } = string.Empty;
         public Guid? InvoiceId { get; set; }
+        public string? Company { get; set; }
+        public string? ReferenceProject { get; set; }
+        public bool HasDocument { get; set; }
+    }
+
+    public class ProposalStatusDto
+    {
+        public string Reference { get; set; } = string.Empty;
+        public string ProjectOfInterest { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public DateTime SubmittedAt { get; set; }
+        public string? Note { get; set; }
     }
 
     /// <summary>Minimal stub for creating a quote via the API.</summary>
@@ -149,10 +161,12 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
     public interface IConnectProApiClient
     {
         Task<LoginResponse?> LoginAsync(LoginRequest request);
+        Task<LoginResponse?> RegisterAsync(RegisterRequest request);
         Task<RefreshResponse> RefreshAsync(RefreshRequest request);
         Task<List<QuoteDto>> GetQuotesAsync();
         Task<QuoteDto> GetQuoteAsync(Guid id);
         Task<QuoteDto> CreateQuoteAsync(QuoteDtoForCreation quoteDto);
+        Task<QuoteDto?> TrackProposalAsync(string reference, string email);
         Task<List<QuoteDto>> GetPendingQuotesAsync();
         Task<QuoteDto> GenerateDraftEstimateAsync(Guid id);
         Task<QuoteDto> ApproveQuoteAsync(Guid id);

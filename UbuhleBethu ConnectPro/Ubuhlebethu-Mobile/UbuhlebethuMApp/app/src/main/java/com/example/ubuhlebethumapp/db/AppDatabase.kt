@@ -123,7 +123,7 @@ interface AppDao {
     suspend fun deleteSyncQueueItemByEntityId(id: String)
 }
 
-@Database(entities = [MaterialTask::class, SiteReportEntity::class, SyncQueueEntity::class, ExpenseEntity::class, AssignedTaskEntity::class], version = 4, exportSchema = false)
+@Database(entities = [MaterialTask::class, SiteReportEntity::class, SyncQueueEntity::class, ExpenseEntity::class, AssignedTaskEntity::class], version = 5, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun appDao(): AppDao
 

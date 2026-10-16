@@ -92,11 +92,13 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             if (!Guid.TryParse(projectId, out var projectGuid))
                 return BadRequest(new { error = "Invalid projectId format." });
 
-            var targetDate = DateTime.TryParse(date, out var d) ? d.Date : DateTime.UtcNow.Date;
+            var parsedDate = DateTime.TryParse(date, out var d) ? d.Date : DateTime.UtcNow.Date;
+            var startOfDayUtc = DateTime.SpecifyKind(parsedDate, DateTimeKind.Utc);
+            var endOfDayUtc = startOfDayUtc.AddDays(1);
 
             var records = await _db.AttendanceRecords
                 .Include(a => a.User)
-                .Where(a => a.ProjectId == projectGuid && a.CheckInTime.Date == targetDate)
+                .Where(a => a.ProjectId == projectGuid && a.CheckInTime >= startOfDayUtc && a.CheckInTime < endOfDayUtc)
                 .ToListAsync();
 
             return Ok(records.Select(r => MapToDto(r, r.User!)));

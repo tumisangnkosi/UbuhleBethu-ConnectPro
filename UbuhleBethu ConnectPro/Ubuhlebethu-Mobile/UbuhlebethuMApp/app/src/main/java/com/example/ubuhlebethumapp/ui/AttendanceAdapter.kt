@@ -9,8 +9,13 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.ubuhlebethumapp.R
 import com.example.ubuhlebethumapp.model.AttendanceRecord
 
-class AttendanceAdapter(private val list: List<AttendanceRecord>) :
+class AttendanceAdapter(private var list: List<AttendanceRecord>) :
     RecyclerView.Adapter<AttendanceAdapter.ViewHolder>() {
+
+    fun updateList(newList: List<AttendanceRecord>) {
+        list = newList
+        notifyDataSetChanged()
+    }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val name: TextView = view.findViewById(R.id.tvWorkerName)
@@ -24,9 +29,10 @@ class AttendanceAdapter(private val list: List<AttendanceRecord>) :
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        if (position !in list.indices) return
         val item = list[position]
-        holder.name.text = item.workerName
-        holder.date.text = item.date
+        holder.name.text = item.workerName ?: "Worker"
+        holder.date.text = item.date ?: ""
 
         if (item.isPresent) {
             holder.statusBadge.text = "Present"

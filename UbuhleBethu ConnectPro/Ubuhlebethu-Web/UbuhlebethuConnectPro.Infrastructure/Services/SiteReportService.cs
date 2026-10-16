@@ -57,8 +57,11 @@ namespace UbuhlebethuConnectPro.WebApp.Services
                 Status = "Submitted"
             };
 
+            project.ProgressPercent = submission.ProgressPercent;
+
             await _reports.AddAsync(report, ct);
             await _reports.SaveChangesAsync(ct);
+            await _projects.SaveChangesAsync(ct);
 
             return report;
         }

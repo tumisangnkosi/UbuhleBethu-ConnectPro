@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using UbuhlebethuConnectPro.Core.Services.AI;
+using UbuhlebethuConnectPro.WebApp.Services.AI;
 using UbuhlebethuConnectPro.WebApp.Models;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;

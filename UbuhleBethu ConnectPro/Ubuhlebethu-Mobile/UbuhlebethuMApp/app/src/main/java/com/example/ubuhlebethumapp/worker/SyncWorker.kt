@@ -25,7 +25,7 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
 
         for (report in pendingReports) {
             try {
-                val optionalFields = mutableMapOf<String, RequestBody>()
+                val optionalFields = HashMap<String, RequestBody>()
                 report.latitude?.let {
                     optionalFields["Latitude"] = it.toString().toRequestBody(textPlain)
                 }
@@ -54,7 +54,7 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
                 dao.insertSiteReport(updatedReport)
                 dao.deleteSyncQueueItemByEntityId(report.id)
             } catch (e: Exception) {
-                // Keep it pending
+                android.util.Log.e("SyncWorker", "Error syncing site report ${report.id}: ${e.message}", e)
             }
         }
 

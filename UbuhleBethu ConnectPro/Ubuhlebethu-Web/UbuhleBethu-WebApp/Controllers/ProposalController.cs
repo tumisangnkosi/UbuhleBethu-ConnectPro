@@ -46,47 +46,61 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             string safeName = "proposal";
             string contentType = "application/octet-stream";
 
-            if (form.Document == null || form.Document.Length == 0)
+            if (form.Document != null && form.Document.Length > 0)
             {
-                ModelState.AddModelError(nameof(form.Document), "Please attach your business proposal (PDF, DOC or DOCX).");
-            }
-            else if (form.Document.Length > ProposalFileValidator.MaxBytes)
-            {
-                ModelState.AddModelError(nameof(form.Document), "The file is larger than 10 MB.");
-            }
-            else
-            {
-                await using var ms = new MemoryStream();
-                await form.Document.CopyToAsync(ms, ct);
-                bytes = ms.ToArray();
-                var check = ProposalFileValidator.Validate(form.Document.FileName, bytes);
-                if (!check.IsValid) ModelState.AddModelError(nameof(form.Document), check.Error!);
-                safeName = check.SafeFileName;
-                contentType = check.ContentType;
+                if (form.Document.Length > ProposalFileValidator.MaxBytes)
+                {
+                    ModelState.AddModelError(nameof(form.Document), "The file is larger than 10 MB.");
+                }
+                else
+                {
+                    await using var ms = new MemoryStream();
+                    await form.Document.CopyToAsync(ms, ct);
+                    bytes = ms.ToArray();
+                    var check = ProposalFileValidator.Validate(form.Document.FileName, bytes);
+                    if (!check.IsValid) ModelState.AddModelError(nameof(form.Document), check.Error!);
+                    safeName = check.SafeFileName;
+                    contentType = check.ContentType;
+                }
             }
 
             if (!ModelState.IsValid) return ShowForm(form);
 
             var project = PortfolioCatalog.Find(form.ProjectSlug);
-            ApiResult<ProposalReceipt> result;
+            QuoteDto result;
             try
             {
-                result = await _api.SubmitProposalAsync(new ProposalSubmission
+                var desc = form.Description.Trim();
+                if (project != null) desc += $" [Reference Project: {project.Name}]";
+                if (!string.IsNullOrWhiteSpace(form.Company)) desc += $" [Company: {form.Company.Trim()}]";
+                if (bytes.Length > 0) desc += $" [Attachment: {safeName}]";
+
+                result = await _api.CreateQuoteAsync(new QuoteDtoForCreation
                 {
-                    FullName = form.FullName.Trim(),
+                    ClientName = form.FullName.Trim() + (string.IsNullOrWhiteSpace(form.Company) ? "" : $" ({form.Company.Trim()})"),
                     Email = form.Email.Trim(),
                     Phone = form.Phone.Trim(),
-                    Company = form.Company?.Trim(),
+                    ProjectType = string.IsNullOrWhiteSpace(form.ProjectType) ? (project?.ProjectType ?? "Building Construction") : form.ProjectType,
                     SiteLocation = form.SiteLocation.Trim(),
-                    ProjectType = form.ProjectType,
-                    ReferenceProject = project?.Name,
-                    Budget = form.Budget,
-                    Description = form.Description.Trim(),
-                    Consent = form.Consent,
-                    DocumentName = safeName,
-                    DocumentContentType = contentType,
-                    DocumentBytes = bytes
+                    EstimatedBudget = form.Budget ?? 0,
+                    Budget = form.Budget ?? 0,
+                    ProjectDescription = desc
                 });
+
+                if (bytes.Length > 0)
+                {
+                    try
+                    {
+                        var uploadsDir = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "proposals");
+                        Directory.CreateDirectory(uploadsDir);
+                        var filePath = Path.Combine(uploadsDir, $"{result.Reference}_{safeName}");
+                        await System.IO.File.WriteAllBytesAsync(filePath, bytes, ct);
+                    }
+                    catch (Exception ex)
+                    {
+                        _log.LogWarning(ex, "Failed to save uploaded proposal document to disk");
+                    }
+                }
             }
             catch (HttpRequestException ex)
             {
@@ -94,15 +108,15 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
                 ModelState.AddModelError(string.Empty, "Our system is temporarily unavailable. Nothing was lost – please try again in a few minutes, or call 011 887 7240.");
                 return ShowForm(form);
             }
-
-            if (!result.Success)
+            catch (Exception ex)
             {
-                ModelState.AddModelError(string.Empty, result.Error ?? "We could not submit your proposal.");
+                _log.LogError(ex, "Error submitting proposal");
+                ModelState.AddModelError(string.Empty, "We could not submit your proposal. Please verify the information and try again.");
                 return ShowForm(form);
             }
 
             TempData["ProposalEmail"] = form.Email.Trim();
-            return RedirectToAction(nameof(Confirmation), new { reference = result.Value!.Reference });
+            return RedirectToAction(nameof(Confirmation), new { reference = result.Reference });
         }
 
         [HttpGet]
@@ -124,12 +138,23 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             if (!ModelState.IsValid) return View(form);
             try
             {
-                var status = await _api.TrackProposalAsync(form.Reference.Trim(), form.Email.Trim());
-                if (status == null)
+                var quote = await _api.TrackProposalAsync(form.Reference, form.Email);
+
+                if (quote == null)
                 {
                     ModelState.AddModelError(string.Empty, "We could not find a proposal with those details. Check the reference and the email you used.");
                     return View(form);
                 }
+
+                var status = new ProposalStatusDto
+                {
+                    Reference = quote.Reference,
+                    ProjectOfInterest = quote.ProjectType,
+                    Status = quote.Status,
+                    SubmittedAt = quote.RequestDate,
+                    Note = null
+                };
+
                 ViewData["Status"] = status;
                 return View(form);
             }

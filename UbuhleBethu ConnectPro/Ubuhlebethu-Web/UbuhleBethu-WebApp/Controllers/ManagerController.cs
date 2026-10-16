@@ -21,5 +21,17 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             var viewModel = await _apiClient.GetDashboardStats();
             return View(viewModel);
         }
+
+        [HttpGet]
+        public async Task<IActionResult> Proposals(string? status = null)
+        {
+            var quotes = await _apiClient.GetQuotesAsync();
+            if (!string.IsNullOrEmpty(status))
+            {
+                quotes = quotes.Where(q => q.Status.Equals(status, StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+            ViewData["Status"] = status ?? "";
+            return View(quotes);
+        }
     }
 }

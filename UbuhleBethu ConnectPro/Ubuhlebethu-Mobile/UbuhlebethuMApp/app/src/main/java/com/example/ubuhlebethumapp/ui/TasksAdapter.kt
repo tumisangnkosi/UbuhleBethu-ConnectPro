@@ -10,9 +10,14 @@ import com.example.ubuhlebethumapp.R
 import com.example.ubuhlebethumapp.db.AssignedTaskEntity
 
 class TasksAdapter(
-    private val list: List<AssignedTaskEntity>,
+    private var list: List<AssignedTaskEntity>,
     private val onTaskCompletedToggle: (AssignedTaskEntity) -> Unit
 ) : RecyclerView.Adapter<TasksAdapter.ViewHolder>() {
+
+    fun updateList(newList: List<AssignedTaskEntity>) {
+        list = newList
+        notifyDataSetChanged()
+    }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val title: TextView = view.findViewById(R.id.tvTaskTitle)
@@ -26,6 +31,7 @@ class TasksAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        if (position !in list.indices) return
         val item = list[position]
         holder.title.text = item.taskTitle
         holder.worker.text = "Assigned to: ${item.assignedWorker}"
@@ -34,8 +40,12 @@ class TasksAdapter(
         holder.cbComplete.isChecked = item.isCompleted
 
         holder.cbComplete.setOnCheckedChangeListener { _, isChecked ->
-            item.isCompleted = isChecked
-            onTaskCompletedToggle(item)
+            val currentPos = holder.adapterPosition
+            if (currentPos in list.indices && currentPos != RecyclerView.NO_POSITION) {
+                val currentItem = list[currentPos]
+                currentItem.isCompleted = isChecked
+                onTaskCompletedToggle(currentItem)
+            }
         }
     }
 

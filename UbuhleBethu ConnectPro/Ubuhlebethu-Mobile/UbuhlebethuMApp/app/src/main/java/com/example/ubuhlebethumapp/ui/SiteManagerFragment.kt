@@ -45,6 +45,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -258,12 +263,19 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             lifecycleScope.launch(Dispatchers.IO) {
                 val ctx = context ?: return@launch
                 val database = AppDatabase.getDatabase(ctx)
-                val entity = com.example.ubuhlebethumapp.db.ExpenseEntity(newExpense.id, newExpense.managerName, newExpense.itemDescription, newExpense.amount, newExpense.status, newExpense.projectId)
+                val entity = com.example.ubuhlebethumapp.db.ExpenseEntity(
+                    newExpense.id ?: UUID.randomUUID().toString(),
+                    newExpense.managerName ?: "Site Manager",
+                    newExpense.itemDescription ?: "",
+                    newExpense.amount,
+                    newExpense.status ?: "APPROVED",
+                    newExpense.projectId ?: ""
+                )
                 database.appDao().insertExpense(entity)
 
                 val syncItem = SyncQueueEntity(
                     entityType = "EXPENSE",
-                    entityId = newExpense.id,
+                    entityId = entity.id,
                     operation = "POST"
                 )
                 database.appDao().insertSyncQueueItem(syncItem)
@@ -306,27 +318,43 @@ class SiteManagerFragment : Fragment(), RefreshableData {
     }
 
     private fun filterExpensesBySelectedProject() {
+        if (!isAdded || view == null || !::rvExpenses.isInitialized) return
+
         val filtered = if (selectedProjectId != null) {
-            allExpensesList.filter { it.projectId == selectedProjectId || it.projectId.isEmpty() }
+            allExpensesList.filter { 
+                it.projectId == selectedProjectId || it.projectId.isNullOrEmpty() 
+            }
         } else {
             allExpensesList
         }
 
-        rvExpenses.adapter = ExpensesAdapter(filtered) { item ->
-            lifecycleScope.launch(Dispatchers.IO) {
-                val ctx = context ?: return@launch
-                val database = AppDatabase.getDatabase(ctx)
-                val entity = com.example.ubuhlebethumapp.db.ExpenseEntity(item.id, item.managerName, item.itemDescription, item.amount, item.status, item.projectId)
-                database.appDao().insertExpense(entity)
+        val existingAdapter = rvExpenses.adapter as? ExpensesAdapter
+        if (existingAdapter != null) {
+            existingAdapter.updateList(filtered)
+        } else {
+            rvExpenses.adapter = ExpensesAdapter(filtered) { item ->
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val ctx = context ?: return@launch
+                    val database = AppDatabase.getDatabase(ctx)
+                    val entity = com.example.ubuhlebethumapp.db.ExpenseEntity(
+                        item.id ?: UUID.randomUUID().toString(),
+                        item.managerName ?: "Site Manager",
+                        item.itemDescription ?: "",
+                        item.amount,
+                        item.status ?: "PENDING",
+                        item.projectId ?: ""
+                    )
+                    database.appDao().insertExpense(entity)
 
-                val syncItem = SyncQueueEntity(
-                    entityType = "EXPENSE",
-                    entityId = item.id,
-                    operation = "POST"
-                )
-                database.appDao().insertSyncQueueItem(syncItem)
-                withContext(Dispatchers.Main) {
-                    enqueueSync()
+                    val syncItem = SyncQueueEntity(
+                        entityType = "EXPENSE",
+                        entityId = entity.id,
+                        operation = "POST"
+                    )
+                    database.appDao().insertSyncQueueItem(syncItem)
+                    withContext(Dispatchers.Main) {
+                        enqueueSync()
+                    }
                 }
             }
         }
@@ -346,13 +374,19 @@ class SiteManagerFragment : Fragment(), RefreshableData {
 
                 if (fieldWorkers.isNotEmpty()) {
                     for (worker in fieldWorkers) {
-                        val record = serverRecords.find { it.workerName.equals(worker.userName, ignoreCase = true) || it.workerName.equals(worker.email, ignoreCase = true) }
+                        val record = serverRecords.find {
+                            val wName = it.workerName ?: ""
+                            val uName = worker.userName ?: ""
+                            val email = worker.email ?: ""
+                            (wName.isNotBlank() && uName.isNotBlank() && wName.equals(uName, ignoreCase = true)) ||
+                            (wName.isNotBlank() && email.isNotBlank() && wName.equals(email, ignoreCase = true))
+                        }
                         if (record != null) {
                             finalAttendanceList.add(record)
                         } else {
                             finalAttendanceList.add(
                                 AttendanceRecord(
-                                    workerName = worker.userName.ifBlank { worker.email },
+                                    workerName = (worker.userName?.ifBlank { worker.email }) ?: worker.email ?: "Worker",
                                     date = dateString,
                                     isPresent = false
                                 )
@@ -363,16 +397,24 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     finalAttendanceList.addAll(serverRecords)
                 }
 
-                if (!isAdded) return@launch
-                rvAttendance.adapter = AttendanceAdapter(finalAttendanceList)
+                if (!isAdded || view == null || !::rvAttendance.isInitialized) return@launch
+                val existing = rvAttendance.adapter as? AttendanceAdapter
+                if (existing != null) {
+                    existing.updateList(finalAttendanceList)
+                } else {
+                    rvAttendance.adapter = AttendanceAdapter(finalAttendanceList)
+                }
             } catch (e: Exception) {
-                if (isAdded) rvAttendance.adapter = AttendanceAdapter(emptyList())
+                if (isAdded && ::rvAttendance.isInitialized) {
+                    (rvAttendance.adapter as? AttendanceAdapter)?.updateList(emptyList())
+                        ?: run { rvAttendance.adapter = AttendanceAdapter(emptyList()) }
+                }
             }
         }
     }
 
     override fun refreshData() {
-        if (!isAdded) return
+        if (!isAdded || view == null || !::rvExpenses.isInitialized || !::rvTrackTasks.isInitialized || !::rvAttendance.isInitialized) return
         lifecycleScope.launch {
             val spProjects = view?.findViewById<Spinner>(R.id.spProjectSelect)
             val tvProjectLoadStatus = view?.findViewById<TextView>(R.id.tvProjectLoadStatus)
@@ -396,7 +438,7 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             val ctx = context ?: return@launch
             try {
                 val users = ApiClient.userService(ctx).getUsers("FieldWorker")
-                val workerNames = users.map { it.userName.ifBlank { it.email } }
+                val workerNames = users.map { (it.userName?.ifBlank { it.email }) ?: it.email ?: "Worker" }
                 val displayList = if (workerNames.isNotEmpty()) workerNames else listOf("No field workers registered")
                 spinner.adapter = ArrayAdapter(
                     ctx,
@@ -414,16 +456,21 @@ class SiteManagerFragment : Fragment(), RefreshableData {
     }
 
     private fun loadTrackTasks() {
-        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+        lifecycleScope.launch(Dispatchers.IO) {
             val ctx = context ?: return@launch
             val db = AppDatabase.getDatabase(ctx)
             val tasks = db.appDao().getAllAssignedTasks()
             withContext(Dispatchers.Main) {
-                if (!isAdded) return@withContext
-                rvTrackTasks.adapter = TasksAdapter(tasks) { updated ->
-                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                        val innerCtx = context ?: return@launch
-                        AppDatabase.getDatabase(innerCtx).appDao().insertAssignedTask(updated)
+                if (!isAdded || view == null || !::rvTrackTasks.isInitialized) return@withContext
+                val existing = rvTrackTasks.adapter as? TasksAdapter
+                if (existing != null) {
+                    existing.updateList(tasks)
+                } else {
+                    rvTrackTasks.adapter = TasksAdapter(tasks) { updated ->
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            val innerCtx = context ?: return@launch
+                            AppDatabase.getDatabase(innerCtx).appDao().insertAssignedTask(updated)
+                        }
                     }
                 }
             }
@@ -566,11 +613,16 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             longitude = currentLocation?.longitude
         )
 
+        btnSubmit.isEnabled = false
+        val capturedPhotoPath = currentPhotoPath
+        val capturedLocation = currentLocation
+
         lifecycleScope.launch(Dispatchers.IO) {
             val ctx = context ?: return@launch
             val db = AppDatabase.getDatabase(ctx)
-            db.appDao().insertSiteReport(reportEntity)
 
+            // 1. Save locally first for offline resilience
+            db.appDao().insertSiteReport(reportEntity)
             val syncItem = SyncQueueEntity(
                 entityType = "SITE_REPORT",
                 entityId = reportEntity.id,
@@ -578,15 +630,64 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             )
             db.appDao().insertSyncQueueItem(syncItem)
 
+            // 2. Attempt immediate online upload to the API
+            var onlineSuccess = false
+            try {
+                val textPlain = "text/plain".toMediaTypeOrNull()
+                val optionalFields = HashMap<String, RequestBody>()
+                capturedLocation?.latitude?.let {
+                    optionalFields["Latitude"] = it.toString().toRequestBody(textPlain)
+                }
+                capturedLocation?.longitude?.let {
+                    optionalFields["Longitude"] = it.toString().toRequestBody(textPlain)
+                }
+
+                var photoPart: MultipartBody.Part? = null
+                if (!capturedPhotoPath.isNullOrEmpty()) {
+                    val file = File(capturedPhotoPath)
+                    if (file.exists()) {
+                        val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
+                        photoPart = MultipartBody.Part.createFormData("Photo", file.name, requestFile)
+                    }
+                }
+
+                ApiClient.siteReportService(ctx).submitSiteReport(
+                    projectId = reportEntity.projectId.toRequestBody(textPlain),
+                    description = reportEntity.description.toRequestBody(textPlain),
+                    progressPercent = reportEntity.progressPercent.toString().toRequestBody(textPlain),
+                    optionalFields = optionalFields,
+                    photo = photoPart
+                )
+
+                // Mark synced in local database
+                db.appDao().insertSiteReport(reportEntity.copy(status = "SYNCED"))
+                db.appDao().deleteSyncQueueItemByEntityId(reportEntity.id)
+                onlineSuccess = true
+            } catch (e: Exception) {
+                // If direct network send fails, delegate to WorkManager background retry
+                enqueueSync()
+            }
+
             withContext(Dispatchers.Main) {
                 if (!isAdded) return@withContext
-                Toast.makeText(ctx, "Report saved offline, enqueueing sync...", Toast.LENGTH_SHORT).show()
+                btnSubmit.isEnabled = true
+                if (onlineSuccess) {
+                    Toast.makeText(ctx, "✅ Progress ($progress%) and site report submitted directly!", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(ctx, "📡 Saved offline (Network unreachable). Will sync automatically when connection restores.", Toast.LENGTH_LONG).show()
+                }
                 etDescription.setText("")
                 etProgress.setText("")
                 currentPhotoPath = null
                 photoUri = null
                 currentLocation = null
-                enqueueSync()
+
+                if (onlineSuccess) {
+                    val tvStatus = view?.findViewById<TextView>(R.id.tvProjectLoadStatus)
+                    if (tvStatus != null) {
+                        loadActiveProjects(spinner, tvStatus)
+                    }
+                }
             }
         }
     }

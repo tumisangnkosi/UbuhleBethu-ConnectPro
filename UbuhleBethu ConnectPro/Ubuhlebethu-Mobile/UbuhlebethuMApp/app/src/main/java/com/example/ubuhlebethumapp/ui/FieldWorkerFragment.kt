@@ -45,6 +45,11 @@ import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -314,7 +319,7 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
     }
 
     override fun refreshData() {
-        if (!isAdded) return
+        if (!isAdded || view == null || !::spProjectSelect.isInitialized || !::rvAttendance.isInitialized || !::rvActiveTasks.isInitialized) return
         lifecycleScope.launch {
             loadActiveProjects()
             loadAssignedTasks()
@@ -405,6 +410,9 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
             return
         }
 
+        val btnSubmit = view?.findViewById<Button>(R.id.btnSubmitWorkLog)
+        btnSubmit?.isEnabled = false
+
         val reportEntity = SiteReportEntity(
             id = UUID.randomUUID().toString(),
             projectId = selectedProjectId ?: "unknown",
@@ -415,11 +423,15 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
             longitude = currentLocation?.longitude
         )
 
+        val capturedPhotoPath = currentPhotoPath
+        val capturedLocation = currentLocation
+
         lifecycleScope.launch(Dispatchers.IO) {
             val ctx = context ?: return@launch
             val db = AppDatabase.getDatabase(ctx)
-            db.appDao().insertSiteReport(reportEntity)
 
+            // 1. Save locally first for offline safety
+            db.appDao().insertSiteReport(reportEntity)
             val syncItem = SyncQueueEntity(
                 entityType = "SITE_REPORT",
                 entityId = reportEntity.id,
@@ -427,15 +439,55 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
             )
             db.appDao().insertSyncQueueItem(syncItem)
 
+            // 2. Attempt immediate online upload
+            var onlineSuccess = false
+            try {
+                val textPlain = "text/plain".toMediaTypeOrNull()
+                val optionalFields = HashMap<String, RequestBody>()
+                capturedLocation?.latitude?.let {
+                    optionalFields["Latitude"] = it.toString().toRequestBody(textPlain)
+                }
+                capturedLocation?.longitude?.let {
+                    optionalFields["Longitude"] = it.toString().toRequestBody(textPlain)
+                }
+
+                var photoPart: MultipartBody.Part? = null
+                if (!capturedPhotoPath.isNullOrEmpty()) {
+                    val file = File(capturedPhotoPath)
+                    if (file.exists()) {
+                        val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
+                        photoPart = MultipartBody.Part.createFormData("Photo", file.name, requestFile)
+                    }
+                }
+
+                ApiClient.siteReportService(ctx).submitSiteReport(
+                    projectId = reportEntity.projectId.toRequestBody(textPlain),
+                    description = reportEntity.description.toRequestBody(textPlain),
+                    progressPercent = reportEntity.progressPercent.toString().toRequestBody(textPlain),
+                    optionalFields = optionalFields,
+                    photo = photoPart
+                )
+
+                db.appDao().insertSiteReport(reportEntity.copy(status = "SYNCED"))
+                db.appDao().deleteSyncQueueItemByEntityId(reportEntity.id)
+                onlineSuccess = true
+            } catch (e: Exception) {
+                enqueueSync()
+            }
+
             withContext(Dispatchers.Main) {
                 if (!isAdded) return@withContext
-                Toast.makeText(ctx, "Work log submitted!", Toast.LENGTH_SHORT).show()
+                btnSubmit?.isEnabled = true
+                if (onlineSuccess) {
+                    Toast.makeText(ctx, "✅ Work log submitted directly to server!", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(ctx, "📡 Saved offline (Network unreachable). Will sync automatically when connection restores.", Toast.LENGTH_LONG).show()
+                }
                 etWorkLogDesc.setText("")
                 currentPhotoPath = null
                 photoUri = null
                 currentLocation = null
                 tvGpsStatus.text = "GPS: Not Tagged"
-                enqueueSync()
             }
         }
     }
@@ -447,6 +499,7 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
                 val projects = ApiClient.siteReportService(ctx).getActiveProjects()
                 loadedProjects = projects
 
+                if (!isAdded || view == null || !::spProjectSelect.isInitialized || !::tvProjectLoadStatus.isInitialized) return@launch
                 if (projects.isEmpty()) {
                     tvProjectLoadStatus.text = "No active projects."
                     spProjectSelect.adapter = ArrayAdapter(
@@ -463,7 +516,9 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
                     )
                 }
             } catch (e: Exception) {
-                tvProjectLoadStatus.text = "Couldn't load projects"
+                if (isAdded && ::tvProjectLoadStatus.isInitialized) {
+                    tvProjectLoadStatus.text = "Couldn't load projects"
+                }
             }
         }
     }
@@ -477,6 +532,7 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
                 val res = ApiClient.attendanceService(ctx).listForProject(selectedProjectId!!, today)
                 if (res.isSuccessful) {
                     val list = res.body() ?: emptyList()
+                    if (!isAdded || view == null || !::rvAttendance.isInitialized) return@launch
                     rvAttendance.adapter = AttendanceAdapter(list)
                 }
             } catch (e: Exception) {

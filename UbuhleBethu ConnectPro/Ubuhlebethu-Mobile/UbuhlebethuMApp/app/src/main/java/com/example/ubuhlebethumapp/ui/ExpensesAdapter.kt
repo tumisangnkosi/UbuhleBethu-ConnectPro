@@ -9,8 +9,15 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.ubuhlebethumapp.R
 import com.example.ubuhlebethumapp.model.ExpenseItem
 
-class ExpensesAdapter(private val list: List<ExpenseItem>, private val onExpenseUpdate: (ExpenseItem) -> Unit) :
-    RecyclerView.Adapter<ExpensesAdapter.ViewHolder>() {
+class ExpensesAdapter(
+    private var list: List<ExpenseItem>,
+    private val onExpenseUpdate: (ExpenseItem) -> Unit
+) : RecyclerView.Adapter<ExpensesAdapter.ViewHolder>() {
+
+    fun updateList(newList: List<ExpenseItem>) {
+        list = newList
+        notifyDataSetChanged()
+    }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val title: TextView = view.findViewById(R.id.tvExpenseTitle)
@@ -25,11 +32,13 @@ class ExpensesAdapter(private val list: List<ExpenseItem>, private val onExpense
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        if (position !in list.indices) return
         val item = list[position]
-        holder.title.text = "${item.managerName} — ${item.itemDescription}"
-        holder.amount.text = "R ${String.format(java.util.Locale.getDefault(), "%.2f", item.amount)}  [${item.status}]"
+        holder.title.text = "${item.managerName ?: "Manager"} — ${item.itemDescription ?: ""}"
+        val statusStr = item.status ?: "PENDING"
+        holder.amount.text = "R ${String.format(java.util.Locale.getDefault(), "%.2f", item.amount)}  [$statusStr]"
 
-        when (item.status.uppercase()) {
+        when (statusStr.uppercase()) {
             "APPROVED" -> {
                 holder.approveBtn.visibility = View.GONE
                 holder.rejectBtn.visibility = View.GONE
@@ -41,7 +50,6 @@ class ExpensesAdapter(private val list: List<ExpenseItem>, private val onExpense
                 holder.rejectBtn.isEnabled = false
             }
             else -> {
-                // PENDING or any other status
                 holder.approveBtn.visibility = View.VISIBLE
                 holder.approveBtn.isEnabled = true
                 holder.approveBtn.text = "APPROVE"
@@ -51,15 +59,23 @@ class ExpensesAdapter(private val list: List<ExpenseItem>, private val onExpense
                 holder.rejectBtn.text = "REJECT"
 
                 holder.approveBtn.setOnClickListener {
-                    item.status = "APPROVED"
-                    notifyItemChanged(position)
-                    onExpenseUpdate(item)
+                    val currentPos = holder.adapterPosition
+                    if (currentPos in list.indices && currentPos != RecyclerView.NO_POSITION) {
+                        val currentItem = list[currentPos]
+                        currentItem.status = "APPROVED"
+                        notifyItemChanged(currentPos)
+                        onExpenseUpdate(currentItem)
+                    }
                 }
 
                 holder.rejectBtn.setOnClickListener {
-                    item.status = "REJECTED"
-                    notifyItemChanged(position)
-                    onExpenseUpdate(item)
+                    val currentPos = holder.adapterPosition
+                    if (currentPos in list.indices && currentPos != RecyclerView.NO_POSITION) {
+                        val currentItem = list[currentPos]
+                        currentItem.status = "REJECTED"
+                        notifyItemChanged(currentPos)
+                        onExpenseUpdate(currentItem)
+                    }
                 }
             }
         }
