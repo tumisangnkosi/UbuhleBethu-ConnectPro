@@ -54,7 +54,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
         [HttpGet("pending-quotes")]
         public async Task<IActionResult> GetPendingQuotes()
         {
-            var pending = await _quoteRepo.GetByStatusesAsync(new[] { QuotationState.Submitted, QuotationState.Draft });
+            var pending = await _quoteRepo.GetByStatusesAsync(new[] { "Submitted", "Draft" });
             var quoteDtos = pending.Select(q => new QuoteDto
             {
                 Id = q.Id,
@@ -63,7 +63,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
                 ProjectType = q.ProjectType,
                 SiteLocation = q.SiteLocation,
                 EstimatedBudget = q.EstimatedBudget,
-                Status = q.Status.ToString(),
+                Status = q.Status,
                 IsPaid = q.IsPaid,
                 ClientName = q.ClientName,
                 Email = q.Email,
@@ -96,7 +96,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
                 ProjectType = quote.ProjectType,
                 SiteLocation = quote.SiteLocation,
                 EstimatedBudget = quote.EstimatedBudget,
-                Status = quote.Status.ToString(),
+                Status = quote.Status,
                 IsPaid = quote.IsPaid,
                 ClientName = quote.ClientName,
                 Email = quote.Email,
@@ -126,7 +126,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
             var estimateResult = await _aiService.EstimateAsync(quote);
             
             quote.EstimatedBudget = estimateResult.Amount;
-            quote.Status = QuotationState.UnderReview;
+            quote.Status = "Reviewed";
             await _quoteRepo.SaveChangesAsync();
 
             var quoteDto = new QuoteDto
@@ -137,7 +137,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
                 ProjectType = quote.ProjectType,
                 SiteLocation = quote.SiteLocation,
                 EstimatedBudget = quote.EstimatedBudget,
-                Status = quote.Status.ToString(),
+                Status = quote.Status,
                 IsPaid = quote.IsPaid,
                 ClientName = quote.ClientName,
                 Email = quote.Email,
@@ -165,7 +165,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
            }
 
            var username = User.Identity?.Name ?? "";
-           await _quoteService.QSApproveAsync(id, username);
+           var invoice = await _quoteService.ApproveQuoteAtomicAsync(id, username);
 
            // Return the updated quote
            var updatedQuote = await _quoteRepo.GetByIdAsync(id);
@@ -177,7 +177,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
                ProjectType = updatedQuote.ProjectType,
                SiteLocation = updatedQuote.SiteLocation,
                EstimatedBudget = updatedQuote.EstimatedBudget,
-               Status = updatedQuote.Status.ToString(),
+               Status = updatedQuote.Status,
                IsPaid = updatedQuote.IsPaid,
                ClientName = updatedQuote.ClientName,
                Email = updatedQuote.Email,

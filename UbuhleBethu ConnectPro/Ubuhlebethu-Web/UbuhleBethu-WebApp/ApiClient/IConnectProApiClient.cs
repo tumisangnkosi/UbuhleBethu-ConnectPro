@@ -151,7 +151,7 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task<LoginResponse?> LoginAsync(LoginRequest request);
         Task<RefreshResponse> RefreshAsync(RefreshRequest request);
         Task<List<QuoteDto>> GetQuotesAsync();
-        Task<QuoteDto?> GetQuoteAsync(Guid id);
+        Task<QuoteDto> GetQuoteAsync(Guid id);
         Task<QuoteDto> CreateQuoteAsync(QuoteDtoForCreation quoteDto);
         Task<List<QuoteDto>> GetPendingQuotesAsync();
         Task<QuoteDto> GenerateDraftEstimateAsync(Guid id);

@@ -57,7 +57,7 @@ namespace UbuhlebethuConnectPro.Tests
                            .ReturnsAsync(new UbuhlebethuConnectPro.WebApp.ApiClient.QuoteDto { Id = Guid.NewGuid(), CreatedBy = "otherclient" });
                     
                     mockApi.Setup(x => x.GetInvoice(Moq.It.IsAny<Guid>()))
-                           .ReturnsAsync((UbuhlebethuConnectPro.WebApp.ApiClient.InvoiceDto?)null);
+                           .ReturnsAsync((UbuhlebethuConnectPro.WebApp.ApiClient.InvoiceDto)null!);
 
                     services.AddScoped(sp => mockApi.Object);
 

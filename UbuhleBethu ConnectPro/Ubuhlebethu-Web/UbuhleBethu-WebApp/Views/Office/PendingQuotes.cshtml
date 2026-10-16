@@ -20,15 +20,15 @@
     </div>
     <div class="metric-item">
         <div class="kpi-label">Awaiting Review</div>
-        <div class="kpi-value">@Model.Count(q => q.Status.ToString() == "Submitted")</div>
+        <div class="kpi-value">@Model.Count(q => q.Status == "Submitted")</div>
     </div>
     <div class="metric-item">
         <div class="kpi-label">Reviewed</div>
-        <div class="kpi-value">@Model.Count(q => q.Status.ToString() == "Reviewed")</div>
+        <div class="kpi-value">@Model.Count(q => q.Status == "Reviewed")</div>
     </div>
     <div class="metric-item">
         <div class="kpi-label">Invoiced</div>
-        <div class="kpi-value">@Model.Count(q => q.Status.ToString() == "Invoiced")</div>
+        <div class="kpi-value">@Model.Count(q => q.Status == "Invoiced")</div>
     </div>
 </div>
 
@@ -57,15 +57,15 @@
                     <td>@quote.RequestDate.ToString("MMM dd, yyyy")</td>
                     <td>@(quote.EstimatedBudget > 0 ? $"R {quote.EstimatedBudget:N2}" : "TBD")</td>
                     <td>
-                        @if (quote.Status.ToString() == "Submitted")
+                        @if (quote.Status == "Submitted")
                         {
                             <span class="badge badge-warning">@quote.Status</span>
                         }
-                        else if (quote.Status.ToString() == "Reviewed")
+                        else if (quote.Status == "Reviewed")
                         {
                             <span class="badge badge-info">@quote.Status</span>
                         }
-                        else if (quote.Status.ToString() == "Invoiced")
+                        else if (quote.Status == "Invoiced")
                         {
                             <span class="badge badge-success">@quote.Status</span>
                         }
@@ -76,7 +76,7 @@
                     </td>
                     <td>
                         <a href="/Office/PreviewQuote/@quote.Id" class="btn btn-action-blue btn-sm">Review</a>
-                        @if (quote.Status.ToString() == "Reviewed")
+                        @if (quote.Status == "Reviewed")
                         {
                             <form method="post" action="/Office/SendInvoice/@quote.Id" style="display:inline;">
                                 <button type="submit" class="btn btn-action-green btn-sm">Generate Invoice</button>
@@ -88,4 +88,3 @@
         </tbody>
     </table>
 </div>
-

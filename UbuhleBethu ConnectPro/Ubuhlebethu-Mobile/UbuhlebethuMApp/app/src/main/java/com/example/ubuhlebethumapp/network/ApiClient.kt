@@ -47,13 +47,33 @@ object ApiClient {
                 chain.proceed(request)
             }
 
-            val client = OkHttpClient.Builder()
+            val builder = OkHttpClient.Builder()
                 .addInterceptor(authInterceptor)
                 .addInterceptor(logging)
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
                 .writeTimeout(30, TimeUnit.SECONDS)
-                .build()
+
+            // Trust self-signed certificates in debug mode for local development (ASP.NET Core dev certs)
+            if (BuildConfig.DEBUG) {
+                try {
+                    val trustAllCerts = arrayOf<javax.net.ssl.TrustManager>(
+                        object : javax.net.ssl.X509TrustManager {
+                            override fun checkClientTrusted(chain: Array<out java.security.cert.X509Certificate>?, authType: String?) {}
+                            override fun checkServerTrusted(chain: Array<out java.security.cert.X509Certificate>?, authType: String?) {}
+                            override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = arrayOf()
+                        }
+                    )
+                    val sslContext = javax.net.ssl.SSLContext.getInstance("SSL")
+                    sslContext.init(null, trustAllCerts, java.security.SecureRandom())
+                    builder.sslSocketFactory(sslContext.socketFactory, trustAllCerts[0] as javax.net.ssl.X509TrustManager)
+                    builder.hostnameVerifier { _, _ -> true }
+                } catch (e: Exception) {
+                    // Ignore
+                }
+            }
+
+            val client = builder.build()
 
             val built = Retrofit.Builder()
                 .baseUrl(BuildConfig.BASE_URL)   // must end with "/"
@@ -86,4 +106,13 @@ object ApiClient {
         
     fun adminService(context: Context): AdminService =
         retrofit(context).create(AdminService::class.java)
+
+    fun taskService(context: Context): TaskService =
+        retrofit(context).create(TaskService::class.java)
+
+    fun userService(context: Context): UserService =
+        retrofit(context).create(UserService::class.java)
+
+    fun locationService(context: Context): LocationService =
+        retrofit(context).create(LocationService::class.java)
 }

@@ -69,7 +69,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
                 ProjectType = q.ProjectType,
                 SiteLocation = q.SiteLocation,
                 EstimatedBudget = q.EstimatedBudget,
-                Status = q.Status.ToString(),
+                Status = q.Status,
                 IsPaid = q.IsPaid,
                 ClientName = q.ClientName,
                 Email = q.Email,
@@ -89,13 +89,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
                 return Forbid();
             }
 
-            QuotationState? stateEnum = null;
-            if (!string.IsNullOrEmpty(status) && Enum.TryParse<QuotationState>(status, out var parsed))
-            {
-                stateEnum = parsed;
-            }
-
-            var quotes = await _quoteRepo.GetByClientAsync(username, from, to, stateEnum);
+            var quotes = await _quoteRepo.GetByClientAsync(username, from, to, status);
             var quoteDtos = quotes.Select(q => new QuoteDto
             {
                 Id = q.Id,
@@ -104,7 +98,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
                 ProjectType = q.ProjectType,
                 SiteLocation = q.SiteLocation,
                 EstimatedBudget = q.EstimatedBudget,
-                Status = q.Status.ToString(),
+                Status = q.Status,
                 IsPaid = q.IsPaid,
                 ClientName = q.ClientName,
                 Email = q.Email,
@@ -139,7 +133,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
                 ProjectType = quote.ProjectType,
                 SiteLocation = quote.SiteLocation,
                 EstimatedBudget = quote.EstimatedBudget,
-                Status = quote.Status.ToString(),
+                Status = quote.Status,
                 IsPaid = quote.IsPaid,
                 ClientName = quote.ClientName,
                 Email = quote.Email,
@@ -180,7 +174,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
                 ProjectType = created.ProjectType,
                 SiteLocation = created.SiteLocation,
                 EstimatedBudget = created.EstimatedBudget,
-                Status = created.Status.ToString(),
+                Status = created.Status,
                 IsPaid = created.IsPaid,
                 ClientName = created.ClientName,
                 Email = created.Email,

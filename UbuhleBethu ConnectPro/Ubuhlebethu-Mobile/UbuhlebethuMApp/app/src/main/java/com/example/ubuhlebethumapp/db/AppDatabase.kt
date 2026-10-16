@@ -41,6 +41,20 @@ data class ExpenseEntity(
     val itemDescription: String,
     val amount: Double,
     var status: String,
+    val projectId: String = "",
+    val syncStatus: String = "PENDING_SYNC"
+)
+
+@Entity(tableName = "assigned_task")
+data class AssignedTaskEntity(
+    @PrimaryKey val id: String,
+    val projectId: String,
+    val taskTitle: String,
+    val assignedWorker: String,
+    var isCompleted: Boolean = false,
+    val photoPath: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     val syncStatus: String = "PENDING_SYNC"
 )
 
@@ -82,6 +96,19 @@ interface AppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExpenses(expenses: List<ExpenseEntity>)
 
+    // AssignedTask
+    @Query("SELECT * FROM assigned_task")
+    suspend fun getAllAssignedTasks(): List<AssignedTaskEntity>
+
+    @Query("SELECT * FROM assigned_task WHERE syncStatus = 'PENDING_SYNC'")
+    suspend fun getPendingAssignedTasks(): List<AssignedTaskEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAssignedTask(task: AssignedTaskEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAssignedTasks(tasks: List<AssignedTaskEntity>)
+
     // SyncQueue
     @Query("SELECT * FROM sync_queue")
     suspend fun getAllSyncQueueItems(): List<SyncQueueEntity>
@@ -96,7 +123,7 @@ interface AppDao {
     suspend fun deleteSyncQueueItemByEntityId(id: String)
 }
 
-@Database(entities = [MaterialTask::class, SiteReportEntity::class, SyncQueueEntity::class, ExpenseEntity::class], version = 2, exportSchema = false)
+@Database(entities = [MaterialTask::class, SiteReportEntity::class, SyncQueueEntity::class, ExpenseEntity::class, AssignedTaskEntity::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun appDao(): AppDao
 

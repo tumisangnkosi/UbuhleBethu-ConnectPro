@@ -119,23 +119,6 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
             return Ok(new MessageResponse { Message = "User deactivated successfully" });
         }
 
-        // DELETE: api/users/{id}
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteUser(string id)
-        {
-            var user = await _userManager.FindByIdAsync(id);
-            if (user == null) return NotFound();
-
-            user.IsDeleted = true;
-            user.LockoutEnd = DateTimeOffset.UtcNow.AddYears(100);
-            user.LockoutEnabled = true;
-
-            var result = await _userManager.UpdateAsync(user);
-            if (!result.Succeeded) return BadRequest(result.Errors);
-
-            return Ok(new MessageResponse { Message = "User deleted successfully" });
-        }
-
         // POST: api/users/{id}/reactivate
         [HttpPost("{id}/reactivate")]
         public async Task<IActionResult> ReactivateUser(string id, [FromBody] ReactivateRequest request)

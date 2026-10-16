@@ -82,7 +82,6 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
         }
 
         [HttpPost("jobs/{id}")]
-        [Authorize(Roles = "Office,Admin")]
         public async Task<IActionResult> UpdateJob(Guid id, [FromBody] UbuhlebethuConnectPro.WebApp.Models.Job model)
         {
             var job = await _dbContext.Set<UbuhlebethuConnectPro.WebApp.Models.Job>().FindAsync(id);

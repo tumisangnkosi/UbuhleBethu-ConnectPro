@@ -29,7 +29,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
         {
             var quoteReq = new QuoteRequest { ProjectDescription = request.Materials, ProjectType = "Material Estimation" };
             var result = await _aiService.EstimateAsync(quoteReq);
-            return Ok(new { suggestion = "Estimated Cost: R " + result.Amount.ToString("N2") + ". " + result.Explanation });
+            return Ok(new { suggestion = "Estimated Cost: R " + result.Amount.ToString("N2") + ". Source: " + result.Source });
         }
     }
 }

@@ -280,59 +280,6 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
                     b.ToTable("AttendanceRecords");
                 });
 
-            modelBuilder.Entity("UbuhlebethuConnectPro.Core.Models.SystemSettings", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<double>("AIConfidenceThreshold")
-                        .HasColumnType("double precision");
-
-                    b.Property<bool>("AIFeatureEnabled")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Address")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("CompanyName")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("DefaultPaymentTerms")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("LogoPath")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("PaymentReceivedTemplate")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<int>("QuotationExpiryDays")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("QuoteApprovedTemplate")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("VatNumber")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("SystemSettings");
-                });
-
             modelBuilder.Entity("UbuhlebethuConnectPro.WebApp.Models.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -387,27 +334,14 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
                     b.Property<string>("DocumentUrl")
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("DueDate")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IsPaid")
                         .HasColumnType("boolean");
 
-                    b.Property<DateTime>("IssueDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<decimal>("PaidAmount")
-                        .HasColumnType("decimal(18,2)");
-
                     b.Property<Guid>("QuoteRequestId")
                         .HasColumnType("uuid");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -509,27 +443,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
                     b.Property<DateTime>("PaidAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("PaymentMethod")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<string>("PaymentReference")
-                        .HasColumnType("text");
-
-                    b.Property<string>("PaymentStatus")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("ProofPath")
-                        .HasColumnType("text");
-
-                    b.Property<string>("RecordedBy")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("VerifiedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("VerifiedBy")
                         .HasColumnType("text");
 
                     b.HasKey("Id");
@@ -623,24 +537,6 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<double?>("AIConfidence")
-                        .HasColumnType("double precision");
-
-                    b.Property<string>("AIEstimate")
-                        .HasColumnType("text");
-
-                    b.Property<string>("AIProvider")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("AIReviewedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("AIReviewedBy")
-                        .HasColumnType("text");
-
-                    b.Property<string>("AIStatus")
-                        .HasColumnType("text");
-
                     b.Property<string>("ClientName")
                         .IsRequired()
                         .HasColumnType("text");
@@ -679,9 +575,6 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
 
                     b.Property<string>("Reference")
                         .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("RejectionReason")
                         .HasColumnType("text");
 
                     b.Property<DateTime>("RequestDate")

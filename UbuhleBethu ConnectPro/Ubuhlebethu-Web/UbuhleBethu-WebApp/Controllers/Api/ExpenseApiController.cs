@@ -25,7 +25,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
         };
 
         [HttpGet]
-        public IActionResult GetExpenses([FromQuery] string projectId = null)
+        public IActionResult GetExpenses([FromQuery] string? projectId = null)
         {
             return Ok(_expenses);
         }

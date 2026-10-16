@@ -5,13 +5,21 @@ import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import com.example.ubuhlebethumapp.model.UserRole
 import com.example.ubuhlebethumapp.network.ApiClient
 import com.example.ubuhlebethumapp.network.TokenStore
 import com.example.ubuhlebethumapp.ui.FieldWorkerFragment
-import com.example.ubuhlebethumapp.ui.ManagementFragment
-import com.example.ubuhlebethumapp.ui.OfficeQSFragment
 import com.example.ubuhlebethumapp.ui.SiteManagerFragment
+
+import android.widget.Toast
+import com.example.ubuhlebethumapp.network.NetworkMonitor
+import com.example.ubuhlebethumapp.ui.RefreshableData
 
 class MainActivity : AppCompatActivity() {
 
@@ -19,6 +27,16 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         ApiClient.init(this)
+
+        NetworkMonitor.startMonitoring(this) {
+            runOnUiThread {
+                Toast.makeText(this, "🌐 Internet / API connection restored — Auto-refreshing...", Toast.LENGTH_SHORT).show()
+                val currentFragment = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
+                if (currentFragment is RefreshableData) {
+                    currentFragment.refreshData()
+                }
+            }
+        }
 
         // Resolve the role: prefer the intent extra (fresh login), then fall back to persisted session.
         val roleName = intent.getStringExtra("USER_ROLE")
@@ -50,8 +68,21 @@ class MainActivity : AppCompatActivity() {
         when (userRole) {
             UserRole.FIELD_WORKER  -> loadFragment(FieldWorkerFragment())
             UserRole.SITE_MANAGER  -> loadFragment(SiteManagerFragment())
-            UserRole.OFFICE_QS     -> loadFragment(OfficeQSFragment())
-            UserRole.SYSTEM_ADMIN  -> loadFragment(ManagementFragment())
+        }
+
+        // Periodic 10-second auto-refresh loop when online and app is active
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (isActive) {
+                    delay(10000) // Every 10 seconds
+                    if (NetworkMonitor.isConnected.value) {
+                        val currentFragment = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
+                        if (currentFragment is RefreshableData) {
+                            currentFragment.refreshData()
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -64,10 +95,16 @@ class MainActivity : AppCompatActivity() {
 
     /** Clears the JWT + persisted role and returns to login. Call from any fragment's logout button. */
     fun performLogout() {
+        NetworkMonitor.stopMonitoring()
         TokenStore.clearTokens(this)
         startActivity(Intent(this, LoginActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         })
         finish()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        NetworkMonitor.stopMonitoring()
     }
 }

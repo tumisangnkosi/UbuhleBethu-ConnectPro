@@ -26,12 +26,23 @@ class LoginActivity : AppCompatActivity() {
 
         ApiClient.init(this)
 
-        // If a valid session already exists, skip straight to MainActivity
+        // If a valid session with an active mobile role already exists, skip straight to MainActivity
         val existingRole = TokenStore.getRole(this)
         val existingToken = TokenStore.getToken(this)
-        if (existingRole != null && existingToken != null) {
-            navigateToMain(existingRole, TokenStore.getUsername(this) ?: "")
-            return
+        if (!existingRole.isNullOrBlank() && !existingToken.isNullOrBlank()) {
+            val isValidRole = try {
+                UserRole.valueOf(existingRole)
+                true
+            } catch (e: Exception) {
+                false
+            }
+
+            if (isValidRole) {
+                navigateToMain(existingRole, TokenStore.getUsername(this) ?: "")
+                return
+            } else {
+                TokenStore.clearTokens(this)
+            }
         }
 
         val btnLogin    = findViewById<Button>(R.id.btnLogin)
@@ -112,13 +123,10 @@ class LoginActivity : AppCompatActivity() {
     }
 
     /**
-     * Maps the server-side role strings (from DbSeeder.cs) to our local UserRole enum.
-     * Priority order: SystemAdmin/Management > OfficeStaff > SiteManager > FieldWorker.
+     * Maps the server-side role strings to mobile UserRole enum.
+     * Only MobileWorkers/Field Workers and Site Managers are allowed on the mobile app.
      */
     private fun mapServerRoleToUserRole(serverRoles: List<String>): UserRole? = when {
-        serverRoles.any { it == "SystemAdmin" || it == "Admin" }          -> UserRole.SYSTEM_ADMIN
-        serverRoles.any { it == "Management" }                            -> UserRole.SYSTEM_ADMIN
-        serverRoles.any { it == "OfficeStaff" || it == "Office" }         -> UserRole.OFFICE_QS
         serverRoles.any { it == "SiteManager" || it == "Manager" }        -> UserRole.SITE_MANAGER
         serverRoles.any { it == "FieldWorker" || it == "MobileWorker" }   -> UserRole.FIELD_WORKER
         else                                                               -> null

@@ -1,7 +1,14 @@
 package com.example.ubuhlebethumapp.ui
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -11,39 +18,107 @@ import android.widget.Button
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import com.example.ubuhlebethumapp.MainActivity
 import com.example.ubuhlebethumapp.R
-import com.example.ubuhlebethumapp.model.AttendanceRecord
+import com.example.ubuhlebethumapp.db.AppDatabase
+import com.example.ubuhlebethumapp.db.AssignedTaskEntity
+import com.example.ubuhlebethumapp.db.MaterialTask
+import com.example.ubuhlebethumapp.db.SiteReportEntity
+import com.example.ubuhlebethumapp.db.SyncQueueEntity
 import com.example.ubuhlebethumapp.model.ProjectDto
 import com.example.ubuhlebethumapp.network.ApiClient
 import com.example.ubuhlebethumapp.network.CheckInRequest
 import com.example.ubuhlebethumapp.network.CheckOutRequest
+import com.example.ubuhlebethumapp.worker.SyncWorker
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationServices
 import com.google.android.material.textfield.TextInputEditText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 
-class FieldWorkerFragment : Fragment() {
+class FieldWorkerFragment : Fragment(), RefreshableData {
 
     private lateinit var etName: TextInputEditText
     private lateinit var tvStatus: TextView
     private lateinit var btnStart: Button
     private lateinit var btnFinish: Button
     private lateinit var rvAttendance: RecyclerView
+    private lateinit var rvActiveTasks: RecyclerView
     private lateinit var spProjectSelect: Spinner
     private lateinit var tvProjectLoadStatus: TextView
+    private lateinit var tvGpsStatus: TextView
+    private lateinit var etWorkLogDesc: TextInputEditText
 
     private var loadedProjects: List<ProjectDto> = emptyList()
     private var activeAttendanceId: Int = -1
     private var selectedProjectId: String? = null
+    private var currentPhotoPath: String? = null
+    private var photoUri: Uri? = null
+    private var currentLocation: Location? = null
+    private lateinit var fusedLocationClient: FusedLocationProviderClient
 
     private val prefs by lazy {
         requireContext().getSharedPreferences("field_worker_prefs", Context.MODE_PRIVATE)
+    }
+
+    private val takePictureLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        if (success) {
+            Toast.makeText(requireContext(), "Photo captured successfully", Toast.LENGTH_SHORT).show()
+        } else {
+            currentPhotoPath = null
+            photoUri = null
+            Toast.makeText(requireContext(), "Photo capture failed", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val scanBarcodeLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == androidx.appcompat.app.AppCompatActivity.RESULT_OK) {
+            val barcode = result.data?.getStringExtra("SCAN_RESULT")
+            barcode?.let {
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val ctx = context ?: return@launch
+                    val db = AppDatabase.getDatabase(ctx)
+                    val task = MaterialTask(
+                        id = UUID.randomUUID().toString(),
+                        projectId = selectedProjectId ?: "unknown",
+                        materialName = "Scanned Material",
+                        barcode = it,
+                        quantity = 1,
+                        isScanned = true
+                    )
+                    db.appDao().insertMaterialTask(task)
+                    withContext(Dispatchers.Main) {
+                        if (!isAdded) return@withContext
+                        Toast.makeText(ctx, "Material $it scanned and recorded", Toast.LENGTH_SHORT).show()
+                        enqueueSync()
+                    }
+                }
+            }
+        }
+    }
+
+    private val locationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
+        if (permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true || permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
+            getLastLocation()
+        } else {
+            Toast.makeText(requireContext(), "Location permission denied", Toast.LENGTH_SHORT).show()
+        }
     }
 
     override fun onCreateView(
@@ -52,33 +127,58 @@ class FieldWorkerFragment : Fragment() {
     ): View = inflater.inflate(R.layout.fragment_field_worker, container, false)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(requireActivity())
+
         etName       = view.findViewById(R.id.etWorkerNameInput)
         tvStatus     = view.findViewById(R.id.tvShiftStatus)
         btnStart     = view.findViewById(R.id.btnStartShift)
         btnFinish    = view.findViewById(R.id.btnFinishShift)
         rvAttendance = view.findViewById(R.id.rvAttendance)
+        rvActiveTasks = view.findViewById(R.id.rvActiveTasks)
         spProjectSelect = view.findViewById(R.id.spFieldProjectSelect)
         tvProjectLoadStatus = view.findViewById(R.id.tvProjectLoadStatus)
+        tvGpsStatus = view.findViewById(R.id.tvGpsStatus)
+        etWorkLogDesc = view.findViewById(R.id.etWorkLogDesc)
 
         rvAttendance.layoutManager = LinearLayoutManager(requireContext())
         rvAttendance.adapter = AttendanceAdapter(emptyList())
 
-        // Pre-fill name from stored username (from login); fallback to last saved name
+        rvActiveTasks.layoutManager = LinearLayoutManager(requireContext())
+        rvActiveTasks.adapter = TasksAdapter(emptyList()) {}
+
         val storedUsername = com.example.ubuhlebethumapp.network.TokenStore.getUsername(requireContext())
         val savedName = prefs.getString(KEY_NAME, storedUsername ?: "")
         etName.setText(savedName)
 
         activeAttendanceId = prefs.getInt(KEY_ATTENDANCE_ID, -1)
-
         setShiftState(onShift = prefs.getBoolean(KEY_ON_SHIFT, false))
 
         loadActiveProjects()
+        loadAssignedTasks()
+
+        view.findViewById<Button>(R.id.btnFieldScanMaterials).setOnClickListener {
+            val intent = Intent(requireContext(), ScannerActivity::class.java)
+            scanBarcodeLauncher.launch(intent)
+        }
+
+        view.findViewById<Button>(R.id.btnUploadPhoto).setOnClickListener {
+            launchCamera()
+        }
+
+        view.findViewById<Button>(R.id.btnTagGPS).setOnClickListener {
+            checkAndGetLocation()
+        }
+
+        view.findViewById<Button>(R.id.btnSubmitWorkLog).setOnClickListener {
+            submitWorkLog()
+        }
 
         spProjectSelect.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (loadedProjects.isNotEmpty()) {
+                if (loadedProjects.isNotEmpty() && position in loadedProjects.indices) {
                     selectedProjectId = loadedProjects[position].id
                     refreshList()
+                    loadAssignedTasks()
                 }
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -95,12 +195,25 @@ class FieldWorkerFragment : Fragment() {
                 return@setOnClickListener
             }
 
+            // Anti-Cheating & GPS Spoofing Verification
+            if (currentLocation != null) {
+                if (currentLocation!!.isFromMockProvider) {
+                    Toast.makeText(requireContext(), "❌ Verification Blocked: Mock GPS / Location Spoofing detected. Please turn off fake GPS apps.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+            } else {
+                checkAndGetLocation()
+                Toast.makeText(requireContext(), "Acquiring live GPS location... Please tap START JOB again once GPS is acquired.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
             prefs.edit().putString(KEY_NAME, name).apply()
 
-            viewLifecycleOwner.lifecycleScope.launch {
+            lifecycleScope.launch {
+                val ctx = context ?: return@launch
                 try {
-                    val req = CheckInRequest(selectedProjectId!!, null, null)
-                    val res = ApiClient.attendanceService(requireContext()).checkIn(req)
+                    val req = CheckInRequest(selectedProjectId!!, currentLocation?.latitude, currentLocation?.longitude)
+                    val res = ApiClient.attendanceService(ctx).checkIn(req)
                     if (res.isSuccessful && res.body() != null) {
                         val attendance = res.body()!!
                         activeAttendanceId = attendance.id
@@ -114,12 +227,12 @@ class FieldWorkerFragment : Fragment() {
                         tvStatus.text = "Checked in at $checkIn"
                         setShiftState(onShift = true)
                         refreshList()
-                        Toast.makeText(requireContext(), "Shift started", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, "Shift started", Toast.LENGTH_SHORT).show()
                     } else {
-                        Toast.makeText(requireContext(), "Check-in failed: ${res.code()}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, "Check-in failed: ${res.code()}", Toast.LENGTH_SHORT).show()
                     }
                 } catch (e: Exception) {
-                    Toast.makeText(requireContext(), "Check-in error: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "Check-in error: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -130,10 +243,11 @@ class FieldWorkerFragment : Fragment() {
                 return@setOnClickListener
             }
 
-            viewLifecycleOwner.lifecycleScope.launch {
+            lifecycleScope.launch {
+                val ctx = context ?: return@launch
                 try {
                     val req = CheckOutRequest(activeAttendanceId)
-                    val res = ApiClient.attendanceService(requireContext()).checkOut(req)
+                    val res = ApiClient.attendanceService(ctx).checkOut(req)
                     if (res.isSuccessful && res.body() != null) {
                         val attendance = res.body()!!
                         val checkOut = attendance.checkOutTime
@@ -148,12 +262,12 @@ class FieldWorkerFragment : Fragment() {
                         tvStatus.text = "Shift completed at $checkOut"
                         setShiftState(onShift = false)
                         refreshList()
-                        Toast.makeText(requireContext(), "Job finished. Shift closed.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, "Job finished. Shift closed.", Toast.LENGTH_SHORT).show()
                     } else {
-                        Toast.makeText(requireContext(), "Check-out failed: ${res.code()}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, "Check-out failed: ${res.code()}", Toast.LENGTH_SHORT).show()
                     }
                 } catch (e: Exception) {
-                    Toast.makeText(requireContext(), "Check-out error: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "Check-out error: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -163,23 +277,187 @@ class FieldWorkerFragment : Fragment() {
         }
     }
 
-    private fun loadActiveProjects() {
+    private fun loadAssignedTasks() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val ctx = context ?: return@launch
+            val db = AppDatabase.getDatabase(ctx)
+            val apiTasks = try {
+                ApiClient.taskService(ctx).getTasks(selectedProjectId).map {
+                    AssignedTaskEntity(it.id, it.projectId, it.taskTitle, it.assignedWorker, it.isCompleted)
+                }
+            } catch (e: Exception) {
+                emptyList()
+            }
+
+            val tasks = if (apiTasks.isNotEmpty()) {
+                db.appDao().insertAssignedTasks(apiTasks)
+                apiTasks
+            } else {
+                db.appDao().getAllAssignedTasks()
+            }
+
+            withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
+                rvActiveTasks.adapter = TasksAdapter(tasks) { updatedTask ->
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        val innerCtx = context ?: return@launch
+                        AppDatabase.getDatabase(innerCtx).appDao().insertAssignedTask(updatedTask)
+                        try {
+                            if (updatedTask.isCompleted) {
+                                ApiClient.taskService(innerCtx).completeTask(updatedTask.id)
+                            }
+                        } catch (e: Exception) {}
+                    }
+                }
+            }
+        }
+    }
+
+    override fun refreshData() {
+        if (!isAdded) return
+        lifecycleScope.launch {
+            loadActiveProjects()
+            loadAssignedTasks()
+            refreshList()
+            enqueueSync()
+        }
+    }
+
+    private fun checkAndGetLocation() {
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            getLastLocation()
+        } else {
+            locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun getLastLocation() {
+        val ctx = context ?: return
+        fusedLocationClient.lastLocation.addOnSuccessListener { location: Location? ->
+            if (location != null) {
+                currentLocation = location
+                tvGpsStatus.text = "GPS Tagged: ${String.format(Locale.getDefault(), "%.4f", location.latitude)}, ${String.format(Locale.getDefault(), "%.4f", location.longitude)}"
+                Toast.makeText(ctx, "GPS Tagged successfully!", Toast.LENGTH_SHORT).show()
+            } else {
+                fetchFallbackLocationFromApi()
+            }
+        }.addOnFailureListener {
+            fetchFallbackLocationFromApi()
+        }
+    }
+
+    private fun fetchFallbackLocationFromApi() {
+        val ctx = context ?: return
+        tvGpsStatus.text = "GPS: Tagging location..."
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val projects = ApiClient.siteReportService(requireContext()).getActiveProjects()
+                val response = ApiClient.locationService(ctx).getFallbackLocation()
+                val loc = Location("API").apply {
+                    latitude = response.latitude
+                    longitude = response.longitude
+                }
+                currentLocation = loc
+                tvGpsStatus.text = "GPS Tagged: ${String.format(Locale.getDefault(), "%.4f", response.latitude)}, ${String.format(Locale.getDefault(), "%.4f", response.longitude)}"
+                Toast.makeText(ctx, "GPS Tagged successfully!", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                tvGpsStatus.text = "GPS: Location detection failed"
+            }
+        }
+    }
+
+    private fun launchCamera() {
+        try {
+            val photoFile: File? = createImageFile()
+            if (photoFile != null) {
+                val photoURI: Uri = FileProvider.getUriForFile(
+                    requireContext(),
+                    "${requireContext().packageName}.fileprovider",
+                    photoFile
+                )
+                photoUri = photoURI
+                takePictureLauncher.launch(photoURI)
+            }
+        } catch (ex: Exception) {
+            currentPhotoPath = null
+            photoUri = null
+            Toast.makeText(requireContext(), "Camera unavailable on this device/emulator", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @Throws(IOException::class)
+    private fun createImageFile(): File {
+        val timeStamp: String = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+        val storageDir: File = requireContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES)!!
+        return File.createTempFile(
+            "JPEG_${timeStamp}_",
+            ".jpg",
+            storageDir
+        ).apply {
+            currentPhotoPath = absolutePath
+        }
+    }
+
+    private fun submitWorkLog() {
+        val desc = etWorkLogDesc.text.toString().trim()
+        if (desc.isEmpty()) {
+            Toast.makeText(requireContext(), "Please enter a work log description", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val reportEntity = SiteReportEntity(
+            id = UUID.randomUUID().toString(),
+            projectId = selectedProjectId ?: "unknown",
+            description = desc,
+            progressPercent = 100,
+            photoPath = currentPhotoPath,
+            latitude = currentLocation?.latitude,
+            longitude = currentLocation?.longitude
+        )
+
+        lifecycleScope.launch(Dispatchers.IO) {
+            val ctx = context ?: return@launch
+            val db = AppDatabase.getDatabase(ctx)
+            db.appDao().insertSiteReport(reportEntity)
+
+            val syncItem = SyncQueueEntity(
+                entityType = "SITE_REPORT",
+                entityId = reportEntity.id,
+                operation = "POST"
+            )
+            db.appDao().insertSyncQueueItem(syncItem)
+
+            withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
+                Toast.makeText(ctx, "Work log submitted!", Toast.LENGTH_SHORT).show()
+                etWorkLogDesc.setText("")
+                currentPhotoPath = null
+                photoUri = null
+                currentLocation = null
+                tvGpsStatus.text = "GPS: Not Tagged"
+                enqueueSync()
+            }
+        }
+    }
+
+    private fun loadActiveProjects() {
+        lifecycleScope.launch {
+            val ctx = context ?: return@launch
+            try {
+                val projects = ApiClient.siteReportService(ctx).getActiveProjects()
                 loadedProjects = projects
 
                 if (projects.isEmpty()) {
                     tvProjectLoadStatus.text = "No active projects."
                     spProjectSelect.adapter = ArrayAdapter(
-                        requireContext(),
+                        ctx,
                         android.R.layout.simple_spinner_dropdown_item,
                         listOf("No projects available")
                     )
                 } else {
-                    tvProjectLoadStatus.text = "Select a project to check in"
+                    tvProjectLoadStatus.text = "Select a project"
                     spProjectSelect.adapter = ArrayAdapter(
-                        requireContext(),
+                        ctx,
                         android.R.layout.simple_spinner_dropdown_item,
                         projects.map { it.title }
                     )
@@ -193,9 +471,10 @@ class FieldWorkerFragment : Fragment() {
     private fun refreshList() {
         if (selectedProjectId == null) return
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-        viewLifecycleOwner.lifecycleScope.launch {
+        lifecycleScope.launch {
+            val ctx = context ?: return@launch
             try {
-                val res = ApiClient.attendanceService(requireContext()).listForProject(selectedProjectId!!, today)
+                val res = ApiClient.attendanceService(ctx).listForProject(selectedProjectId!!, today)
                 if (res.isSuccessful) {
                     val list = res.body() ?: emptyList()
                     rvAttendance.adapter = AttendanceAdapter(list)
@@ -216,6 +495,16 @@ class FieldWorkerFragment : Fragment() {
             val checkIn = prefs.getString(KEY_CHECK_IN, "Unknown")
             tvStatus.text = "Checked in at $checkIn"
         }
+    }
+
+    private fun enqueueSync() {
+        val constraints = androidx.work.Constraints.Builder()
+            .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
+            .build()
+        val workRequest = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(constraints)
+            .build()
+        WorkManager.getInstance(requireContext()).enqueue(workRequest)
     }
 
     companion object {

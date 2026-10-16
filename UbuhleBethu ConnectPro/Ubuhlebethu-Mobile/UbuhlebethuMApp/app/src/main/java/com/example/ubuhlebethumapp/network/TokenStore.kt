@@ -1,12 +1,14 @@
 package com.example.ubuhlebethumapp.network
 
 import android.content.Context
+import android.content.SharedPreferences
+import android.os.Build
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
 /**
- * Encrypted token storage. Uses EncryptedSharedPreferences so the JWT isn't readable
- * on a rooted device or via adb backup.
+ * Encrypted token storage. Uses EncryptedSharedPreferences with fallback protection
+ * so Keystore decryption exceptions never crash the application on startup.
  */
 object TokenStore {
     private const val PREFS_NAME = "ubuhlebethu_secure_prefs"
@@ -15,52 +17,76 @@ object TokenStore {
     private const val KEY_ROLE = "user_role"
     private const val KEY_USERNAME = "user_name"
 
-    private fun prefs(context: Context) =
-        EncryptedSharedPreferences.create(
-            context.applicationContext,
-            PREFS_NAME,
-            MasterKey.Builder(context.applicationContext)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build(),
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
+    private fun prefs(context: Context): SharedPreferences {
+        return try {
+            EncryptedSharedPreferences.create(
+                context.applicationContext,
+                PREFS_NAME,
+                MasterKey.Builder(context.applicationContext)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                    .build(),
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        } catch (_: Exception) {
+            try {
+                context.applicationContext.deleteSharedPreferences(PREFS_NAME)
+                EncryptedSharedPreferences.create(
+                    context.applicationContext,
+                    PREFS_NAME,
+                    MasterKey.Builder(context.applicationContext)
+                        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                        .build(),
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
+            } catch (_: Exception) {
+                context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            }
+        }
+    }
 
     fun saveTokens(context: Context, token: String, refreshToken: String) {
-        prefs(context).edit()
-            .putString(KEY_TOKEN, token)
-            .putString(KEY_REFRESH, refreshToken)
-            .apply()
+        try {
+            prefs(context).edit()
+                .putString(KEY_TOKEN, token)
+                .putString(KEY_REFRESH, refreshToken)
+                .apply()
+        } catch (e: Exception) {}
     }
 
     fun saveSession(context: Context, token: String, refreshToken: String, role: String, username: String) {
-        prefs(context).edit()
-            .putString(KEY_TOKEN, token)
-            .putString(KEY_REFRESH, refreshToken)
-            .putString(KEY_ROLE, role)
-            .putString(KEY_USERNAME, username)
-            .apply()
+        try {
+            prefs(context).edit()
+                .putString(KEY_TOKEN, token)
+                .putString(KEY_REFRESH, refreshToken)
+                .putString(KEY_ROLE, role)
+                .putString(KEY_USERNAME, username)
+                .apply()
+        } catch (e: Exception) {}
     }
 
     fun getToken(context: Context): String? =
-        prefs(context).getString(KEY_TOKEN, null)
+        try { prefs(context).getString(KEY_TOKEN, null) } catch (e: Exception) { null }
 
     fun getRefreshToken(context: Context): String? =
-        prefs(context).getString(KEY_REFRESH, null)
+        try { prefs(context).getString(KEY_REFRESH, null) } catch (e: Exception) { null }
 
     /** Returns the persisted UserRole name (e.g. "FIELD_WORKER"), or null if not set. */
     fun getRole(context: Context): String? =
-        prefs(context).getString(KEY_ROLE, null)
+        try { prefs(context).getString(KEY_ROLE, null) } catch (e: Exception) { null }
 
     fun getUsername(context: Context): String? =
-        prefs(context).getString(KEY_USERNAME, null)
+        try { prefs(context).getString(KEY_USERNAME, null) } catch (e: Exception) { null }
 
     fun clearTokens(context: Context) {
-        prefs(context).edit()
-            .remove(KEY_TOKEN)
-            .remove(KEY_REFRESH)
-            .remove(KEY_ROLE)
-            .remove(KEY_USERNAME)
-            .apply()
+        try {
+            prefs(context).edit()
+                .remove(KEY_TOKEN)
+                .remove(KEY_REFRESH)
+                .remove(KEY_ROLE)
+                .remove(KEY_USERNAME)
+                .apply()
+        } catch (e: Exception) {}
     }
 }

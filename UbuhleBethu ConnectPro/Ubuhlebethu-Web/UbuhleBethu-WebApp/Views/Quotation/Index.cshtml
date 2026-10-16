@@ -49,7 +49,7 @@
                             <td>@quote.ProjectType</td>
                             <td>R @quote.EstimatedBudget.ToString("N2")</td>
                             <td>
-                                <span class="badge @(quote.Status.ToString() switch {
+                                <span class="badge @(quote.Status switch {
                                     "Approved" => "badge-success",
                                     "Paid" => "badge-success",
                                     "Invoiced" => "badge-primary",
@@ -69,4 +69,3 @@
         }
     </div>
 </div>
-

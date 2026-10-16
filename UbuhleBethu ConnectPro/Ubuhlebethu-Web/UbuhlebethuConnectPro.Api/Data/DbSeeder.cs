@@ -22,17 +22,17 @@ namespace UbuhlebethuConnectPro.Api.Data
 
             var users = new (string username, string email, string password, string role)[]
             {
-                ("St10456109", "St10456109@myemeris.edu.za", "Student!10456109", "Admin"),
-                ("St10384345", "St10384345@myemeris.edu.za", "Student!10384345", "Office"),
-                ("St10450570", "St10450570@myemeris.edu.za", "Student!10450570", "SiteManager"),
-                ("St10461617", "St10461617@myemeris.edu.za", "Student!10461617", "FieldWorker"),
-                ("St10377354", "St10377354@myemeris.edu.za", "Student!10377354", "Manager"),
-                ("St10452632", "St10452632@myemeris.edu.za", "Student!10452632", "Client"),
-                ("admin", "admin@connectpro.local", "Admin@ConnectPro123!", "Admin"),
-                ("office", "office@connectpro.local", "Office@ConnectPro123!", "Office"),
-                ("client", "client@connectpro.local", "Client@ConnectPro123!", "Client"),
-                ("manager", "manager@connectpro.local", "Manager@ConnectPro123!", "Management"),
-                ("site", "site@connectpro.local", "Site@ConnectPro123!", "SiteManager")
+                ("St10456109", "St10456109@myemeris.edu.za", "St10456109", "Admin"),
+                ("St10384345", "St10384345@myemeris.edu.za", "St10384345", "Office"),
+                ("St10450570", "St10450570@myemeris.edu.za", "St10450570", "SiteManager"),
+                ("St10461617", "St10461617@myemeris.edu.za", "St10461617", "FieldWorker"),
+                ("St10377354", "St10377354@myemeris.edu.za", "St10377354", "Manager"),
+                ("St10452632", "St10452632@myemeris.edu.za", "St10452632", "Client"),
+                ("admin", "admin@connectpro.local", "admin123", "Admin"),
+                ("office", "office@connectpro.local", "office123", "Office"),
+                ("client", "client@connectpro.local", "client123", "Client"),
+                ("manager", "manager@connectpro.local", "manager123", "Management"),
+                ("site", "site@connectpro.local", "site123", "SiteManager")
             };
 
             foreach (var u in users)

@@ -1,4 +1,4 @@
-﻿namespace UbuhlebethuConnectPro.Tests;
+namespace UbuhlebethuConnectPro.Tests;
 
 public class UnitTest1
 {

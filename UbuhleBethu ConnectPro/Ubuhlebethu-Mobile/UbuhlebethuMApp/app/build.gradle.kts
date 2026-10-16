@@ -17,17 +17,17 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Hosted API default
-        buildConfigField("String", "BASE_URL", "\"https://connectproapi.onrender.com/\"")
+        // Local dev API — emulator talks to host machine's localhost:7031 via 10.0.2.2.
+        buildConfigField("String", "BASE_URL", "\"https://10.0.2.2:7031/\"")
     }
 
     buildTypes {
         debug {
-            buildConfigField("String", "BASE_URL", "\"https://connectproapi.onrender.com/\"")
+            buildConfigField("String", "BASE_URL", "\"https://10.0.2.2:7031/\"")
         }
         release {
             isMinifyEnabled = false
-            buildConfigField("String", "BASE_URL", "\"https://connectproapi.onrender.com/\"")
+            buildConfigField("String", "BASE_URL", "\"https://10.0.2.2:7031/\"")
         }
     }
 

@@ -5,4 +5,5 @@
   <Project Path="UbuhlebethuConnectPro.Api/UbuhlebethuConnectPro.Api.csproj" />
   <Project Path="UbuhlebethuConnectPro.Core/UbuhlebethuConnectPro.Core.csproj" />
   <Project Path="UbuhlebethuConnectPro.Infrastructure/UbuhlebethuConnectPro.Infrastructure.csproj" />
+  <Project Path="UbuhlebethuConnectPro.Tests/UbuhlebethuConnectPro.Tests.csproj" />
 </Solution>

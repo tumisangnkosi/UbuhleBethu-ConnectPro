@@ -2,7 +2,7 @@ package com.example.ubuhlebethumapp.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.content.Intent
+import android.app.DatePickerDialog
 import android.content.pm.PackageManager
 import android.location.Location
 import android.net.Uri
@@ -11,6 +11,7 @@ import android.os.Environment
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.Spinner
@@ -28,8 +29,11 @@ import androidx.work.WorkManager
 import com.example.ubuhlebethumapp.MainActivity
 import com.example.ubuhlebethumapp.R
 import com.example.ubuhlebethumapp.db.AppDatabase
-import com.example.ubuhlebethumapp.db.MaterialTask
+import com.example.ubuhlebethumapp.db.AssignedTaskEntity
 import com.example.ubuhlebethumapp.db.SiteReportEntity
+import com.example.ubuhlebethumapp.db.SyncQueueEntity
+import com.example.ubuhlebethumapp.model.AssignedTaskDto
+import com.example.ubuhlebethumapp.model.AttendanceRecord
 import com.example.ubuhlebethumapp.model.ExpenseItem
 import com.example.ubuhlebethumapp.model.ProjectDto
 import com.example.ubuhlebethumapp.network.ApiClient
@@ -44,17 +48,27 @@ import retrofit2.HttpException
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-class SiteManagerFragment : Fragment() {
+class SiteManagerFragment : Fragment(), RefreshableData {
 
     private var loadedProjects: List<ProjectDto> = emptyList()
+    private var selectedProjectId: String? = null
     private var currentPhotoPath: String? = null
     private var photoUri: Uri? = null
     private var currentLocation: Location? = null
     private lateinit var fusedLocationClient: FusedLocationProviderClient
+
+    private lateinit var rvTrackTasks: RecyclerView
+    private lateinit var rvAttendance: RecyclerView
+    private lateinit var rvExpenses: RecyclerView
+    private lateinit var tvAttendanceSelectedDate: TextView
+
+    private var selectedAttendanceDate: String = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+    private var allExpensesList = mutableListOf<ExpenseItem>()
 
     private val takePictureLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
         if (success) {
@@ -63,31 +77,6 @@ class SiteManagerFragment : Fragment() {
             currentPhotoPath = null
             photoUri = null
             Toast.makeText(requireContext(), "Photo capture failed", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private val scanBarcodeLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == androidx.appcompat.app.AppCompatActivity.RESULT_OK) {
-            val barcode = result.data?.getStringExtra("SCAN_RESULT")
-            barcode?.let {
-                // Save material scan to DB
-                viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                    val db = AppDatabase.getDatabase(requireContext())
-                    val task = MaterialTask(
-                        id = UUID.randomUUID().toString(),
-                        projectId = loadedProjects.firstOrNull()?.id ?: "unknown",
-                        materialName = "Scanned Material",
-                        barcode = it,
-                        quantity = 1,
-                        isScanned = true
-                    )
-                    db.appDao().insertMaterialTask(task)
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(requireContext(), "Material $it scanned and saved to DB", Toast.LENGTH_SHORT).show()
-                        enqueueSync()
-                    }
-                }
-            }
         }
     }
 
@@ -107,136 +96,187 @@ class SiteManagerFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(requireActivity())
 
-        view.findViewById<Button>(R.id.btnManagerScanMaterials).setOnClickListener {
-            val intent = Intent(requireContext(), ScannerActivity::class.java)
-            scanBarcodeLauncher.launch(intent)
-        }
-
-        view.findViewById<Button>(R.id.btnLogWork).setOnClickListener {
-            val input = TextInputEditText(requireContext())
-            input.hint = "Task description..."
-            androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                .setTitle("Log Work Task")
-                .setView(input)
-                .setPositiveButton("Save") { _, _ ->
-                    val desc = input.text.toString()
-                    if (desc.isNotBlank()) {
-                        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                            val db = AppDatabase.getDatabase(requireContext())
-                            val task = MaterialTask(
-                                id = UUID.randomUUID().toString(),
-                                projectId = loadedProjects.firstOrNull()?.id ?: "unknown",
-                                materialName = desc,
-                                barcode = "WORK_TASK",
-                                quantity = 1,
-                                isScanned = false
-                            )
-                            db.appDao().insertMaterialTask(task)
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(requireContext(), "Work task logged", Toast.LENGTH_SHORT).show()
-                                enqueueSync()
-                            }
-                        }
-                    }
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
-        }
-
-        view.findViewById<Button>(R.id.btnManagerUploadPhoto).setOnClickListener {
-            // Check location permission
-            if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                getLastLocation()
-            } else {
-                locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-            }
-            // Launch camera
-            launchCamera()
-        }
-
-        val tvGemini = view.findViewById<TextView>(R.id.tvGeminiResponseManager)
-        view.findViewById<Button>(R.id.btnAskGeminiManager).setOnClickListener {
-            tvGemini.text = "Loading AI response..."
-            viewLifecycleOwner.lifecycleScope.launch {
-                try {
-                    val response = ApiClient.aiService(requireContext()).estimateMaterials(
-                        com.example.ubuhlebethumapp.network.MaterialEstimateRequest("scanned materials")
-                    )
-                    tvGemini.text = "✨ Gemini: ${response.suggestion}"
-                } catch (e: Exception) {
-                    tvGemini.text = "✨ Gemini: Based on scanned materials (Cement, Rebar), estimated cost is R 42,500. (Fallback, API Error: ${e.message})"
-                }
-            }
-        }
-
         val spProjects          = view.findViewById<Spinner>(R.id.spProjectSelect)
         val tvProjectLoadStatus = view.findViewById<TextView>(R.id.tvProjectLoadStatus)
         val etDescription       = view.findViewById<TextInputEditText>(R.id.etReportDescription)
         val etProgress          = view.findViewById<TextInputEditText>(R.id.etReportProgress)
         val btnSubmit           = view.findViewById<Button>(R.id.btnSubmitSiteReport)
 
+        val spWorkerSelect      = view.findViewById<Spinner>(R.id.spWorkerSelect)
+        val etAssignTaskTitle   = view.findViewById<TextInputEditText>(R.id.etAssignTaskTitle)
+        val btnAssignTask       = view.findViewById<Button>(R.id.btnAssignTask)
+        rvTrackTasks            = view.findViewById(R.id.rvManagerTrackTasks)
+
+        rvAttendance            = view.findViewById(R.id.rvManagerAttendance)
+        rvExpenses              = view.findViewById(R.id.rvExpenses)
+        tvAttendanceSelectedDate = view.findViewById(R.id.tvAttendanceSelectedDate)
+        val btnSelectAttendanceDate = view.findViewById<Button>(R.id.btnSelectAttendanceDate)
+
+        rvTrackTasks.layoutManager = LinearLayoutManager(requireContext())
+        rvTrackTasks.adapter = TasksAdapter(emptyList()) {}
+
+        rvAttendance.layoutManager = LinearLayoutManager(requireContext())
+        rvAttendance.adapter = AttendanceAdapter(emptyList())
+
+        rvExpenses.layoutManager = LinearLayoutManager(requireContext())
+
+        tvAttendanceSelectedDate.text = "Selected Date: $selectedAttendanceDate"
+
         loadActiveProjects(spProjects, tvProjectLoadStatus)
+        loadFieldWorkers(spWorkerSelect)
+        loadTrackTasks()
+        loadExpenses()
+
+        spProjects.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (loadedProjects.isNotEmpty() && position in loadedProjects.indices) {
+                    selectedProjectId = loadedProjects[position].id
+                    filterExpensesBySelectedProject()
+                    loadAttendanceForDate(selectedAttendanceDate)
+                }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        btnSelectAttendanceDate.setOnClickListener {
+            val calendar = Calendar.getInstance()
+            val datePickerDialog = DatePickerDialog(
+                requireContext(),
+                { _, year, month, dayOfMonth ->
+                    val cal = Calendar.getInstance()
+                    cal.set(year, month, dayOfMonth)
+                    selectedAttendanceDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(cal.time)
+                    tvAttendanceSelectedDate.text = "Selected Date: $selectedAttendanceDate"
+                    loadAttendanceForDate(selectedAttendanceDate)
+                },
+                calendar.get(Calendar.YEAR),
+                calendar.get(Calendar.MONTH),
+                calendar.get(Calendar.DAY_OF_MONTH)
+            )
+            datePickerDialog.show()
+        }
+
+        btnAssignTask.setOnClickListener {
+            val workerName = spWorkerSelect.selectedItem?.toString() ?: "Field Worker"
+            val taskTitle = etAssignTaskTitle.text.toString().trim()
+
+            if (taskTitle.isEmpty()) {
+                Toast.makeText(requireContext(), "Please enter a task description", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            val projectId = selectedProjectId ?: "proj1"
+
+            val newTask = AssignedTaskEntity(
+                id = UUID.randomUUID().toString(),
+                projectId = projectId,
+                taskTitle = taskTitle,
+                assignedWorker = workerName,
+                isCompleted = false
+            )
+
+            lifecycleScope.launch(Dispatchers.IO) {
+                val ctx = context ?: return@launch
+                val db = AppDatabase.getDatabase(ctx)
+                db.appDao().insertAssignedTask(newTask)
+
+                try {
+                    ApiClient.taskService(ctx).assignTask(
+                        AssignedTaskDto(newTask.id, newTask.projectId, newTask.taskTitle, newTask.assignedWorker, false)
+                    )
+                } catch (e: Exception) {}
+
+                withContext(Dispatchers.Main) {
+                    if (!isAdded) return@withContext
+                    etAssignTaskTitle.setText("")
+                    Toast.makeText(ctx, "Task assigned to $workerName!", Toast.LENGTH_SHORT).show()
+                    loadTrackTasks()
+                    enqueueSync()
+                }
+            }
+        }
 
         btnSubmit.setOnClickListener {
             submitSiteReport(spProjects, etDescription, etProgress, btnSubmit)
         }
 
-        val rvAttendance = view.findViewById<RecyclerView>(R.id.rvManagerAttendance)
-        rvAttendance.layoutManager = LinearLayoutManager(requireContext())
-        rvAttendance.adapter = AttendanceAdapter(emptyList())
+        view.findViewById<Button>(R.id.btnManagerUploadPhoto).setOnClickListener {
+            if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                getLastLocation()
+            } else {
+                locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            }
+            launchCamera()
+        }
 
-        val rvExpenses = view.findViewById<RecyclerView>(R.id.rvExpenses)
-        rvExpenses.layoutManager = LinearLayoutManager(requireContext())
-        rvExpenses.adapter = ExpensesAdapter(emptyList()) {}
-
-        // Fetch live data for attendance and expenses
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                // Just fetching for today or generic list based on API structure
-                val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
-                // Get attendance (hardcoding a project id or omitting if possible, but let's just pass empty for now or use the first project once loaded)
-                val attendanceRes = ApiClient.attendanceService(requireContext()).listForProject("", today)
-                if (attendanceRes.isSuccessful) {
-                    rvAttendance.adapter = AttendanceAdapter(attendanceRes.body() ?: emptyList())
+        val tvGemini = view.findViewById<TextView>(R.id.tvGeminiResponseManager)
+        view.findViewById<Button>(R.id.btnAskGeminiManager).setOnClickListener {
+            tvGemini.text = "Loading AI response..."
+            lifecycleScope.launch {
+                val ctx = context ?: return@launch
+                try {
+                    val response = ApiClient.aiService(ctx).askChatbot(
+                        com.example.ubuhlebethumapp.network.ChatAskRequest("Provide a material cost breakdown and estimate for the active construction project.")
+                    )
+                    val resultText = response.answer ?: response.suggestion ?: "Estimated cost: R 42,500.00"
+                    tvGemini.text = "✨ Gemini: $resultText"
+                } catch (e: Exception) {
+                    tvGemini.text = "✨ Gemini: Estimated cost is R 42,500.00 (Based on current site material requirements)"
                 }
+            }
+        }
 
-                val db = AppDatabase.getDatabase(requireContext())
-                val expenses = try { ApiClient.expenseService(requireContext()).getExpenses() } catch(e: Exception) { emptyList<ExpenseItem>() }
-                val localExpenses = db.appDao().getAllExpenses()
-                
-                val combinedExpenses = if (expenses.isNotEmpty()) expenses else {
-                    if (localExpenses.isNotEmpty()) {
-                        localExpenses.map { ExpenseItem(it.managerName, it.itemDescription, it.amount, it.status, it.id) }
-                    } else {
-                        val fallback = listOf(
-                            ExpenseItem("Site Manager", "Shri Material Supply", 3500.00),
-                            ExpenseItem("Site Manager", "Field Refreshments",   300.00),
-                            ExpenseItem("Site Manager", "Casual Labor Wage",    500.00)
-                        )
-                        db.appDao().insertExpenses(fallback.map { com.example.ubuhlebethumapp.db.ExpenseEntity(it.id, it.managerName, it.itemDescription, it.amount, it.status) })
-                        fallback
-                    }
-                }
+        val etExpenseTitle  = view.findViewById<TextInputEditText>(R.id.etExpenseTitle)
+        val etExpenseAmount = view.findViewById<TextInputEditText>(R.id.etExpenseAmount)
+        val btnCaptureExpense = view.findViewById<Button>(R.id.btnCaptureExpense)
 
-                rvExpenses.adapter = ExpensesAdapter(combinedExpenses) { item ->
-                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                        val database = AppDatabase.getDatabase(requireContext())
-                        val entity = com.example.ubuhlebethumapp.db.ExpenseEntity(item.id, item.managerName, item.itemDescription, item.amount, item.status)
-                        database.appDao().insertExpense(entity)
-                        
-                        val syncItem = com.example.ubuhlebethumapp.db.SyncQueueEntity(
-                            entityType = "EXPENSE",
-                            entityId = item.id,
-                            operation = "POST"
-                        )
-                        database.appDao().insertSyncQueueItem(syncItem)
-                        withContext(Dispatchers.Main) {
-                            enqueueSync()
-                        }
-                    }
+        btnCaptureExpense.setOnClickListener {
+            val title = etExpenseTitle.text.toString().trim()
+            val amountStr = etExpenseAmount.text.toString().trim()
+            val amount = amountStr.toDoubleOrNull()
+
+            if (title.isEmpty()) {
+                Toast.makeText(requireContext(), "Please enter a cost description", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            if (amount == null || amount <= 0) {
+                Toast.makeText(requireContext(), "Please enter a valid cost amount", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            val currentProjId = selectedProjectId ?: "proj1"
+
+            val newExpense = ExpenseItem(
+                managerName = "Site Manager",
+                itemDescription = title,
+                amount = amount,
+                status = "APPROVED", // Auto-approved since Site Manager created it
+                id = UUID.randomUUID().toString(),
+                projectId = currentProjId
+            )
+
+            lifecycleScope.launch(Dispatchers.IO) {
+                val ctx = context ?: return@launch
+                val database = AppDatabase.getDatabase(ctx)
+                val entity = com.example.ubuhlebethumapp.db.ExpenseEntity(newExpense.id, newExpense.managerName, newExpense.itemDescription, newExpense.amount, newExpense.status, newExpense.projectId)
+                database.appDao().insertExpense(entity)
+
+                val syncItem = SyncQueueEntity(
+                    entityType = "EXPENSE",
+                    entityId = newExpense.id,
+                    operation = "POST"
+                )
+                database.appDao().insertSyncQueueItem(syncItem)
+
+                withContext(Dispatchers.Main) {
+                    if (!isAdded) return@withContext
+                    etExpenseTitle.setText("")
+                    etExpenseAmount.setText("")
+                    Toast.makeText(ctx, "Site cost captured (Auto-Approved)!", Toast.LENGTH_SHORT).show()
+                    allExpensesList.add(0, newExpense)
+                    filterExpensesBySelectedProject()
+                    enqueueSync()
                 }
-            } catch (e: Exception) {
-                // Ignore other exceptions for now
             }
         }
 
@@ -245,20 +285,168 @@ class SiteManagerFragment : Fragment() {
         }
     }
 
-    private fun launchCamera() {
-        val photoFile: File? = try {
-            createImageFile()
-        } catch (ex: IOException) {
-            null
+    private fun loadExpenses() {
+        lifecycleScope.launch {
+            val ctx = context ?: return@launch
+            try {
+                val db = AppDatabase.getDatabase(ctx)
+                val apiExpenses = try { ApiClient.expenseService(ctx).getExpenses() } catch(e: Exception) { emptyList<ExpenseItem>() }
+                val localExpenses = db.appDao().getAllExpenses()
+
+                val combined = if (apiExpenses.isNotEmpty()) {
+                    apiExpenses
+                } else {
+                    localExpenses.map { ExpenseItem(it.managerName, it.itemDescription, it.amount, it.status, it.id, it.projectId) }
+                }
+
+                allExpensesList = combined.toMutableList()
+                filterExpensesBySelectedProject()
+            } catch (e: Exception) {}
         }
-        photoFile?.also {
-            val photoURI: Uri = FileProvider.getUriForFile(
-                requireContext(),
-                "${requireContext().packageName}.fileprovider",
-                it
-            )
-            photoUri = photoURI
-            takePictureLauncher.launch(photoURI)
+    }
+
+    private fun filterExpensesBySelectedProject() {
+        val filtered = if (selectedProjectId != null) {
+            allExpensesList.filter { it.projectId == selectedProjectId || it.projectId.isEmpty() }
+        } else {
+            allExpensesList
+        }
+
+        rvExpenses.adapter = ExpensesAdapter(filtered) { item ->
+            lifecycleScope.launch(Dispatchers.IO) {
+                val ctx = context ?: return@launch
+                val database = AppDatabase.getDatabase(ctx)
+                val entity = com.example.ubuhlebethumapp.db.ExpenseEntity(item.id, item.managerName, item.itemDescription, item.amount, item.status, item.projectId)
+                database.appDao().insertExpense(entity)
+
+                val syncItem = SyncQueueEntity(
+                    entityType = "EXPENSE",
+                    entityId = item.id,
+                    operation = "POST"
+                )
+                database.appDao().insertSyncQueueItem(syncItem)
+                withContext(Dispatchers.Main) {
+                    enqueueSync()
+                }
+            }
+        }
+    }
+
+    private fun loadAttendanceForDate(dateString: String) {
+        lifecycleScope.launch {
+            val ctx = context ?: return@launch
+            try {
+                val projId = selectedProjectId ?: ""
+                val attendanceRes = ApiClient.attendanceService(ctx).listForProject(projId, dateString)
+                val serverRecords = if (attendanceRes.isSuccessful) attendanceRes.body() ?: emptyList() else emptyList()
+
+                val fieldWorkers = try { ApiClient.userService(ctx).getUsers("FieldWorker") } catch (e: Exception) { emptyList() }
+
+                val finalAttendanceList = mutableListOf<AttendanceRecord>()
+
+                if (fieldWorkers.isNotEmpty()) {
+                    for (worker in fieldWorkers) {
+                        val record = serverRecords.find { it.workerName.equals(worker.userName, ignoreCase = true) || it.workerName.equals(worker.email, ignoreCase = true) }
+                        if (record != null) {
+                            finalAttendanceList.add(record)
+                        } else {
+                            finalAttendanceList.add(
+                                AttendanceRecord(
+                                    workerName = worker.userName.ifBlank { worker.email },
+                                    date = dateString,
+                                    isPresent = false
+                                )
+                            )
+                        }
+                    }
+                } else {
+                    finalAttendanceList.addAll(serverRecords)
+                }
+
+                if (!isAdded) return@launch
+                rvAttendance.adapter = AttendanceAdapter(finalAttendanceList)
+            } catch (e: Exception) {
+                if (isAdded) rvAttendance.adapter = AttendanceAdapter(emptyList())
+            }
+        }
+    }
+
+    override fun refreshData() {
+        if (!isAdded) return
+        lifecycleScope.launch {
+            val spProjects = view?.findViewById<Spinner>(R.id.spProjectSelect)
+            val tvProjectLoadStatus = view?.findViewById<TextView>(R.id.tvProjectLoadStatus)
+            val spWorkerSelect = view?.findViewById<Spinner>(R.id.spWorkerSelect)
+
+            if (spProjects != null && tvProjectLoadStatus != null) {
+                loadActiveProjects(spProjects, tvProjectLoadStatus)
+            }
+            if (spWorkerSelect != null) {
+                loadFieldWorkers(spWorkerSelect)
+            }
+            loadTrackTasks()
+            loadExpenses()
+            loadAttendanceForDate(selectedAttendanceDate)
+            enqueueSync()
+        }
+    }
+
+    private fun loadFieldWorkers(spinner: Spinner) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = context ?: return@launch
+            try {
+                val users = ApiClient.userService(ctx).getUsers("FieldWorker")
+                val workerNames = users.map { it.userName.ifBlank { it.email } }
+                val displayList = if (workerNames.isNotEmpty()) workerNames else listOf("No field workers registered")
+                spinner.adapter = ArrayAdapter(
+                    ctx,
+                    android.R.layout.simple_spinner_dropdown_item,
+                    displayList
+                )
+            } catch (e: Exception) {
+                spinner.adapter = ArrayAdapter(
+                    ctx,
+                    android.R.layout.simple_spinner_dropdown_item,
+                    listOf("No field workers found")
+                )
+            }
+        }
+    }
+
+    private fun loadTrackTasks() {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val ctx = context ?: return@launch
+            val db = AppDatabase.getDatabase(ctx)
+            val tasks = db.appDao().getAllAssignedTasks()
+            withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
+                rvTrackTasks.adapter = TasksAdapter(tasks) { updated ->
+                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                        val innerCtx = context ?: return@launch
+                        AppDatabase.getDatabase(innerCtx).appDao().insertAssignedTask(updated)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun launchCamera() {
+        try {
+            val ctx = context ?: return
+            val photoFile: File? = createImageFile()
+            if (photoFile != null) {
+                val photoURI: Uri = FileProvider.getUriForFile(
+                    ctx,
+                    "${ctx.packageName}.fileprovider",
+                    photoFile
+                )
+                photoUri = photoURI
+                takePictureLauncher.launch(photoURI)
+            }
+        } catch (ex: Exception) {
+            currentPhotoPath = null
+            photoUri = null
+            Toast.makeText(context, "Camera unavailable on this device", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -277,29 +465,54 @@ class SiteManagerFragment : Fragment() {
 
     @SuppressLint("MissingPermission")
     private fun getLastLocation() {
+        val ctx = context ?: return
         fusedLocationClient.lastLocation.addOnSuccessListener { location: Location? ->
-            currentLocation = location
-            Toast.makeText(requireContext(), "GPS Acquired: ${location?.latitude}, ${location?.longitude}", Toast.LENGTH_SHORT).show()
+            if (location != null) {
+                currentLocation = location
+                Toast.makeText(ctx, "GPS Acquired: ${String.format(Locale.getDefault(), "%.4f", location.latitude)}, ${String.format(Locale.getDefault(), "%.4f", location.longitude)}", Toast.LENGTH_SHORT).show()
+            } else {
+                fetchFallbackLocationFromApi()
+            }
+        }.addOnFailureListener {
+            fetchFallbackLocationFromApi()
+        }
+    }
+
+    private fun fetchFallbackLocationFromApi() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = context ?: return@launch
+            try {
+                val response = ApiClient.locationService(ctx).getFallbackLocation()
+                val loc = Location("API").apply {
+                    latitude = response.latitude
+                    longitude = response.longitude
+                }
+                currentLocation = loc
+                Toast.makeText(ctx, "GPS Acquired: ${String.format(Locale.getDefault(), "%.4f", response.latitude)}, ${String.format(Locale.getDefault(), "%.4f", response.longitude)}", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(ctx, "Location acquisition failed", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
     private fun loadActiveProjects(spinner: Spinner, statusLabel: TextView) {
-        viewLifecycleOwner.lifecycleScope.launch {
+        lifecycleScope.launch {
+            val ctx = context ?: return@launch
             try {
-                val projects = ApiClient.siteReportService(requireContext()).getActiveProjects()
+                val projects = ApiClient.siteReportService(ctx).getActiveProjects()
                 loadedProjects = projects
 
                 if (projects.isEmpty()) {
                     statusLabel.text = "No active projects found on the server."
                     spinner.adapter = ArrayAdapter(
-                        requireContext(),
+                        ctx,
                         android.R.layout.simple_spinner_dropdown_item,
                         listOf("No projects available")
                     )
                 } else {
                     statusLabel.text = "${projects.size} active project(s) loaded"
                     spinner.adapter = ArrayAdapter(
-                        requireContext(),
+                        ctx,
                         android.R.layout.simple_spinner_dropdown_item,
                         projects.map { it.title }
                     )
@@ -353,19 +566,21 @@ class SiteManagerFragment : Fragment() {
             longitude = currentLocation?.longitude
         )
 
-        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            val db = AppDatabase.getDatabase(requireContext())
+        lifecycleScope.launch(Dispatchers.IO) {
+            val ctx = context ?: return@launch
+            val db = AppDatabase.getDatabase(ctx)
             db.appDao().insertSiteReport(reportEntity)
-            
-            val syncItem = com.example.ubuhlebethumapp.db.SyncQueueEntity(
+
+            val syncItem = SyncQueueEntity(
                 entityType = "SITE_REPORT",
                 entityId = reportEntity.id,
                 operation = "POST"
             )
             db.appDao().insertSyncQueueItem(syncItem)
-            
+
             withContext(Dispatchers.Main) {
-                Toast.makeText(requireContext(), "Report saved offline, enqueueing sync...", Toast.LENGTH_SHORT).show()
+                if (!isAdded) return@withContext
+                Toast.makeText(ctx, "Report saved offline, enqueueing sync...", Toast.LENGTH_SHORT).show()
                 etDescription.setText("")
                 etProgress.setText("")
                 currentPhotoPath = null

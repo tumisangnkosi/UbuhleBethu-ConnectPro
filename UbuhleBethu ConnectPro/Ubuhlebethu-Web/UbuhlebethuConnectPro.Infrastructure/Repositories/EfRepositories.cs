@@ -17,19 +17,19 @@ namespace UbuhlebethuConnectPro.WebApp.Repositories
         public Task<bool> ReferenceExistsAsync(string reference, CancellationToken ct = default) =>
             _db.QuoteRequests.IgnoreQueryFilters().AnyAsync(q => q.Reference == reference, ct);
 
-        public Task<List<QuoteRequest>> GetByStatusesAsync(IEnumerable<QuotationState> statuses, CancellationToken ct = default)
+        public Task<List<QuoteRequest>> GetByStatusesAsync(IEnumerable<string> statuses, CancellationToken ct = default)
         {
             var list = statuses.ToList();
             return _db.QuoteRequests.AsNoTracking().Where(q => list.Contains(q.Status))
                 .OrderByDescending(q => q.RequestDate).ToListAsync(ct);
         }
 
-        public Task<List<QuoteRequest>> GetByClientAsync(string username, DateTime? from = null, DateTime? to = null, QuotationState? status = null, CancellationToken ct = default)
+        public Task<List<QuoteRequest>> GetByClientAsync(string username, DateTime? from = null, DateTime? to = null, string? status = null, CancellationToken ct = default)
         {
             var query = _db.QuoteRequests.AsNoTracking().Where(q => q.CreatedBy == username);
             if (from.HasValue) query = query.Where(q => q.RequestDate >= from.Value);
             if (to.HasValue) query = query.Where(q => q.RequestDate < to.Value.Date.AddDays(1));
-            if (status.HasValue) query = query.Where(q => q.Status == status.Value);
+            if (!string.IsNullOrWhiteSpace(status)) query = query.Where(q => q.Status == status);
             return query.OrderByDescending(q => q.RequestDate).ToListAsync(ct);
         }
 
@@ -41,7 +41,7 @@ namespace UbuhlebethuConnectPro.WebApp.Repositories
             {
                 // EF Core parameterises these values (no SQL injection).
                 query = query.Where(q => q.Reference.Contains(term) || q.ProjectType.Contains(term)
-                    || q.SiteLocation.Contains(term) || q.ClientName.Contains(term));
+                    || q.SiteLocation.Contains(term) || q.ClientName.Contains(term) || q.Status.Contains(term));
             }
             return query.OrderByDescending(q => q.RequestDate).Take(100).ToListAsync(ct);
         }

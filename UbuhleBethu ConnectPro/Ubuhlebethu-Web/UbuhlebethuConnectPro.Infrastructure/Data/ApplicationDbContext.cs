@@ -22,7 +22,6 @@ namespace UbuhlebethuConnectPro.WebApp.Data
         public DbSet<MaterialTask> MaterialTasks { get; set; }
         public DbSet<SiteReport> SiteReports { get; set; }
         public DbSet<AttendanceRecord> AttendanceRecords { get; set; }
-        public DbSet<SystemSettings> SystemSettings { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -46,7 +45,6 @@ namespace UbuhlebethuConnectPro.WebApp.Data
                 b.HasIndex(e => e.IsDeleted);
                 b.HasIndex(e => e.Reference).IsUnique();
                 b.HasIndex(e => e.CreatedBy);
-                b.Property(e => e.Status).HasConversion<string>();
                 b.HasOne<Invoice>()
                  .WithOne()
                  .HasForeignKey<QuoteRequest>(e => e.InvoiceId)
@@ -57,14 +55,6 @@ namespace UbuhlebethuConnectPro.WebApp.Data
                 b.HasQueryFilter(e => !e.IsDeleted);
                 b.HasIndex(e => e.IsDeleted);
                 b.HasIndex(e => e.QuoteRequestId).IsUnique();
-                b.Property(e => e.Status).HasConversion<string>();
-            });
-
-            builder.Entity<Payment>(b => {
-                b.HasQueryFilter(e => !e.IsDeleted);
-                b.HasIndex(e => e.IsDeleted);
-                b.Property(e => e.PaymentMethod).HasConversion<string>();
-                b.Property(e => e.PaymentStatus).HasConversion<string>();
             });
 
             builder.Entity<Project>(b => {
@@ -87,7 +77,10 @@ namespace UbuhlebethuConnectPro.WebApp.Data
                 b.HasIndex(e => e.IsDeleted);
             });
 
-
+            builder.Entity<Payment>(b => {
+                b.HasQueryFilter(e => !e.IsDeleted);
+                b.HasIndex(e => e.IsDeleted);
+            });
 
             builder.Entity<AuditLog>(b => {
                 b.HasIndex(e => e.Timestamp);

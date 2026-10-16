@@ -10,7 +10,12 @@ namespace UbuhlebethuConnectPro.Core.Services
             return (currentState, nextState) switch
             {
                 (QuotationState.Draft, QuotationState.Submitted) => true,
+                (QuotationState.Draft, QuotationState.UnderReview) => true,
+                (QuotationState.Draft, QuotationState.InternallyApproved) => true,
                 (QuotationState.Submitted, QuotationState.UnderReview) => true,
+                (QuotationState.Submitted, QuotationState.InternallyApproved) => true,
+                (QuotationState.Draft, QuotationState.Rejected) => true,
+                (QuotationState.Submitted, QuotationState.Rejected) => true,
                 (QuotationState.UnderReview, QuotationState.InternallyApproved) => true,
                 (QuotationState.UnderReview, QuotationState.Rejected) => true,
                 (QuotationState.InternallyApproved, QuotationState.Draft) => true, // Client requests changes

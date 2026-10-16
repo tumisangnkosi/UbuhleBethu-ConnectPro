@@ -26,32 +26,41 @@ class ExpensesAdapter(private val list: List<ExpenseItem>, private val onExpense
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val item = list[position]
-        holder.title.text = " > "
-        holder.amount.text = "R "
+        holder.title.text = "${item.managerName} — ${item.itemDescription}"
+        holder.amount.text = "R ${String.format(java.util.Locale.getDefault(), "%.2f", item.amount)}  [${item.status}]"
 
-        if (item.status == "APPROVED" || item.status == "REJECTED") {
-            holder.approveBtn.visibility = if (item.status == "APPROVED") View.VISIBLE else View.GONE
-            holder.rejectBtn.visibility = if (item.status == "REJECTED") View.VISIBLE else View.GONE
-            holder.approveBtn.text = "APPROVED"
-            holder.rejectBtn.text = "REJECTED"
-        } else {
-            holder.approveBtn.visibility = View.VISIBLE
-            holder.rejectBtn.visibility = View.VISIBLE
-            holder.approveBtn.text = "APPROVE"
-            holder.rejectBtn.text = "REJECT"
-            
-            holder.approveBtn.setOnClickListener {
-                item.status = "APPROVED"
-                holder.approveBtn.text = "APPROVED"
-                holder.rejectBtn.visibility = View.GONE
-                onExpenseUpdate(item)
-            }
-
-            holder.rejectBtn.setOnClickListener {
-                item.status = "REJECTED"
-                holder.rejectBtn.text = "REJECTED"
+        when (item.status.uppercase()) {
+            "APPROVED" -> {
                 holder.approveBtn.visibility = View.GONE
-                onExpenseUpdate(item)
+                holder.rejectBtn.visibility = View.GONE
+            }
+            "REJECTED" -> {
+                holder.approveBtn.visibility = View.GONE
+                holder.rejectBtn.visibility = View.VISIBLE
+                holder.rejectBtn.text = "REJECTED"
+                holder.rejectBtn.isEnabled = false
+            }
+            else -> {
+                // PENDING or any other status
+                holder.approveBtn.visibility = View.VISIBLE
+                holder.approveBtn.isEnabled = true
+                holder.approveBtn.text = "APPROVE"
+
+                holder.rejectBtn.visibility = View.VISIBLE
+                holder.rejectBtn.isEnabled = true
+                holder.rejectBtn.text = "REJECT"
+
+                holder.approveBtn.setOnClickListener {
+                    item.status = "APPROVED"
+                    notifyItemChanged(position)
+                    onExpenseUpdate(item)
+                }
+
+                holder.rejectBtn.setOnClickListener {
+                    item.status = "REJECTED"
+                    notifyItemChanged(position)
+                    onExpenseUpdate(item)
+                }
             }
         }
     }

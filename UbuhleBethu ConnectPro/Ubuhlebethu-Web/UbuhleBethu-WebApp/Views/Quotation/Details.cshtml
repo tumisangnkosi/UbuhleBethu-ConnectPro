@@ -1,7 +1,7 @@
 @model UbuhlebethuConnectPro.WebApp.ApiClient.QuoteDto
 @{
     ViewData["Title"] = "Quotation — " + Model.Reference;
-    string statusBadge = Model.Status.ToString() switch
+    string statusBadge = Model.Status switch
     {
         "Approved" => "badge-success",
         "Paid"     => "badge-success",
@@ -33,7 +33,7 @@
     </div>
     <div class="page-actions">
         <span class="badge @statusBadge" style="font-size:0.75rem; padding:5px 12px;">@Model.Status</span>
-        @if (Model.Status.ToString() == "Approved" || Model.Status.ToString() == "Invoiced")
+        @if (Model.Status == "Approved" || Model.Status == "Invoiced")
         {
             <a class="btn btn-action-green btn-sm" href="/Dashboard/PlaceholderAction?message=Make payment is still under construction for final products." style="display:inline-flex; align-items:center;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;margin-right:4px;">
@@ -118,7 +118,7 @@
                 Payment received. Invoice ID: #@Model.InvoiceId
             </div>
         }
-        else if (Model.Status.ToString() == "Approved" || Model.Status.ToString() == "Invoiced")
+        else if (Model.Status == "Approved" || Model.Status == "Invoiced")
         {
             <div class="card" style="background:var(--color-success-bg); border-color:#bbf7d0;">
                 <div class="card-body">
@@ -152,26 +152,26 @@
         </div>
         <div class="card-body">
             <div style="display:flex; gap:10px;">
-                @if (Model.Status.ToString() == "Submitted")
+                @if (Model.Status == "Submitted")
                 {
                     <form method="post" asp-action="GenerateDraft" asp-route-id="@Model.Id">
                         <button type="submit" class="btn btn-warning btn-sm">Generate Draft Estimate</button>
                     </form>
                 }
-                @if (Model.Status.ToString() == "Submitted" || Model.Status.ToString() == "Reviewed")
+                @if (Model.Status == "Submitted" || Model.Status == "Reviewed")
                 {
                     <form method="post" asp-action="Approve" asp-route-id="@Model.Id">
                         <button type="submit" class="btn btn-success btn-sm">Approve Quotation</button>
                     </form>
                     <a class="btn btn-danger btn-sm" href="/Dashboard/PlaceholderAction?message=Reject functionality to be implemented">Reject Quotation</a>
                 }
-                @if (Model.Status.ToString() == "Approved" && !Model.InvoiceId.HasValue)
+                @if (Model.Status == "Approved" && !Model.InvoiceId.HasValue)
                 {
                     <form method="post" asp-action="GenerateInvoice" asp-route-id="@Model.Id">
                         <button type="submit" class="btn btn-primary btn-sm">Generate & Send Invoice</button>
                     </form>
                 }
-                @if (Model.Status.ToString() == "Approved" || Model.Status.ToString() == "Invoiced")
+                @if (Model.Status == "Approved" || Model.Status == "Invoiced")
                 {
                     <a class="btn btn-success btn-sm" href="/Dashboard/PlaceholderAction?message=Mark as paid is still under construction for final products.">Mark as Paid (Prototype)</a>
                     <button type="button" class="btn btn-secondary btn-sm" disabled>Quotation Finalized</button>
@@ -180,5 +180,4 @@
         </div>
     </div>
 }
-
 

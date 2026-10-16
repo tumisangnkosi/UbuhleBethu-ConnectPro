@@ -1,7 +1,7 @@
 @model UbuhlebethuConnectPro.WebApp.Models.QuoteRequest
 @{
     ViewData["Title"] = "Approve Quotation — " + Model.Reference;
-    string statusBadge = Model.Status.ToString() switch
+    string statusBadge = Model.Status switch
     {
         "Approved" => "badge-success",
         "Paid"     => "badge-success",
@@ -69,5 +69,4 @@
         </div>
     </div>
 </div>
-
 

@@ -157,7 +157,7 @@
                 <tbody>
                     @foreach (var q in quotes)
                     {
-                        string statusBadge = q.Status.ToString() switch
+                        string statusBadge = q.Status switch
                         {
                             "Approved" => "badge-success",
                             "Paid"     => "badge-success",
@@ -189,6 +189,5 @@
         </div>
     }
 </div>
-
 
 

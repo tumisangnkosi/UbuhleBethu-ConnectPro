@@ -7,5 +7,6 @@ data class ExpenseItem(
     val itemDescription: String,
     val amount: Double,
     var status: String = "PENDING",
-    var id: String = UUID.randomUUID().toString()
+    var id: String = UUID.randomUUID().toString(),
+    val projectId: String = ""
 )

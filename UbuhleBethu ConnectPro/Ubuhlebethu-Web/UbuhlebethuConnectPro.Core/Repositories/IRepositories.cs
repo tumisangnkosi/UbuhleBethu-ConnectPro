@@ -7,8 +7,8 @@ namespace UbuhlebethuConnectPro.WebApp.Repositories
     {
         Task<QuoteRequest?> GetByIdAsync(Guid id, CancellationToken ct = default);
         Task<bool> ReferenceExistsAsync(string reference, CancellationToken ct = default);
-        Task<List<QuoteRequest>> GetByStatusesAsync(IEnumerable<QuotationState> statuses, CancellationToken ct = default);
-        Task<List<QuoteRequest>> GetByClientAsync(string username, DateTime? from = null, DateTime? to = null, QuotationState? status = null, CancellationToken ct = default);
+        Task<List<QuoteRequest>> GetByStatusesAsync(IEnumerable<string> statuses, CancellationToken ct = default);
+        Task<List<QuoteRequest>> GetByClientAsync(string username, DateTime? from = null, DateTime? to = null, string? status = null, CancellationToken ct = default);
         Task<List<QuoteRequest>> SearchAsync(string term, string? ownerUsername, CancellationToken ct = default);
         Task AddAsync(QuoteRequest quote, CancellationToken ct = default);
         Task SaveChangesAsync(CancellationToken ct = default);

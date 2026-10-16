@@ -15,8 +15,6 @@ using UbuhlebethuConnectPro.WebApp.Services;
 using UbuhlebethuConnectPro.WebApp.Services.AI;
 using UbuhlebethuConnectPro.Core.Services;
 using UbuhlebethuConnectPro.Infrastructure.Services;
-using UbuhlebethuConnectPro.Core.Repositories;
-using UbuhlebethuConnectPro.Infrastructure.Repositories;
 
 
 
@@ -46,11 +44,7 @@ builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? new[] { "https://localhost:7143" };
-        policy.WithOrigins(allowedOrigins)
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
+        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
     });
 });
 
@@ -69,11 +63,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.")));
 
 builder.Services.AddIdentityCore<ApplicationUser>(options => {
-    options.Password.RequireNonAlphanumeric = true;
-    options.Password.RequireDigit = true;
-    options.Password.RequireLowercase = true;
-    options.Password.RequireUppercase = true;
-    options.Password.RequiredLength = 8;
+    options.Password.RequireNonAlphanumeric = false;
 })
     .AddRoles<IdentityRole>()
     .AddSignInManager<SignInManager<ApplicationUser>>()
@@ -88,7 +78,6 @@ builder.Services.AddScoped<IInvoiceRepository, InvoiceRepository>();
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
             builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
 builder.Services.AddScoped<ISiteReportRepository, SiteReportRepository>();
-builder.Services.AddScoped<ISystemSettingsRepository, SystemSettingsRepository>();
 builder.Services.AddScoped<ISiteReportService, SiteReportService>();
 // Phase 3 DI
 builder.Services.AddScoped<IInvoiceFactory, StandardInvoiceFactory>();

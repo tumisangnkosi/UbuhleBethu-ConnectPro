@@ -41,7 +41,7 @@
     string currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     string currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
     
-    bool hideSidebar = (currentController == "Account" && (currentAction == "SetupMfa" || currentAction == "VerifyTwoFactor" || currentAction == "EnableMfa" || currentAction == "ChangePassword"));
+    bool hideSidebar = (currentController == "Account" && (currentAction == "SetupMfa" || currentAction == "VerifyTwoFactor" || currentAction == "EnableMfa"));
 }
 
 <div class="app-shell">

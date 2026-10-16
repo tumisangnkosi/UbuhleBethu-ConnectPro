@@ -74,10 +74,7 @@
         
         var userMsg = document.createElement('div'); 
         userMsg.className = 'text-end small'; 
-        var userSpan = document.createElement('span');
-        userSpan.style.cssText = "background-color:var(--color-primary, #C5221F);color:white;padding:6px 10px;border-radius:12px 12px 0 12px;display:inline-block;max-width:85%;text-align:left;";
-        userSpan.textContent = question;
-        userMsg.appendChild(userSpan);
+        userMsg.innerHTML = '<span style="background-color:var(--color-primary, #C5221F);color:white;padding:6px 10px;border-radius:12px 12px 0 12px;display:inline-block;max-width:85%;text-align:left;">' + question + '</span>';
         log.appendChild(userMsg);
         
         input.value=''; log.scrollTop = log.scrollHeight;
@@ -93,28 +90,14 @@
             botMsg.className = 'text-start small'; 
             
             var answerText = data.answer || data.Answer;
+            var offlineTag = (data.fallback || data.Fallback) ? ' <span class="text-danger" style="font-weight:bold;font-size:0.7em;">[Offline Mode]</span>' : '';
             
-            var botSpan = document.createElement('span');
-            botSpan.style.cssText = "background-color:#e9ecef;color:#333;padding:6px 10px;border-radius:12px 12px 12px 0;display:inline-block;max-width:90%;";
-            botSpan.textContent = answerText;
-            
-            if (data.fallback || data.Fallback) {
-                var offlineTag = document.createElement('span');
-                offlineTag.className = "text-danger";
-                offlineTag.style.cssText = "font-weight:bold;font-size:0.7em;margin-left:4px;";
-                offlineTag.textContent = "[Offline Mode]";
-                botSpan.appendChild(offlineTag);
-            }
-            
-            botMsg.appendChild(botSpan);
+            botMsg.innerHTML = '<span style="background-color:#e9ecef;color:#333;padding:6px 10px;border-radius:12px 12px 12px 0;display:inline-block;max-width:90%;">' + answerText + offlineTag + '</span>';
             log.appendChild(botMsg);
         } catch (e) {
             var botMsg = document.createElement('div'); 
             botMsg.className = 'text-start small text-danger'; 
-            var errSpan = document.createElement('span');
-            errSpan.style.cssText = "background-color:#ffeeba;padding:6px 10px;border-radius:12px 12px 12px 0;display:inline-block;";
-            errSpan.textContent = "Connection error.";
-            botMsg.appendChild(errSpan);
+            botMsg.innerHTML = '<span style="background-color:#ffeeba;padding:6px 10px;border-radius:12px 12px 12px 0;display:inline-block;">Connection error.</span>';
             log.appendChild(botMsg);
         }
         log.scrollTop = log.scrollHeight;

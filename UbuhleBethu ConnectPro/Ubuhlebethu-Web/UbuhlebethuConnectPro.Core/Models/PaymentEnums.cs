@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace UbuhlebethuConnectPro.WebApp.Models
 {
+    [JsonConverter(typeof(JsonStringEnumConverter))]
     public enum PaymentMethod
     {
         EFT,
@@ -8,6 +11,7 @@ namespace UbuhlebethuConnectPro.WebApp.Models
         Other
     }
 
+    [JsonConverter(typeof(JsonStringEnumConverter))]
     public enum PaymentStatus
     {
         Pending,
@@ -15,6 +19,7 @@ namespace UbuhlebethuConnectPro.WebApp.Models
         Rejected
     }
 
+    [JsonConverter(typeof(JsonStringEnumConverter))]
     public enum InvoiceStatus
     {
         Unpaid,

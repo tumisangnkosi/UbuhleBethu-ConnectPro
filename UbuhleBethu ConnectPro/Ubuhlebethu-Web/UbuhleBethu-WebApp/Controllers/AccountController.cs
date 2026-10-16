@@ -67,26 +67,6 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
                     new Claim("LastRoleCheck", DateTimeOffset.UtcNow.ToString("O"))
                 };
 
-                try
-                {
-                    var tokenHandler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
-                    if (tokenHandler.CanReadToken(apiLoginResult.Token))
-                    {
-                        var jwt = tokenHandler.ReadJwtToken(apiLoginResult.Token);
-                        var sub = jwt.Claims.FirstOrDefault(c => c.Type == System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub || c.Type == ClaimTypes.NameIdentifier)?.Value;
-                        if (!string.IsNullOrEmpty(sub))
-                        {
-                            claims.Add(new Claim(ClaimTypes.NameIdentifier, sub));
-                        }
-                    }
-                }
-                catch { }
-
-                if (apiLoginResult.RequiresPasswordReset)
-                {
-                    claims.Add(new Claim("RequiresPasswordReset", "true"));
-                }
-
                 if (apiLoginResult.Roles != null)
                 {
                     foreach (var role in apiLoginResult.Roles)
@@ -146,55 +126,19 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
 
             try
             {
-                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-                if (string.IsNullOrEmpty(userId))
+                var users = await _apiClient.GetUsersAsync(search: User.Identity?.Name);
+                var user = users.FirstOrDefault(u => u.UserName == User.Identity?.Name);
+                if (user != null)
                 {
-                    var users = await _apiClient.GetUsersAsync(search: User.Identity?.Name);
-                    userId = users?.FirstOrDefault(u => u.UserName == User.Identity?.Name)?.Id;
-                }
-
-                if (!string.IsNullOrEmpty(userId))
-                {
-                    await _apiClient.ChangePasswordAsync(userId, new UbuhlebethuConnectPro.WebApp.ApiClient.ChangePasswordRequest { CurrentPassword = currentPassword, NewPassword = newPassword });
+                    await _apiClient.ChangePasswordAsync(user.Id, new UbuhlebethuConnectPro.WebApp.ApiClient.ChangePasswordRequest { CurrentPassword = currentPassword, NewPassword = newPassword });
                     TempData["Success"] = "Password changed successfully.";
-
-                    // Re-issue cookie without the RequiresPasswordReset claim
-                    var updatedClaims = User.Claims.Where(c => c.Type != "RequiresPasswordReset").ToList();
-                    var newIdentity = new ClaimsIdentity(updatedClaims, CookieAuthenticationDefaults.AuthenticationScheme);
-                    var newAuthProps = new AuthenticationProperties { IsPersistent = true };
-                    var jwt = HttpContext.Session.GetString("JwtToken");
-                    if (!string.IsNullOrEmpty(jwt))
-                    {
-                        newAuthProps.StoreTokens(new[] { new AuthenticationToken { Name = "jwt_token", Value = jwt } });
-                    }
-                    await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(newIdentity), newAuthProps);
-
-                    var roles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
-                    return RedirectAfterLogin(roles, returnUrl);
+                    return RedirectAfterLogin(user.Roles, returnUrl);
                 }
-                ModelState.AddModelError(string.Empty, "User account could not be found.");
+                ModelState.AddModelError(string.Empty, "User not found.");
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                var msg = ex.Message;
-                try 
-                {
-                    using var doc = System.Text.Json.JsonDocument.Parse(msg);
-                    if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array)
-                    {
-                        var errors = new List<string>();
-                        foreach (var el in doc.RootElement.EnumerateArray())
-                        {
-                            if (el.TryGetProperty("description", out var desc))
-                            {
-                                errors.Add(desc.GetString() ?? "");
-                            }
-                        }
-                        if (errors.Any()) msg = string.Join(" ", errors);
-                    }
-                }
-                catch { }
-                ModelState.AddModelError(string.Empty, "Failed to change password: " + msg);
+                ModelState.AddModelError(string.Empty, "Failed to change password. Please ensure current password is correct.");
             }
             return View();
         }

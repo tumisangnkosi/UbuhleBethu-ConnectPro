@@ -42,7 +42,7 @@
                             <td>@item.RequestDate.ToString("MMM dd, yyyy")</td>
                             <td>
                                 @{
-                                    string badgeClass = item.Status.ToString() switch
+                                    string badgeClass = item.Status switch
                                     {
                                         "Approved" => "badge-success",
                                         "Paid" => "badge-success",
@@ -57,7 +57,7 @@
                             <td>R @item.EstimatedBudget.ToString("N2")</td>
                             <td>
                                 <a href="/Quotation/Details/@item.Id" class="btn btn-secondary btn-sm">View Details</a>
-                                @if (item.Status.ToString() == "Approved" || item.Status.ToString() == "Invoiced")
+                                @if (item.Status == "Approved" || item.Status == "Invoiced")
                                 {
                                     <a href="/Quotation/Payment/@item.Id" class="btn btn-action-blue btn-sm">Pay Now</a>
                                 }
@@ -79,4 +79,3 @@ else
 {
     <p style="color: #6c757d; font-style: italic;">Enter a search term above to find quotation requests</p>
 }
-

@@ -52,7 +52,7 @@
                 app:strokeColor="#F44336" />
         </RelativeLayout>
 
-        <!-- Material Scanning & Progress Logging (still mock — no backend endpoints for these yet) -->
+        <!-- Active Project Overview -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -69,33 +69,103 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="📦 Material Scanning &amp; Site Progress"
+                    android:text="🏗️ Active Project Selection"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
-                <Button
-                    android:id="@+id/btnManagerScanMaterials"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:backgroundTint="#0D6EFD"
-                    android:text="📷 Scan Site Materials / Barcode" />
-
-                <Button
-                    android:id="@+id/btnLogWork"
+                <TextView
+                    android:id="@+id/tvProjectLoadStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:backgroundTint="#2D3748"
-                    android:text="📝 Log Work Completed / Tasks" />
+                    android:text="Loading active projects..."
+                    android:textSize="12sp"
+                    android:textColor="#6C757D" />
+
+                <Spinner
+                    android:id="@+id/spProjectSelect"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- NEW: Live Site Report submission — wired to GET /api/v1/projects and
-             POST /api/v1/sitereports. This replaces the old mock-only
-             "Update Overall Site Progress" / "Tag GPS & Upload Progress Photo" buttons
-             with a real, working flow. GPS and photo attachment are left for a follow-up —
-             this submits description + progress % against a real project right now. -->
+        <!-- Assign Tasks to Field Workers -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            app:cardCornerRadius="10dp"
+            app:cardElevation="3dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="📋 Assign Task to Field Worker"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Select Assigned Worker:"
+                    android:textSize="13sp"
+                    android:textColor="#4A5568" />
+
+                <Spinner
+                    android:id="@+id/spWorkerSelect"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:hint="Task Description / Work Assignment">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etAssignTaskTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="text" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <Button
+                    android:id="@+id/btnAssignTask"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:backgroundTint="#2D3748"
+                    android:text="➕ Assign Task to Worker" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="Assigned Work Tasks Status:"
+                    android:textColor="#1A365D"
+                    android:textStyle="bold" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvManagerTrackTasks"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:nestedScrollingEnabled="false"
+                    tools:listitem="@layout/item_assigned_task" />
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Submit & Review Site Reports -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -115,21 +185,6 @@
                     android:text="✅ Submit Site Report"
                     android:textSize="15sp"
                     android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvProjectLoadStatus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="Loading active projects..."
-                    android:textSize="12sp"
-                    android:textColor="#6C757D" />
-
-                <Spinner
-                    android:id="@+id/spProjectSelect"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
@@ -172,7 +227,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:backgroundTint="#6C757D"
-                    android:text="📌 Tag GPS &amp; Upload Progress Photo (coming soon)" />
+                    android:text="📌 Tag GPS &amp; Upload Progress Photo" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -204,7 +259,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Hello Site Manager! I can help you estimate costs for the materials you just scanned."
+                    android:text="Hello Site Manager! I can help you estimate costs for the materials."
                     android:textSize="13sp"
                     android:textColor="#4A5568"/>
 
@@ -220,14 +275,39 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Worker Attendance Approvals -->
+        <!-- Worker Attendance -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="4dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Worker Attendance"
+                android:textColor="#1A365D"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnSelectAttendanceDate"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="📅 Pick Date"
+                android:textSize="12sp" />
+        </LinearLayout>
+
         <TextView
+            android:id="@+id/tvAttendanceSelectedDate"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Approve Field Worker Attendance"
-            android:textColor="#1A365D"
-            android:textSize="16sp"
-            android:textStyle="bold"
+            android:text="Selected Date: Today"
+            android:textColor="#6C757D"
+            android:textSize="12sp"
             android:layout_marginBottom="8dp" />
 
         <androidx.recyclerview.widget.RecyclerView
@@ -237,13 +317,72 @@
             android:nestedScrollingEnabled="false"
             tools:listitem="@layout/item_attendance" />
 
+        <!-- Capture Site Cost / Expense Form -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="12dp"
+            app:cardCornerRadius="10dp"
+            app:cardElevation="3dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="💰 Capture Site Cost / Expense"
+                    android:textColor="#1A365D"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:hint="Cost Item / Description">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etExpenseTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="text" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:hint="Amount (ZAR R)">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etExpenseAmount"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="numberDecimal" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <Button
+                    android:id="@+id/btnCaptureExpense"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:backgroundTint="#0D6EFD"
+                    android:text="➕ Save" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- Manager Expenses -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="Track &amp; Approve Petty Expenses"
+            android:text="Captured Site Costs &amp; Approvals"
             android:textColor="#1A365D"
             android:textSize="16sp"
             android:textStyle="bold" />

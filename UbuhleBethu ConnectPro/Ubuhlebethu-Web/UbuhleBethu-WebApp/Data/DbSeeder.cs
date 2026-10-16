@@ -24,10 +24,10 @@ namespace UbuhlebethuConnectPro.WebApp.Data
 
             var users = new (string username, string email, string password, string role)[]
             {
-                ("admin", "admin@ubuhlebethu.com", "Admin@ConnectPro123!", "Admin"),
-                ("office", "office@ubuhlebethu.com", "Office@ConnectPro123!", "Office"),
-                ("client", "client@ubuhlebethu.com", "Client@ConnectPro123!", "Client"),
-                ("manager", "manager@ubuhlebethu.com", "Manager@ConnectPro123!", "Manager")
+                ("admin", "admin@ubuhlebethu.com", "admin123", "Admin"),
+                ("office", "office@ubuhlebethu.com", "office123", "Office"),
+                ("client", "client@ubuhlebethu.com", "client123", "Client"),
+                ("manager", "manager@ubuhlebethu.com", "manager123", "Manager")
             };
 
             foreach (var u in users)

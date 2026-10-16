@@ -126,8 +126,3 @@ finally
 {
     Log.CloseAndFlush();
 }
-
-namespace UbuhlebethuConnectPro.WebApp 
-{ 
-    public partial class WebAppProgram { } 
-}

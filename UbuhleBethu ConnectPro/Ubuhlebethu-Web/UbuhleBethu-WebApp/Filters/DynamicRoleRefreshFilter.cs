@@ -18,19 +18,6 @@ namespace UbuhlebethuConnectPro.WebApp.Filters
             var user = context.HttpContext.User;
             if (user?.Identity?.IsAuthenticated == true && !string.IsNullOrEmpty(user.Identity.Name))
             {
-                // Force user to change password if temporary password was issued
-                if (user.HasClaim("RequiresPasswordReset", "true"))
-                {
-                    var path = context.HttpContext.Request.Path.Value?.ToLowerInvariant() ?? "";
-                    if (!path.StartsWith("/account/changepassword") &&
-                        !path.StartsWith("/account/logout") &&
-                        !path.StartsWith("/css") && !path.StartsWith("/js") && !path.StartsWith("/images") && !path.StartsWith("/lib"))
-                    {
-                        context.Result = new Microsoft.AspNetCore.Mvc.RedirectToActionResult("ChangePassword", "Account", null);
-                        return;
-                    }
-                }
-
                 var lastCheckStr = user.FindFirst("LastRoleCheck")?.Value;
                 // Check if roles were synced in the last 1 minute
                 if (!DateTimeOffset.TryParse(lastCheckStr, out var lastCheck) || DateTimeOffset.UtcNow.Subtract(lastCheck).TotalMinutes > 1)
@@ -54,15 +41,6 @@ namespace UbuhlebethuConnectPro.WebApp.Filters
                                     new Claim(ClaimTypes.Name, currentUserDto.UserName),
                                     new Claim("LastRoleCheck", DateTimeOffset.UtcNow.ToString("O"))
                                 };
-
-                                var idClaim = user.FindFirst(ClaimTypes.NameIdentifier);
-                                if (idClaim != null) claims.Add(new Claim(ClaimTypes.NameIdentifier, idClaim.Value));
-
-                                if (user.HasClaim("RequiresPasswordReset", "true"))
-                                {
-                                    claims.Add(new Claim("RequiresPasswordReset", "true"));
-                                }
-
                                 foreach (var role in currentUserDto.Roles)
                                 {
                                     claims.Add(new Claim(ClaimTypes.Role, role));
