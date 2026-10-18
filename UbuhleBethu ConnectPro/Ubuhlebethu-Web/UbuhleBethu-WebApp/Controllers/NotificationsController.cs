@@ -38,8 +38,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         public async Task<IActionResult> MarkRead(Guid id)
         {
             await _apiClient.MarkNotificationReadAsync(id);
-            return Ok();
+            return RedirectToAction(nameof(Index));
         }
     }
 }
-
