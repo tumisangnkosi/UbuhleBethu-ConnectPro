@@ -2,11 +2,12 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using UbuhlebethuConnectPro.WebApp.Repositories;
-using UbuhlebethuConnectPro.WebApp.Services;
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.Core.Repositories;
+using UbuhlebethuConnectPro.Core.Services; 
+using UbuhlebethuConnectPro.Infrastructure.Services;
+using UbuhlebethuConnectPro.Core.Models;
 
-namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
+namespace UbuhlebethuConnectPro.Api.Controllers.Api
 {
     public class SiteReportForm
     {

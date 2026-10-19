@@ -2,19 +2,19 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.Core.Services;
-using UbuhlebethuConnectPro.WebApp.Models;
 using System.Threading.Tasks;
 using System;
 using System.Linq;
 using Ganss.Xss;
-using UbuhlebethuConnectPro.WebApp.Repositories;
+using UbuhlebethuConnectPro.Core.Repositories;
 
-namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
+namespace UbuhlebethuConnectPro.Api.Controllers.Api
 {
     [ApiController]
     [IgnoreAntiforgeryToken]
-    [Route("api/quotes")]
+    [Route("api/v1/quotes")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public class QuotesApiController : ControllerBase
     {
@@ -218,6 +218,56 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
                 ProjectDescription = quote.ProjectDescription,
                 CreatedBy = quote.CreatedBy,
                 InvoiceId = quote.InvoiceId
+            });
+        }
+
+        [HttpPost("{id:guid}/pay")]
+        public async Task<IActionResult> PayQuote(Guid id)
+        {
+            var quote = await _quoteRepo.GetByIdAsync(id);
+            if (quote == null) return NotFound();
+
+            var username = User.Identity?.Name ?? "Client";
+            bool isSystemAdmin = User.IsInRole("Admin") || User.IsInRole("SystemAdmin");
+
+            // If quote status is Approved, ensure it transitions smoothly for payment simulation
+            if (quote.Status == "Approved" || quote.Status == "Submitted")
+            {
+                quote.Status = "Invoiced";
+                await _quoteRepo.SaveChangesAsync();
+            }
+
+            var invoice = await _quoteService.MarkAsPaidAsync(id, quote.CreatedBy ?? username, true);
+
+            return Ok(new
+            {
+                message = "Payment processed successfully.",
+                quoteId = quote.Id,
+                invoiceId = invoice.Id,
+                status = quote.Status,
+                isPaid = quote.IsPaid
+            });
+        }
+
+        [HttpPost("{id:guid}/reject")]
+        public async Task<IActionResult> RejectQuote(Guid id, [FromBody] string? reason = null)
+        {
+            var quote = await _quoteRepo.GetByIdAsync(id);
+            if (quote == null) return NotFound();
+
+            if (!User.IsInRole("Office") && !User.IsInRole("Admin") && !User.IsInRole("Manager"))
+            {
+                return Forbid();
+            }
+
+            quote.Status = "Rejected";
+            await _quoteRepo.SaveChangesAsync();
+
+            return Ok(new
+            {
+                message = "Quotation has been rejected.",
+                quoteId = quote.Id,
+                status = quote.Status
             });
         }
     }

@@ -35,7 +35,7 @@
         <span class="badge @statusBadge" style="font-size:0.75rem; padding:5px 12px;">@Model.Status</span>
         @if (Model.Status == "Approved" || Model.Status == "Invoiced")
         {
-            <a class="btn btn-action-green btn-sm" href="/Dashboard/PlaceholderAction?message=Make payment is still under construction for final products." style="display:inline-flex; align-items:center;">
+            <a class="btn btn-action-green btn-sm" asp-controller="Quotation" asp-action="Payment" asp-route-id="@Model.Id" style="display:inline-flex; align-items:center;">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;margin-right:4px;">
                     <rect x="2" y="5" width="20" height="14" rx="2" ry="2"></rect>
                     <line x1="2" y1="10" x2="22" y2="10"></line>
@@ -163,7 +163,9 @@
                     <form method="post" asp-action="Approve" asp-route-id="@Model.Id">
                         <button type="submit" class="btn btn-success btn-sm">Approve Quotation</button>
                     </form>
-                    <a class="btn btn-danger btn-sm" href="/Dashboard/PlaceholderAction?message=Reject functionality to be implemented">Reject Quotation</a>
+                    <form method="post" asp-action="Reject" asp-route-id="@Model.Id" style="display:inline;">
+                        <button type="submit" class="btn btn-danger btn-sm">Reject Quotation</button>
+                    </form>
                 }
                 @if (Model.Status == "Approved" && !Model.InvoiceId.HasValue)
                 {
@@ -173,7 +175,9 @@
                 }
                 @if (Model.Status == "Approved" || Model.Status == "Invoiced")
                 {
-                    <a class="btn btn-success btn-sm" href="/Dashboard/PlaceholderAction?message=Mark as paid is still under construction for final products.">Mark as Paid (Prototype)</a>
+                    <form method="post" asp-action="ProcessPayment" asp-route-id="@Model.Id" style="display:inline;">
+                        <button type="submit" class="btn btn-success btn-sm">Mark as Paid</button>
+                    </form>
                     <button type="button" class="btn btn-secondary btn-sm" disabled>Quotation Finalized</button>
                 }
             </div>

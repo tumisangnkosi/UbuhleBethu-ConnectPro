@@ -1,7 +1,7 @@
 @model dynamic
 @{
     ViewData["Title"] = "Audit Log";
-    var items = Model.Items as IEnumerable<UbuhlebethuConnectPro.WebApp.Models.AuditLog> ?? new List<UbuhlebethuConnectPro.WebApp.Models.AuditLog>();
+    var items = Model.Items as IEnumerable<UbuhlebethuConnectPro.Core.Models.AuditLog> ?? new List<UbuhlebethuConnectPro.Core.Models.AuditLog>();
     int page = Model.Page;
     int totalPages = Model.TotalPages;
     string query = Model.Query ?? "";

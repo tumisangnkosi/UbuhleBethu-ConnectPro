@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.WebApp.ApiClient;
-using UbuhlebethuConnectPro.WebApp.Models;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -141,7 +140,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
 
             // load recent audit logs for this user (most recent 20)
             var auditLogsDto = await _apiClient.GetAuditLogsByUserIdAsync(id, 1, 20);
-            model.AuditLogs = auditLogsDto.Items.Select(log => new UbuhlebethuConnectPro.WebApp.Models.AuditLog
+            model.AuditLogs = auditLogsDto.Items.Select(log => new AuditLog
             {
                 Id = Guid.NewGuid(),
                 ActionType = log.ActionType,
@@ -254,7 +253,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
              
             var vm = new AuditLogsListViewModel
             {
-                Items = auditLogsDto.Items.Select(log => new UbuhlebethuConnectPro.WebApp.Models.AuditLog
+                Items = auditLogsDto.Items.Select(log => new AuditLog
                 {
                     Id = Guid.NewGuid(),
                     ActionType = log.ActionType,
@@ -306,7 +305,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         public string UserName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public IEnumerable<string> Roles { get; set; } = new List<string>();
-        public List<UbuhlebethuConnectPro.WebApp.Models.AuditLog> AuditLogs { get; set; } = new List<UbuhlebethuConnectPro.WebApp.Models.AuditLog>();
+        public List<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
     }
 
     public class EditRolesViewModel

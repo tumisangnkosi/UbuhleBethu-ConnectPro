@@ -2,20 +2,20 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.Core.Services;
-using UbuhlebethuConnectPro.WebApp.Models;
-using UbuhlebethuConnectPro.WebApp.Services.AI;
+using UbuhlebethuConnectPro.Core.Services.AI;
 using System.Threading.Tasks;
 using System;
 using System.Linq;
 using Ganss.Xss;
-using UbuhlebethuConnectPro.WebApp.Repositories;
+using UbuhlebethuConnectPro.Core.Repositories;
 
-namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
+namespace UbuhlebethuConnectPro.Api.Controllers.Api
 {
     [ApiController]
     [IgnoreAntiforgeryToken]
-    [Route("api/office")]
+    [Route("api/v1/office")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public class OfficeApiController : ControllerBase
     {

@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using UbuhlebethuConnectPro.WebApp.Data;
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.Core.Models;
 using Xunit;
 
 namespace UbuhlebethuConnectPro.Tests

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using UbuhlebethuConnectPro.WebApp.Services.AI;
+using UbuhlebethuConnectPro.Core.Services.AI;
+using UbuhlebethuConnectPro.WebApp.Models.DTOs;
 using System.Threading.Tasks;
 
 namespace UbuhlebethuConnectPro.WebApp.Controllers.Api

@@ -223,10 +223,14 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     val response = ApiClient.aiService(ctx).askChatbot(
                         com.example.ubuhlebethumapp.network.ChatAskRequest("Provide a material cost breakdown and estimate for the active construction project.")
                     )
-                    val resultText = response.answer ?: response.suggestion ?: "Estimated cost: R 42,500.00"
-                    tvGemini.text = "✨ Gemini: $resultText"
+                    val resultText = response.answer ?: response.suggestion
+                    if (!resultText.isNullOrBlank()) {
+                        tvGemini.text = "✨ Gemini: $resultText"
+                    } else {
+                        tvGemini.text = "⚠️ AI estimate service temporarily unavailable. Please verify network or try again."
+                    }
                 } catch (e: Exception) {
-                    tvGemini.text = "✨ Gemini: Estimated cost is R 42,500.00 (Based on current site material requirements)"
+                    tvGemini.text = "⚠️ AI estimate service temporarily unavailable. Please verify network or try again."
                 }
             }
         }

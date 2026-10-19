@@ -1,6 +1,6 @@
 using System;
+using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.Core.Services;
-using UbuhlebethuConnectPro.WebApp.Models;
 
 namespace UbuhlebethuConnectPro.Infrastructure.Services
 {

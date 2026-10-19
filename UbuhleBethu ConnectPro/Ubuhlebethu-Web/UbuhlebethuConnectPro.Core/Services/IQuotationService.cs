@@ -1,6 +1,6 @@
 using System;
 using System.Threading.Tasks;
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.Core.Models;
 
 namespace UbuhlebethuConnectPro.Core.Services
 {

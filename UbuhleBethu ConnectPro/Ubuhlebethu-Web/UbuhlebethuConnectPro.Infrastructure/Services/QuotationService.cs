@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using UbuhlebethuConnectPro.Core.Models;
+using UbuhlebethuConnectPro.Core.Repositories;
 using UbuhlebethuConnectPro.Core.Services;
-using UbuhlebethuConnectPro.WebApp.Models;
-using UbuhlebethuConnectPro.WebApp.Repositories;
 
 namespace UbuhlebethuConnectPro.Infrastructure.Services
 {
@@ -21,7 +21,10 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
             _invoiceRepo = invoiceRepo;
             _invoiceFactory = invoiceFactory;
             _projectRepo = projectRepo;
+            _stateMachine = new QuotationStateMachine();
         }
+
+        private readonly QuotationStateMachine _stateMachine;
 
         public void AttachObserver(INotificationObserver observer)
         {
@@ -60,7 +63,11 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
                 var quote = await _quoteRepo.GetByIdAsync(quoteId);
                 if (quote == null) throw new KeyNotFoundException("Quote not found");
 
-                if (quote.Status != "Invoiced") { throw new InvalidOperationException("Quote must be invoiced before a payment can be made."); }
+                // State Machine check
+                if (!_stateMachine.CanTransition(quote.Status, "Paid"))
+                {
+                    throw new InvalidOperationException($"Quote must be in Invoiced state before a payment can be made. Current state: {quote.Status}");
+                }
 
                 if (!isSystemAdmin && quote.CreatedBy != username)
                 {
@@ -81,7 +88,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
 
                 quote.IsPaid = true;
                 quote.InvoiceId = invoice.Id;
-                quote.Status = "Paid";
+                quote.Status = _stateMachine.TransitionTo(quote.Status, "Paid");
 
                 await _quoteRepo.SaveChangesAsync();
 
@@ -103,12 +110,12 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
             if (quote == null) throw new KeyNotFoundException("Quote not found");
             
             // State Machine check
-            if (quote.Status != "Submitted" && quote.Status != "Reviewed")
+            if (!_stateMachine.CanTransition(quote.Status, "Approved"))
             {
-                throw new InvalidOperationException("Only Submitted or Reviewed quotes can be approved.");
+                throw new InvalidOperationException($"Invalid state transition from {quote.Status} to Approved. Only Submitted or Reviewed quotes can be approved.");
             }
 
-            quote.Status = "Approved";
+            quote.Status = _stateMachine.TransitionTo(quote.Status, "Approved");
             await _quoteRepo.SaveChangesAsync();
 
             await NotifyAllAsync(quote.CreatedBy ?? "", $"Your quotation {quote.Reference} has been approved by {approverUsername}.", quote.Reference ?? "");
@@ -123,13 +130,13 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
                 if (quote == null) throw new KeyNotFoundException("Quote not found");
                 
                 // State Machine check
-                if (quote.Status != "Submitted" && quote.Status != "Reviewed")
+                if (!_stateMachine.CanTransition(quote.Status, "Approved"))
                 {
-                    throw new InvalidOperationException("Only Submitted or Reviewed quotes can be approved.");
+                    throw new InvalidOperationException($"Invalid state transition from {quote.Status} to Approved. Only Submitted or Reviewed quotes can be approved.");
                 }
 
-                // Step 1: Update quote status to Approved
-                quote.Status = "Approved";
+                // Step 1: Update quote status to Approved using state machine
+                quote.Status = _stateMachine.TransitionTo(quote.Status, "Approved");
                 
                 // Step 2: Generate the Invoice using the approved amount (quote's EstimatedBudget)
                 var invoice = _invoiceFactory.CreateFromQuote(quote);

@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.Core.Models.DTOs;
 using UbuhlebethuConnectPro.WebApp.Models.DTOs;
 
@@ -59,28 +60,28 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
 
         public async Task<List<QuoteDto>> GetQuotesAsync()
         {
-            var response = await _httpClient.GetAsync("api/quotes");
+            var response = await _httpClient.GetAsync("api/v1/quotes");
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<List<QuoteDto>>())!;
         }
 
         public async Task<QuoteDto> GetQuoteAsync(Guid id)
         {
-            var response = await _httpClient.GetAsync($"api/quotes/{id}");
+            var response = await _httpClient.GetAsync($"api/v1/quotes/{id}");
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<QuoteDto>())!;
         }
 
         public async Task<QuoteDto> CreateQuoteAsync(QuoteDtoForCreation quoteDto)
         {
-            var response = await _httpClient.PostAsJsonAsync("api/quotes", quoteDto);
+            var response = await _httpClient.PostAsJsonAsync("api/v1/quotes", quoteDto);
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<QuoteDto>())!;
         }
 
         public async Task<QuoteDto?> TrackProposalAsync(string reference, string email)
         {
-            var response = await _httpClient.GetAsync($"api/quotes/track?reference={Uri.EscapeDataString(reference)}&email={Uri.EscapeDataString(email)}");
+            var response = await _httpClient.GetAsync($"api/v1/quotes/track?reference={Uri.EscapeDataString(reference)}&email={Uri.EscapeDataString(email)}");
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadFromJsonAsync<QuoteDto>();
@@ -88,63 +89,75 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
 
         public async Task<List<QuoteDto>> GetPendingQuotesAsync()
         {
-            var response = await _httpClient.GetAsync("api/office/pending-quotes");
+            var response = await _httpClient.GetAsync("api/v1/office/pending-quotes");
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<List<QuoteDto>>())!;
         }
 
         public async Task<QuoteDto> GenerateDraftEstimateAsync(Guid id)
         {
-            var response = await _httpClient.PostAsJsonAsync($"api/office/generate-draft/{id}", new { });
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/office/generate-draft/{id}", new { });
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<QuoteDto>())!;
         }
 
         public async Task<QuoteDto> ApproveQuoteAsync(Guid id)
         {
-            var response = await _httpClient.PostAsJsonAsync($"api/office/approve/{id}", new { });
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/office/approve/{id}", new { });
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<QuoteDto>())!;
         }
 
         public async Task<string> SendInvoiceAsync(Guid id)
         {
-            var response = await _httpClient.PostAsJsonAsync($"api/office/send-invoice/{id}", new { });
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/office/send-invoice/{id}", new { });
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<string>())!;
         }
 
+        public async Task PayQuoteAsync(Guid id)
+        {
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/quotes/{id}/pay", new { });
+            response.EnsureSuccessStatusCode();
+        }
+
+        public async Task RejectQuoteAsync(Guid id, string? reason = null)
+        {
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/quotes/{id}/reject", reason ?? string.Empty);
+            response.EnsureSuccessStatusCode();
+        }
+
         public async Task<List<UserDto>> GetUsersAsync(string? search = null, string? role = null, int page = 1, int pageSize = 20)
         {
-            var response = await _httpClient.GetAsync($"api/users?search={search ?? ""}&role={role ?? ""}&page={page}&pageSize={pageSize}");
+            var response = await _httpClient.GetAsync($"api/v1/users?search={search ?? ""}&role={role ?? ""}&page={page}&pageSize={pageSize}");
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<List<UserDto>>())!;
         }
 
         public async Task<UserDto> GetUserAsync(string id)
         {
-            var response = await _httpClient.GetAsync($"api/users/{id}");
+            var response = await _httpClient.GetAsync($"api/v1/users/{id}");
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<UserDto>())!;
         }
 
         public async Task<UserDto> CreateUserAsync(CreateUserRequest request)
         {
-            var response = await _httpClient.PostAsJsonAsync($"api/users", request);
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/users", request);
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<UserDto>())!;
         }
 
         public async Task<UserDto> UpdateUserAsync(string id, UpdateUserRequest request)
         {
-            var response = await _httpClient.PutAsJsonAsync($"api/users/{id}", request);
+            var response = await _httpClient.PutAsJsonAsync($"api/v1/users/{id}", request);
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<UserDto>())!;
         }
 
         public async Task<string> ResetPasswordAsync(string id, ResetPasswordRequest request)
         {
-            var response = await _httpClient.PostAsJsonAsync($"api/users/{id}/reset-password", request);
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/users/{id}/reset-password", request);
             response.EnsureSuccessStatusCode();
             var res = await response.Content.ReadFromJsonAsync<MessageResponse>();
             return res?.Message ?? "TempPassword123!";
@@ -152,39 +165,39 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
 
         public async Task ChangePasswordAsync(string id, ChangePasswordRequest request)
         {
-            var response = await _httpClient.PostAsJsonAsync($"api/users/{id}/change-password", request);
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/users/{id}/change-password", request);
             response.EnsureSuccessStatusCode();
         }
 
         public async Task DeactivateUserAsync(string id, DeactivateRequest request)
         {
-            var response = await _httpClient.PostAsJsonAsync($"api/users/{id}/deactivate", request);
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/users/{id}/deactivate", request);
             response.EnsureSuccessStatusCode();
         }
 
         public async Task ReactivateUserAsync(string id, ReactivateRequest request)
         {
-            var response = await _httpClient.PostAsJsonAsync($"api/users/{id}/reactivate", request);
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/users/{id}/reactivate", request);
             response.EnsureSuccessStatusCode();
         }
 
         public async Task<AuditLogsListDto> GetAuditLogsAsync(string? q = null, int page = 1, int pageSize = 20)
         {
-            var response = await _httpClient.GetAsync($"api/audit?q={q ?? ""}&page={page}&pageSize={pageSize}");
+            var response = await _httpClient.GetAsync($"api/v1/audit?q={q ?? ""}&page={page}&pageSize={pageSize}");
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<AuditLogsListDto>())!;
         }
 
         public async Task<AuditLogsListDto> GetAuditLogsByUserIdAsync(string userId, int page = 1, int pageSize = 20)
         {
-            var response = await _httpClient.GetAsync($"api/audit/user/{userId}?page={page}&pageSize={pageSize}");
+            var response = await _httpClient.GetAsync($"api/v1/audit/user/{userId}?page={page}&pageSize={pageSize}");
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<AuditLogsListDto>())!;
         }
 
         public async Task<FileContentResult> ExportAuditLogsAsync(string? q = null)
         {
-            var response = await _httpClient.GetAsync($"api/audit/export?q={q ?? ""}");
+            var response = await _httpClient.GetAsync($"api/v1/audit/export?q={q ?? ""}");
             response.EnsureSuccessStatusCode();
             var bytes = await response.Content.ReadAsByteArrayAsync();
             return new FileContentResult(bytes, "text/csv")
@@ -197,14 +210,14 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
 
         public async Task<InvoiceDto> GetInvoice(Guid id)
         {
-            var response = await _httpClient.GetAsync($"api/invoices/{id}");
+            var response = await _httpClient.GetAsync($"api/v1/invoices/{id}");
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<InvoiceDto>())!;
         }
 
         public async Task<FileContentResult> GetInvoiceHtml(Guid id)
         {
-            var response = await _httpClient.GetAsync($"api/invoices/{id}/html");
+            var response = await _httpClient.GetAsync($"api/v1/invoices/{id}/html");
             response.EnsureSuccessStatusCode();
             var bytes = await response.Content.ReadAsByteArrayAsync();
             return new FileContentResult(bytes, "text/html")
@@ -213,16 +226,16 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             };
         }
 
-        public async Task<ManagerDashboardViewModel> GetDashboardStats()
+        public async Task<UbuhlebethuConnectPro.Core.Models.DTOs.ManagerDashboardViewModel> GetDashboardStats()
         {
-            var response = await _httpClient.GetAsync("api/manager/dashboard");
+            var response = await _httpClient.GetAsync("api/v1/dashboard/stats");
             response.EnsureSuccessStatusCode();
-            return (await response.Content.ReadFromJsonAsync<ManagerDashboardViewModel>())!;
+            return (await response.Content.ReadFromJsonAsync<UbuhlebethuConnectPro.Core.Models.DTOs.ManagerDashboardViewModel>())!;
         }
 
         public async Task<List<string>> GetUserRolesAsync(string id)
         {
-            var response = await _httpClient.GetAsync($"api/users/{id}/roles");
+            var response = await _httpClient.GetAsync($"api/v1/users/{id}/roles");
             response.EnsureSuccessStatusCode();
             var jsonDoc = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
             var currentRoles = jsonDoc.GetProperty("currentRoles").EnumerateArray().Select(x => x.GetString()!).ToList();
@@ -231,35 +244,35 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
 
         public async Task UpdateUserRolesAsync(string id, UpdateUserRolesRequest request)
         {
-            var response = await _httpClient.PostAsJsonAsync($"api/users/{id}/roles", request);
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/users/{id}/roles", request);
             response.EnsureSuccessStatusCode();
         }
 
-        public async Task<List<UbuhlebethuConnectPro.WebApp.Models.Job>> GetJobsAsync()
+        public async Task<List<Job>> GetJobsAsync()
         {
-            var response = await _httpClient.GetAsync("api/dashboard/jobs");
+            var response = await _httpClient.GetAsync("api/v1/dashboard/jobs");
             response.EnsureSuccessStatusCode();
-            return (await response.Content.ReadFromJsonAsync<List<UbuhlebethuConnectPro.WebApp.Models.Job>>())!;
+            return (await response.Content.ReadFromJsonAsync<List<Job>>())!;
         }
 
-        public async Task<List<UbuhlebethuConnectPro.WebApp.Models.QuoteRequest>> GetClientQuotesAsync(string username, DateTime? from, DateTime? to, string? status)
+        public async Task<List<QuoteRequest>> GetClientQuotesAsync(string username, DateTime? from, DateTime? to, string? status)
         {
-            var url = $"api/quotes/client/{username}?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&status={status}";
+            var url = $"api/v1/quotes/client/{username}?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&status={status}";
             var response = await _httpClient.GetAsync(url);
             response.EnsureSuccessStatusCode();
-            return (await response.Content.ReadFromJsonAsync<List<UbuhlebethuConnectPro.WebApp.Models.QuoteRequest>>())!;
+            return (await response.Content.ReadFromJsonAsync<List<QuoteRequest>>())!;
         }
 
         public async Task<List<NotificationDto>> GetUnreadNotificationsAsync(string username)
         {
-            var response = await _httpClient.GetAsync($"api/notifications/unread/{username}");
+            var response = await _httpClient.GetAsync($"api/v1/notifications/unread/{username}");
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<List<NotificationDto>>())!;
         }
 
         public async Task MarkNotificationReadAsync(Guid id)
         {
-            var response = await _httpClient.PostAsJsonAsync($"api/notifications/{id}/read", new { });
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/notifications/{id}/read", new { });
             response.EnsureSuccessStatusCode();
         }
     }

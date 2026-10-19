@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.WebApp.Models.Portfolio;
 
 namespace UbuhlebethuConnectPro.WebApp.Controllers

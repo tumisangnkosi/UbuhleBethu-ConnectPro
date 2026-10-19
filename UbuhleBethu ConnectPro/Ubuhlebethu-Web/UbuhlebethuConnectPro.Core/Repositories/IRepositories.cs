@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore.Storage;
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.Core.Models;
 
-namespace UbuhlebethuConnectPro.WebApp.Repositories
+namespace UbuhlebethuConnectPro.Core.Repositories
 {
     public interface IQuotationRepository
     {

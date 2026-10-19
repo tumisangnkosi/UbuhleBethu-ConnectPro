@@ -2,7 +2,6 @@ using System.Linq;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using UbuhlebethuConnectPro.Core.Models;
-using UbuhlebethuConnectPro.WebApp.Models;
 
 namespace UbuhlebethuConnectPro.WebApp.Data
 {

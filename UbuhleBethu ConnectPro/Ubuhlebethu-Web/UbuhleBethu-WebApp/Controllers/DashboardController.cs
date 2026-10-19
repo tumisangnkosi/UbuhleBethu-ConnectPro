@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.Core.Models;
+using UbuhlebethuConnectPro.Core.Services.AI;
 using UbuhlebethuConnectPro.WebApp.ApiClient;
 
 namespace UbuhlebethuConnectPro.WebApp.Controllers
@@ -9,9 +10,9 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
     public class DashboardController : Controller
     {
         private readonly IConnectProApiClient _apiClient;
-        private readonly UbuhlebethuConnectPro.WebApp.Services.AI.IAIService _aiService;
+        private readonly IAIService _aiService;
 
-        public DashboardController(IConnectProApiClient apiClient, UbuhlebethuConnectPro.WebApp.Services.AI.IAIService aiService)
+        public DashboardController(IConnectProApiClient apiClient, IAIService aiService)
         {
             _apiClient = apiClient;
             _aiService = aiService;
@@ -177,25 +178,6 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             
             byte[] fileBytes = System.Text.Encoding.UTF8.GetBytes($"AI INSIGHT REPORT: {focusArea.ToUpper()}\nGenerated: {DateTime.Now:F}\n\n{insight.Text}");
             return File(fileBytes, "text/plain", $"AI_Report_{focusArea.Replace(" ", "_")}_{DateTime.Now:yyyyMMdd}.txt");
-        }
-        public IActionResult PlaceholderAction(string message, string? redirectUrl = null)
-        {
-            TempData["SuccessMessage"] = message;
-            if (!string.IsNullOrEmpty(redirectUrl) && Url.IsLocalUrl(redirectUrl))
-                return Redirect(redirectUrl);
-            
-            var referer = Request.Headers["Referer"].ToString();
-            if (!string.IsNullOrEmpty(referer))
-                return Redirect(referer);
-                
-            return RedirectToAction("Index");
-        }
-
-        [HttpGet]
-        public IActionResult ExportPlaceholder(string feature)
-        {
-            var content = $"Dummy CSV for {feature}\nColumn1,Column2\nData1,Data2";
-            return File(System.Text.Encoding.UTF8.GetBytes(content), "text/csv", $"{feature.Replace(" ", "_")}.csv");
         }
     }
 }

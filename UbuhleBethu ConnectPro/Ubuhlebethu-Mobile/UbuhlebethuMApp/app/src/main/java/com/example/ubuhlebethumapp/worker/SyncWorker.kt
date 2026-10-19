@@ -72,15 +72,58 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
         }
 
         val pendingMaterials = dao.getPendingMaterialTasks()
-        for(task in pendingMaterials) {
+        if (pendingMaterials.isNotEmpty()) {
             try {
-                // Here we would call an api endpoint to sync materials. But since it's missing let's just mark it as synced to clear the queue
-                val updated = task.copy(status = "SYNCED")
-                dao.insertMaterialTask(updated)
-                dao.deleteSyncQueueItemByEntityId(task.id)
-            } catch(e: Exception) {}
+                val payload = pendingMaterials.map {
+                    com.example.ubuhlebethumapp.network.MaterialSyncPayload(
+                        id = it.id,
+                        projectId = it.projectId,
+                        materialName = it.materialName,
+                        barcode = it.barcode,
+                        quantity = it.quantity,
+                        isScanned = it.isScanned
+                    )
+                }
+                val syncResult = ApiClient.materialsService(applicationContext).syncMaterials(payload)
+                if (syncResult.success) {
+                    for (task in pendingMaterials) {
+                        val updated = task.copy(status = "SYNCED")
+                        dao.insertMaterialTask(updated)
+                        dao.deleteSyncQueueItemByEntityId(task.id)
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("SyncWorker", "Error syncing materials: ${e.message}", e)
+                // keep pending for next retry
+            }
+        }
+
+        val pendingAssignedTasks = dao.getPendingAssignedTasks()
+        for (assigned in pendingAssignedTasks) {
+            try {
+                if (assigned.isCompleted) {
+                    ApiClient.taskService(applicationContext).completeTask(assigned.id)
+                } else {
+                    ApiClient.taskService(applicationContext).assignTask(
+                        com.example.ubuhlebethumapp.model.AssignedTaskDto(
+                            id = assigned.id,
+                            projectId = assigned.projectId,
+                            taskTitle = assigned.taskTitle,
+                            assignedWorker = assigned.assignedWorker,
+                            isCompleted = assigned.isCompleted
+                        )
+                    )
+                }
+                val updated = assigned.copy(syncStatus = "SYNCED")
+                dao.insertAssignedTask(updated)
+                dao.deleteSyncQueueItemByEntityId(assigned.id)
+            } catch (e: Exception) {
+                android.util.Log.e("SyncWorker", "Error syncing assigned task ${assigned.id}: ${e.message}", e)
+                // keep pending for next retry
+            }
         }
 
         return Result.success()
     }
 }
+

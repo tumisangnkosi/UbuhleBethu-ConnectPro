@@ -28,10 +28,10 @@ namespace UbuhlebethuConnectPro.Api.Data
                 ("St10461617", "St10461617@myemeris.edu.za", "St10461617", "FieldWorker"),
                 ("St10377354", "St10377354@myemeris.edu.za", "St10377354", "Manager"),
                 ("St10452632", "St10452632@myemeris.edu.za", "St10452632", "Client"),
-                ("admin", "admin@connectpro.local", "admin123", "Admin"),
-                ("office", "office@connectpro.local", "office123", "Office"),
-                ("client", "client@connectpro.local", "client123", "Client"),
-                ("manager", "manager@connectpro.local", "manager123", "Management"),
+                ("admin", "admin@connectpro.local", "Admin123!", "Admin"),
+                ("office", "office@connectpro.local", "Office123!", "Office"),
+                ("client", "client@connectpro.local", "Client123!", "Client"),
+                ("manager", "manager@connectpro.local", "Manager123!", "Management"),
                 ("site", "site@connectpro.local", "site123", "SiteManager")
             };
 

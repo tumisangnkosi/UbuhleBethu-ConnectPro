@@ -1,4 +1,4 @@
-namespace UbuhlebethuConnectPro.WebApp.Options
+namespace UbuhlebethuConnectPro.Core.Options
 {
     public class GroqOptions
     {

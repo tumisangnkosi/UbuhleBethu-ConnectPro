@@ -283,7 +283,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
                     b.ToTable("AttendanceRecords");
                 });
 
-            modelBuilder.Entity("UbuhlebethuConnectPro.WebApp.Models.AuditLog", b =>
+            modelBuilder.Entity("UbuhlebethuConnectPro.Core.Models.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -322,7 +322,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
                     b.ToTable("AuditLogs");
                 });
 
-            modelBuilder.Entity("UbuhlebethuConnectPro.WebApp.Models.Invoice", b =>
+            modelBuilder.Entity("UbuhlebethuConnectPro.Core.Models.Invoice", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -356,7 +356,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
                     b.ToTable("Invoices");
                 });
 
-            modelBuilder.Entity("UbuhlebethuConnectPro.WebApp.Models.MaterialTask", b =>
+            modelBuilder.Entity("UbuhlebethuConnectPro.Core.Models.MaterialTask", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -395,7 +395,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
                     b.ToTable("MaterialTasks");
                 });
 
-            modelBuilder.Entity("UbuhlebethuConnectPro.WebApp.Models.Notification", b =>
+            modelBuilder.Entity("UbuhlebethuConnectPro.Core.Models.Notification", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -428,7 +428,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
                     b.ToTable("Notifications");
                 });
 
-            modelBuilder.Entity("UbuhlebethuConnectPro.WebApp.Models.Payment", b =>
+            modelBuilder.Entity("UbuhlebethuConnectPro.Core.Models.Payment", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -456,7 +456,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
                     b.ToTable("Payments");
                 });
 
-            modelBuilder.Entity("UbuhlebethuConnectPro.WebApp.Models.Project", b =>
+            modelBuilder.Entity("UbuhlebethuConnectPro.Core.Models.Project", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -534,7 +534,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
                     b.ToTable("Projects");
                 });
 
-            modelBuilder.Entity("UbuhlebethuConnectPro.WebApp.Models.QuoteRequest", b =>
+            modelBuilder.Entity("UbuhlebethuConnectPro.Core.Models.QuoteRequest", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -611,7 +611,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
                     b.ToTable("QuoteRequests");
                 });
 
-            modelBuilder.Entity("UbuhlebethuConnectPro.WebApp.Models.SiteReport", b =>
+            modelBuilder.Entity("UbuhlebethuConnectPro.Core.Models.SiteReport", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -731,11 +731,11 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("UbuhlebethuConnectPro.WebApp.Models.QuoteRequest", b =>
+            modelBuilder.Entity("UbuhlebethuConnectPro.Core.Models.QuoteRequest", b =>
                 {
-                    b.HasOne("UbuhlebethuConnectPro.WebApp.Models.Invoice", null)
+                    b.HasOne("UbuhlebethuConnectPro.Core.Models.Invoice", null)
                         .WithOne()
-                        .HasForeignKey("UbuhlebethuConnectPro.WebApp.Models.QuoteRequest", "InvoiceId")
+                        .HasForeignKey("UbuhlebethuConnectPro.Core.Models.QuoteRequest", "InvoiceId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 #pragma warning restore 612, 618

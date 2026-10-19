@@ -3,6 +3,8 @@ using UbuhlebethuConnectPro.WebApp.ApiClient;
 using UbuhlebethuConnectPro.WebApp.Filters;
 using UbuhlebethuConnectPro.WebApp.Handlers;
 using UbuhlebethuConnectPro.WebApp.Middleware;
+using UbuhlebethuConnectPro.Core.Options;
+using UbuhlebethuConnectPro.Core.Services.AI;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -77,14 +79,14 @@ try
         options.Filters.Add<DynamicRoleRefreshFilter>();
     });
 
-    builder.Services.Configure<UbuhlebethuConnectPro.WebApp.Options.GeminiOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.WebApp.Options.GeminiOptions.Section));
-    builder.Services.Configure<UbuhlebethuConnectPro.WebApp.Options.GroqOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.WebApp.Options.GroqOptions.Section));
-    builder.Services.Configure<UbuhlebethuConnectPro.WebApp.Options.NvidiaOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.WebApp.Options.NvidiaOptions.Section));
+    builder.Services.Configure<UbuhlebethuConnectPro.Core.Options.GeminiOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.Core.Options.GeminiOptions.Section));
+    builder.Services.Configure<UbuhlebethuConnectPro.Core.Options.GroqOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.Core.Options.GroqOptions.Section));
+    builder.Services.Configure<UbuhlebethuConnectPro.Core.Options.NvidiaOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.Core.Options.NvidiaOptions.Section));
     
-    builder.Services.AddHttpClient<UbuhlebethuConnectPro.WebApp.Services.AI.GeminiAIService>();
-    builder.Services.AddHttpClient<UbuhlebethuConnectPro.WebApp.Services.AI.GroqAIService>();
-    builder.Services.AddHttpClient<UbuhlebethuConnectPro.WebApp.Services.AI.NvidiaAIService>();
-    builder.Services.AddScoped<UbuhlebethuConnectPro.WebApp.Services.AI.IAIService, UbuhlebethuConnectPro.WebApp.Services.AI.CompositeAIService>();
+    builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.GeminiAIService>();
+    builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.GroqAIService>();
+    builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.NvidiaAIService>();
+    builder.Services.AddScoped<UbuhlebethuConnectPro.Core.Services.AI.IAIService, UbuhlebethuConnectPro.Core.Services.AI.CompositeAIService>();
 
     // ─────────────────────────────────────────────────────────────────────────
     // Build the application

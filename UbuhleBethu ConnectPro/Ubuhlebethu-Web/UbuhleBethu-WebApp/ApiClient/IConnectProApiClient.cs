@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.Core.Models.DTOs;
 using UbuhlebethuConnectPro.WebApp.Models.DTOs;
 
@@ -171,6 +172,8 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task<QuoteDto> GenerateDraftEstimateAsync(Guid id);
         Task<QuoteDto> ApproveQuoteAsync(Guid id);
         Task<string> SendInvoiceAsync(Guid id);
+        Task PayQuoteAsync(Guid id);
+        Task RejectQuoteAsync(Guid id, string? reason = null);
         Task<List<UserDto>> GetUsersAsync(string? search = null, string? role = null, int page = 1, int pageSize = 20);
         Task<UserDto> GetUserAsync(string id);
         Task<UserDto> CreateUserAsync(CreateUserRequest request);
@@ -184,13 +187,13 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task<FileContentResult> ExportAuditLogsAsync(string? q = null);
         Task<InvoiceDto> GetInvoice(Guid id);
         Task<FileContentResult> GetInvoiceHtml(Guid id);
-        Task<ManagerDashboardViewModel> GetDashboardStats();
+        Task<UbuhlebethuConnectPro.Core.Models.DTOs.ManagerDashboardViewModel> GetDashboardStats();
 
         // New methods for Pure Frontend
         Task<List<string>> GetUserRolesAsync(string id);
         Task UpdateUserRolesAsync(string id, UpdateUserRolesRequest request);
-        Task<List<UbuhlebethuConnectPro.WebApp.Models.Job>> GetJobsAsync();
-        Task<List<UbuhlebethuConnectPro.WebApp.Models.QuoteRequest>> GetClientQuotesAsync(string username, DateTime? from, DateTime? to, string? status);
+        Task<List<Job>> GetJobsAsync();
+        Task<List<QuoteRequest>> GetClientQuotesAsync(string username, DateTime? from, DateTime? to, string? status);
         Task<List<NotificationDto>> GetUnreadNotificationsAsync(string username);
         Task MarkNotificationReadAsync(Guid id);
     }

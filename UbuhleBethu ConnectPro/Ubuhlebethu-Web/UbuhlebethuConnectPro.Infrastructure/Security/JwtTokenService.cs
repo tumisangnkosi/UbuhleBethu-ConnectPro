@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using UbuhlebethuConnectPro.Core.Models;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using UbuhlebethuConnectPro.WebApp.Options;
+using UbuhlebethuConnectPro.Core.Options;
 
 namespace UbuhlebethuConnectPro.WebApp.Security
 {

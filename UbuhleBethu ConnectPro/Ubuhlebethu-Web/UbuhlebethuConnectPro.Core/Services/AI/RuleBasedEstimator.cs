@@ -1,6 +1,6 @@
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.Core.Models;
 
-namespace UbuhlebethuConnectPro.WebApp.Services.AI
+namespace UbuhlebethuConnectPro.Core.Services.AI
 {
     /// <summary>
     /// Deterministic fallback used when the AI service is slow, unavailable or low-confidence (NFR-06).

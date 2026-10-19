@@ -1,8 +1,8 @@
 using System;
 using System.Threading.Tasks;
+using UbuhlebethuConnectPro.Core.Models;
+using UbuhlebethuConnectPro.Core.Repositories;
 using UbuhlebethuConnectPro.Core.Services;
-using UbuhlebethuConnectPro.WebApp.Models;
-using UbuhlebethuConnectPro.WebApp.Repositories;
 
 namespace UbuhlebethuConnectPro.Infrastructure.Services
 {

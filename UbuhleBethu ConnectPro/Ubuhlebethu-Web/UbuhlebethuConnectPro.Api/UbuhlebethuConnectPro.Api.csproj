@@ -26,7 +26,6 @@
   <ItemGroup>
     <ProjectReference Include="..\UbuhlebethuConnectPro.Core\UbuhlebethuConnectPro.Core.csproj" />
     <ProjectReference Include="..\UbuhlebethuConnectPro.Infrastructure\UbuhlebethuConnectPro.Infrastructure.csproj" />
-    <ProjectReference Include="..\Ubuhlebethu-WebApp\UbuhlebethuConnectPro.WebApp.csproj" />
   </ItemGroup>
 
 </Project>

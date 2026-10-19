@@ -423,6 +423,31 @@
             setTimeout(() => { toast.remove(); }, 300);
         }, 3000);
     }
+
+    // TopBar Global Search Wire-up
+    document.addEventListener('DOMContentLoaded', function () {
+        const searchInput = document.getElementById('topbarSearch');
+        if (searchInput) {
+            searchInput.addEventListener('input', function (e) {
+                const query = e.target.value.toLowerCase().trim();
+                const tableRows = document.querySelectorAll('table tbody tr');
+                if (tableRows.length > 0) {
+                    tableRows.forEach(row => {
+                        const text = row.textContent.toLowerCase();
+                        row.style.display = text.includes(query) ? '' : 'none';
+                    });
+                } else {
+                    const cards = document.querySelectorAll('.job-card, .quote-card, .data-card');
+                    if (cards.length > 0) {
+                        cards.forEach(card => {
+                            const text = card.textContent.toLowerCase();
+                            card.style.display = text.includes(query) ? '' : 'none';
+                        });
+                    }
+                }
+            });
+        }
+    });
 </script>
 
 @await RenderSectionAsync("Scripts", required: false)

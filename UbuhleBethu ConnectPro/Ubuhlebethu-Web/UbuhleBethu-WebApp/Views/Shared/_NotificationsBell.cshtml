@@ -66,12 +66,18 @@
 <script>
     function handleNotificationClick(e, id) {
         e.stopPropagation();
-        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
-        fetch('/Notifications/MarkRead?id=' + id, { 
+        const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+        const token = tokenInput ? tokenInput.value : '';
+
+        const formData = new FormData();
+        formData.append('id', id);
+        if (token) {
+            formData.append('__RequestVerificationToken', token);
+        }
+
+        fetch('/Notifications/MarkRead', {
             method: 'POST',
-            headers: {
-                'RequestVerificationToken': token
-            }
+            body: formData
         })
             .then(r => {
                 if (r.ok) {

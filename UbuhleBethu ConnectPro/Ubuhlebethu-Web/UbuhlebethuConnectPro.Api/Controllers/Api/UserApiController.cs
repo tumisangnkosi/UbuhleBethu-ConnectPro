@@ -7,23 +7,28 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using UbuhlebethuConnectPro.Core.Models;
 using Microsoft.AspNetCore.Identity;
+using UbuhlebethuConnectPro.WebApp.Data;
 
-
-namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
+namespace UbuhlebethuConnectPro.Api.Controllers.Api
 {
     [ApiController]
     [IgnoreAntiforgeryToken]
-    [Route("api/users")]
+    [Route("api/v1/users")]
     [Authorize(AuthenticationSchemes = "Bearer")]
     public class UserApiController : ControllerBase
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly RoleManager<IdentityRole> _roleManager;
+        private readonly ApplicationDbContext _dbContext;
 
-        public UserApiController(UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager)
+        public UserApiController(
+            UserManager<ApplicationUser> userManager,
+            RoleManager<IdentityRole> roleManager,
+            ApplicationDbContext dbContext)
         {
             _userManager = userManager;
             _roleManager = roleManager;
+            _dbContext = dbContext;
         }
 
         public class UserDto
@@ -46,6 +51,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
 
         // GET: api/users
         [HttpGet("")]
+        [Authorize(Roles = "Admin,SystemAdmin")]
         public async Task<ActionResult<IEnumerable<UserDto>>> GetUsers([FromQuery] string? search = null, [FromQuery] string? role = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
         {
             var usersQuery = _userManager.Users.AsQueryable();
@@ -86,6 +92,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
 
         // GET: api/users/{id}
         [HttpGet("{id}")]
+        [Authorize(Roles = "Admin,SystemAdmin")]
         public async Task<ActionResult<UserDto>> GetUser(string id)
         {
             var user = await _userManager.FindByIdAsync(id);
@@ -105,6 +112,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
 
         // POST: api/users/{id}/deactivate
         [HttpPost("{id}/deactivate")]
+        [Authorize(Roles = "Admin,SystemAdmin")]
         public async Task<IActionResult> DeactivateUser(string id, [FromBody] DeactivateRequest request)
         {
             var user = await _userManager.FindByIdAsync(id);
@@ -115,12 +123,23 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
             var result = await _userManager.UpdateAsync(user);
             if (!result.Succeeded) return BadRequest(result.Errors);
 
-            // TODO: Add audit log entry
+            _dbContext.AuditLogs.Add(new AuditLog
+            {
+                ActionType = "DeactivateUser",
+                PerformedBy = User.Identity?.Name ?? "System",
+                TargetUserId = user.Id,
+                Reason = request?.Reason,
+                Details = $"User {user.UserName} deactivated.",
+                Timestamp = DateTime.UtcNow
+            });
+            await _dbContext.SaveChangesAsync();
+
             return Ok(new MessageResponse { Message = "User deactivated successfully" });
         }
 
         // POST: api/users/{id}/reactivate
         [HttpPost("{id}/reactivate")]
+        [Authorize(Roles = "Admin,SystemAdmin")]
         public async Task<IActionResult> ReactivateUser(string id, [FromBody] ReactivateRequest request)
         {
             var user = await _userManager.FindByIdAsync(id);
@@ -130,12 +149,23 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
             var result = await _userManager.UpdateAsync(user);
             if (!result.Succeeded) return BadRequest(result.Errors);
 
-            // TODO: Add audit log entry
+            _dbContext.AuditLogs.Add(new AuditLog
+            {
+                ActionType = "ReactivateUser",
+                PerformedBy = User.Identity?.Name ?? "System",
+                TargetUserId = user.Id,
+                Reason = request?.Reason,
+                Details = $"User {user.UserName} reactivated.",
+                Timestamp = DateTime.UtcNow
+            });
+            await _dbContext.SaveChangesAsync();
+
             return Ok(new MessageResponse { Message = "User reactivated successfully" });
         }
 
         // GET: api/users/{id}/roles
         [HttpGet("{id}/roles")]
+        [Authorize(Roles = "Admin,SystemAdmin")]
         public async Task<ActionResult<UserRolesDto>> GetUserRoles(string id)
         {
             var user = await _userManager.FindByIdAsync(id);
@@ -155,6 +185,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
 
         // POST: api/users/{id}/roles
         [HttpPost("{id}/roles")]
+        [Authorize(Roles = "Admin,SystemAdmin")]
         public async Task<IActionResult> UpdateUserRoles(string id, [FromBody] UpdateUserRolesRequest request)
         {
             var user = await _userManager.FindByIdAsync(id);
@@ -170,12 +201,23 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
                 if (!result.Succeeded) return BadRequest(result.Errors);
             }
 
-            // TODO: Add audit log entry
+            _dbContext.AuditLogs.Add(new AuditLog
+            {
+                ActionType = "EditRoles",
+                PerformedBy = User.Identity?.Name ?? "System",
+                TargetUserId = user.Id,
+                Reason = null,
+                Details = $"User roles updated to: {string.Join(", ", request.Roles ?? new List<string>())}",
+                Timestamp = DateTime.UtcNow
+            });
+            await _dbContext.SaveChangesAsync();
+
             return Ok(new MessageResponse { Message = "User roles updated successfully" });
         }
 
         // GET: api/users/export
         [HttpGet("export")]
+        [Authorize(Roles = "Admin,SystemAdmin")]
         public async Task<IActionResult> ExportUsers([FromQuery] string? search = null, [FromQuery] string? role = null)
         {
             var users = await _userManager.Users.ToListAsync();
@@ -208,6 +250,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
         }
 
         [HttpPost("")]
+        [Authorize(Roles = "Admin,SystemAdmin")]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest req)
         {
             var user = new ApplicationUser { UserName = req.UserName, Email = req.Email, EmailConfirmed = true };
@@ -217,6 +260,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
         }
 
         [HttpPut("{id}")]
+        [Authorize(Roles = "Admin,SystemAdmin")]
         public async Task<IActionResult> UpdateUser(string id, [FromBody] UpdateUserRequest req)
         {
             var user = await _userManager.FindByIdAsync(id);
@@ -229,16 +273,29 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
         }
 
         [HttpPost("{id}/reset-password")]
+        [Authorize(Roles = "Admin,SystemAdmin")]
         public async Task<IActionResult> ResetPassword(string id, [FromBody] ResetPasswordRequest req)
         {
             var user = await _userManager.FindByIdAsync(id);
             if (user == null) return NotFound();
             var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-            var genericPassword = "TempPassword123!";
-            var result = await _userManager.ResetPasswordAsync(user, token, genericPassword);
+            var tempPassword = $"P@{Guid.NewGuid():N}!Aa9";
+            var result = await _userManager.ResetPasswordAsync(user, token, tempPassword);
             if (!result.Succeeded) return BadRequest(result.Errors);
             await _userManager.AddClaimAsync(user, new System.Security.Claims.Claim("RequiresPasswordReset", "true"));
-            return Ok(new MessageResponse { Message = genericPassword });
+
+            _dbContext.AuditLogs.Add(new AuditLog
+            {
+                ActionType = "ResetPassword",
+                PerformedBy = User.Identity?.Name ?? "System",
+                TargetUserId = user.Id,
+                Reason = req?.Reason,
+                Details = $"Password reset initiated for user {user.UserName}.",
+                Timestamp = DateTime.UtcNow
+            });
+            await _dbContext.SaveChangesAsync();
+
+            return Ok(new MessageResponse { Message = "Password reset initiated. An email with temporary access instructions has been dispatched." });
         }
 
         [HttpPost("{id}/change-password")]

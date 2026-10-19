@@ -80,6 +80,16 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             var att = await _db.AttendanceRecords.Include(a => a.User).FirstOrDefaultAsync(a => a.Id == req.AttendanceId);
             if (att == null) return NotFound();
 
+            var currentUserName = User.Identity?.Name;
+            var currentUser = await _db.Users.FirstOrDefaultAsync(u => u.UserName == currentUserName);
+            if (currentUser == null) return Unauthorized();
+
+            bool isManagerOrAdmin = User.IsInRole("SiteManager") || User.IsInRole("Manager") || User.IsInRole("Admin") || User.IsInRole("SystemAdmin");
+            if (att.UserId != currentUser.Id && !isManagerOrAdmin)
+            {
+                return Forbid();
+            }
+
             att.CheckOutTime = DateTime.UtcNow;
             await _db.SaveChangesAsync();
 
@@ -105,8 +115,14 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         }
 
         [HttpPut("{id}/approval")]
+        [Authorize(Roles = "SiteManager,Manager,Admin,SystemAdmin")]
         public async Task<IActionResult> Approve(int id, [FromBody] ApprovalRequestDto req)
         {
+            if (!User.IsInRole("SiteManager") && !User.IsInRole("Manager") && !User.IsInRole("Admin") && !User.IsInRole("SystemAdmin"))
+            {
+                return Forbid();
+            }
+
             var att = await _db.AttendanceRecords.FindAsync(id);
             if (att == null) return NotFound();
 

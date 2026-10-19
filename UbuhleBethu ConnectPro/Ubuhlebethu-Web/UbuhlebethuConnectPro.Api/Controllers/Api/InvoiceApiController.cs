@@ -4,13 +4,13 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UbuhlebethuConnectPro.Core.Models;
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.WebApp.Data;
 
-namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
+namespace UbuhlebethuConnectPro.Api.Controllers.Api
 {
     [ApiController]
     [IgnoreAntiforgeryToken]
-    [Route("api/invoices")]
+    [Route("api/v1/invoices")]
     [Authorize(AuthenticationSchemes = "Bearer")]
     public class InvoiceApiController : ControllerBase
     {
@@ -47,6 +47,15 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
             var quote = await _dbContext.QuoteRequests.FindAsync(invoice.QuoteRequestId);
             if (quote == null) return NotFound("Associated quote not found");
 
+            var currentUserName = User.Identity?.Name ?? string.Empty;
+            bool isStaff = User.IsInRole("Admin") || User.IsInRole("SystemAdmin") || User.IsInRole("Office") || User.IsInRole("OfficeStaff") || User.IsInRole("Manager");
+            bool isOwner = !string.IsNullOrEmpty(quote.CreatedBy) && string.Equals(quote.CreatedBy, currentUserName, StringComparison.OrdinalIgnoreCase);
+
+            if (!isStaff && !isOwner)
+            {
+                return Forbid();
+            }
+
             return Ok(new InvoiceDto
             {
                 Id = invoice.Id,
@@ -72,25 +81,42 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
             var quote = await _dbContext.QuoteRequests.FindAsync(invoice.QuoteRequestId);
             if (quote == null) return NotFound("Associated quote not found");
 
+            var currentUserName = User.Identity?.Name ?? string.Empty;
+            bool isStaff = User.IsInRole("Admin") || User.IsInRole("SystemAdmin") || User.IsInRole("Office") || User.IsInRole("OfficeStaff") || User.IsInRole("Manager");
+            bool isOwner = !string.IsNullOrEmpty(quote.CreatedBy) && string.Equals(quote.CreatedBy, currentUserName, StringComparison.OrdinalIgnoreCase);
+
+            if (!isStaff && !isOwner)
+            {
+                return Forbid();
+            }
+
             var html = RenderInvoiceHtml(invoice, quote);
             var bytes = Encoding.UTF8.GetBytes(html);
             return File(bytes, "text/html", $"invoice-{id}.html");
         }
 
-        private string RenderInvoiceHtml(UbuhlebethuConnectPro.WebApp.Models.Invoice invoice, UbuhlebethuConnectPro.WebApp.Models.QuoteRequest quote)
+        private string RenderInvoiceHtml(Invoice invoice, QuoteRequest quote)
         {
-            var client = quote.ClientName ?? "Unknown";
-            var reference = quote.Reference ?? "N/A";
-            var amount = invoice.Amount.ToString("C");
-            var created = invoice.CreatedAt.ToLocalTime().ToString("g");
+            var encoder = System.Text.Encodings.Web.HtmlEncoder.Default;
+            var invoiceId = encoder.Encode(invoice.Id.ToString());
+            var client = encoder.Encode(quote.ClientName ?? "Unknown");
+            var reference = encoder.Encode(quote.Reference ?? "N/A");
+            var projectType = encoder.Encode(quote.ProjectType ?? "N/A");
+            var siteLocation = encoder.Encode(quote.SiteLocation ?? "N/A");
+            var projectDescription = encoder.Encode(quote.ProjectDescription ?? string.Empty);
+            var amount = encoder.Encode(invoice.Amount.ToString("C"));
+            var created = encoder.Encode(invoice.CreatedAt.ToLocalTime().ToString("g"));
 
             return $@"<!doctype html>
 <html>
-<head><meta charset='utf-8'><title>Invoice {invoice.Id}</title></head>
+<head><meta charset='utf-8'><title>Invoice {invoiceId}</title></head>
 <body>
-<h2>Ubuhlebethu ConnectPro - Invoice #{invoice.Id}</h2>
+<h2>Ubuhlebethu ConnectPro - Invoice #{invoiceId}</h2>
 <p><strong>Client:</strong> {client}</p>
 <p><strong>Reference:</strong> {reference}</p>
+<p><strong>Project Type:</strong> {projectType}</p>
+<p><strong>Site Location:</strong> {siteLocation}</p>
+<p><strong>Description:</strong> {projectDescription}</p>
 <p><strong>Amount:</strong> {amount}</p>
 <p><strong>Date:</strong> {created}</p>
 <hr />

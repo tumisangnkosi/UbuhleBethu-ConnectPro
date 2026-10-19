@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.WebApp.Data;
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.Core.Repositories;
 
-namespace UbuhlebethuConnectPro.WebApp.Repositories
+namespace UbuhlebethuConnectPro.Core.Repositories
 {
     /// <summary>Repository pattern: services depend on the interface, never on EF Core directly.</summary>
     public class QuotationRepository : IQuotationRepository

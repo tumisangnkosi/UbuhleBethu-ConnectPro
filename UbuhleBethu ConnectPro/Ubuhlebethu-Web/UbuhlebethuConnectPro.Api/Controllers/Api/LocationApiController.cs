@@ -39,7 +39,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             try
             {
                 var client = _clientFactory.CreateClient();
-                var url = $"http://api.openweathermap.org/geo/1.0/direct?q={Uri.EscapeDataString(targetCity)}&limit=1&appid={apiKey}";
+                var url = $"https://api.openweathermap.org/geo/1.0/direct?q={Uri.EscapeDataString(targetCity)}&limit=1&appid={apiKey}";
                 var response = await client.GetAsync(url);
 
                 if (response.IsSuccessStatusCode)

@@ -6,14 +6,15 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using UbuhlebethuConnectPro.Core.Models;
-using UbuhlebethuConnectPro.WebApp.Models;
-using UbuhlebethuConnectPro.WebApp.Models.DTOs;
+using UbuhlebethuConnectPro.Core.Models.DTOs;
+using UbuhlebethuConnectPro.WebApp.Data;
+using UbuhlebethuConnectPro.Core.Repositories;
 
-namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
+namespace UbuhlebethuConnectPro.Api.Controllers.Api
 {
     [ApiController]
     [IgnoreAntiforgeryToken]
-    [Route("api/dashboard")]
+    [Route("api/v1/dashboard")]
     [Authorize(AuthenticationSchemes = "Bearer")]
     public class DashboardApiController : ControllerBase
     {
@@ -26,6 +27,8 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
 
         // GET: api/dashboard/stats
         [HttpGet("stats")]
+        [HttpGet("dashboard")]
+        [HttpGet("/api/manager/dashboard")]
         public async Task<ActionResult<ManagerDashboardViewModel>> GetDashboardStats()
         {
             var totalProjects = await _dbContext.Projects.CountAsync();
@@ -58,7 +61,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
 
         // GET: api/dashboard/jobs
         [HttpGet("jobs")]
-        public async Task<ActionResult<List<Job>>> GetJobs([FromServices] UbuhlebethuConnectPro.WebApp.Repositories.IProjectRepository projectRepo)
+        public async Task<ActionResult<List<Job>>> GetJobs([FromServices] UbuhlebethuConnectPro.Core.Repositories.IProjectRepository projectRepo)
         {
             var jobs = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync(
                 projectRepo.Query().Select(p => new Job
@@ -82,19 +85,51 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
         }
 
         [HttpPost("jobs/{id}")]
-        public async Task<IActionResult> UpdateJob(Guid id, [FromBody] UbuhlebethuConnectPro.WebApp.Models.Job model)
+        public async Task<IActionResult> UpdateJob(string id, [FromBody] Job updatedJob)
         {
-            var job = await _dbContext.Set<UbuhlebethuConnectPro.WebApp.Models.Job>().FindAsync(id);
-            if (job != null)
+            if (!Guid.TryParse(id, out var projectGuid))
             {
-                job.Notes = model.Notes ?? job.Notes;
-                job.Description = model.Description ?? job.Description;
-                job.Location = model.Location ?? job.Location;
-                job.ClientName = model.ClientName ?? job.ClientName;
-                await _dbContext.SaveChangesAsync();
-                return Ok(job);
+                return BadRequest(new { error = "Invalid job/project ID format." });
             }
-            return NotFound();
+
+            var project = await _dbContext.Projects.FindAsync(projectGuid);
+            if (project == null)
+            {
+                return NotFound();
+            }
+
+            if (!string.IsNullOrEmpty(updatedJob.Notes)) project.Notes = updatedJob.Notes;
+            if (!string.IsNullOrEmpty(updatedJob.Description)) project.Title = updatedJob.Description;
+            if (!string.IsNullOrEmpty(updatedJob.Location)) project.Location = updatedJob.Location;
+            if (!string.IsNullOrEmpty(updatedJob.ClientName)) project.ClientName = updatedJob.ClientName;
+            if (!string.IsNullOrEmpty(updatedJob.Status)) project.Status = updatedJob.Status;
+            if (!string.IsNullOrEmpty(updatedJob.SiteManager)) project.SiteManagerName = updatedJob.SiteManager;
+            if (updatedJob.Progress >= 0) project.ProgressPercent = updatedJob.Progress;
+            project.VariancePercent = updatedJob.Variance;
+            if (updatedJob.EstimatedCost > 0) project.EstimatedCost = updatedJob.EstimatedCost;
+            project.NhbrcCompliant = updatedJob.NhbrcCompliant;
+
+            await _dbContext.SaveChangesAsync();
+
+            var job = new Job
+            {
+                Id = project.Id,
+                JobNumber = project.QuoteReference,
+                Description = project.Title,
+                BuildingType = project.ProjectType,
+                ClientName = project.ClientName,
+                Location = project.Location,
+                Progress = project.ProgressPercent,
+                Variance = project.VariancePercent,
+                EstimatedCost = project.EstimatedCost,
+                InvoicedAmount = project.InvoicedToDate,
+                SiteManager = project.SiteManagerName,
+                NhbrcCompliant = project.NhbrcCompliant,
+                Status = project.Status,
+                Notes = project.Notes
+            };
+
+            return Ok(job);
         }
     }
 }

@@ -77,10 +77,10 @@ wwwroot/            # Static assets (css, js, images, lib)
 
 | Username | Password | Role |
 |---|---|---|
-| admin | admin123 | Admin |
-| office | office123 | Office |
-| client | client123 | Client |
-| manager | manager123 | Management |
+| admin | Admin123! | Admin |
+| office | Office123! | Office |
+| client | Client123! | Client |
+| manager | Manager123! | Management |
 | site | site123 | SiteManager |
 
 > These are demo/prototype credentials only — rotate or remove the seeding logic in `Program.cs` before any real deployment, and don't reuse these passwords outside local development.
