@@ -4,24 +4,48 @@
     string statusBadge = Model.Status switch
     {
         "Approved" => "badge-success",
-        "Paid"     => "badge-success",
+        "Paid" => "badge-success",
         "Invoiced" => "badge-primary",
-        "Reviewed" => "badge-info",
-        "Submitted"=> "badge-warning",
-        _          => "badge-neutral"
+        "ManagerApproved" => "badge-info",
+        "Under Review" => "badge-warning",
+        "Submitted" => "badge-warning",
+        "Rejected" => "badge-danger",
+        _ => "badge-neutral"
     };
 }
 
-<!-- Back nav -->
+<!-- Role-Aware Back Navigation (Eliminates 403 Access Denied) -->
 <div style="display:flex; align-items:center; gap:12px; margin-bottom:18px;">
-    <a asp-controller="Dashboard" asp-action="ClientPortal" class="btn btn-secondary btn-sm">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="15 18 9 12 15 6"/>
-        </svg>
-        Back to Portal
-    </a>
+    @if (User.IsInRole("Office"))
+    {
+        <a asp-controller="Dashboard" asp-action="PendingQuotes" class="btn btn-secondary btn-sm" style="display:inline-flex; align-items:center; gap:6px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;">
+                <polyline points="15 18 9 12 15 6" />
+            </svg>
+            Back to Pending Quotes
+        </a>
+    }
+    else if (User.IsInRole("Manager") || User.IsInRole("Management") || User.IsInRole("Executive"))
+    {
+        <a asp-controller="Manager" asp-action="ReviewQuotes" class="btn btn-secondary btn-sm" style="display:inline-flex; align-items:center; gap:6px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;">
+                <polyline points="15 18 9 12 15 6" />
+            </svg>
+            Back to Review Quotes
+        </a>
+    }
+    else
+    {
+        <a asp-controller="Dashboard" asp-action="ClientPortal" class="btn btn-secondary btn-sm" style="display:inline-flex; align-items:center; gap:6px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;">
+                <polyline points="15 18 9 12 15 6" />
+            </svg>
+            Back to Portal
+        </a>
+    }
+
     <div style="font-size:0.78rem; color:var(--text-muted);">
-        Client Portal &rsaquo; Quotations &rsaquo; <strong style="color:var(--text-primary);">@Model.Reference</strong>
+        Quotations &rsaquo; <strong style="color:var(--text-primary);">@Model.Reference</strong>
     </div>
 </div>
 
@@ -45,16 +69,13 @@
         }
         @if (Model.InvoiceId.HasValue)
         {
-            <a asp-controller="Invoice" asp-action="Preview" asp-route-id="@Model.InvoiceId"
-               class="btn btn-secondary btn-sm">Preview Invoice</a>
-            <a asp-controller="Invoice" asp-action="Download" asp-route-id="@Model.InvoiceId"
-               class="btn btn-primary btn-sm">Download Invoice</a>
+            <a asp-controller="Invoice" asp-action="Preview" asp-route-id="@Model.InvoiceId" class="btn btn-secondary btn-sm">Preview Invoice</a>
+            <a asp-controller="Invoice" asp-action="Download" asp-route-id="@Model.InvoiceId" class="btn btn-primary btn-sm">Download Invoice</a>
         }
     </div>
 </div>
 
 <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; align-items:start;">
-
     <!-- Quotation Details -->
     <div class="card">
         <div class="card-header">
@@ -96,7 +117,7 @@
         </div>
     </div>
 
-    <!-- Scope & Actions -->
+    <!-- Scope & Status Message -->
     <div>
         <div class="card mb-3">
             <div class="card-header">
@@ -111,11 +132,17 @@
 
         @if (Model.IsPaid)
         {
-            <div class="alert alert-success">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px; margin-right:6px;">
-                    <polyline points="20 6 9 17 4 12"/>
-                </svg>
-                Payment received. Invoice ID: #@Model.InvoiceId
+            <div class="alert alert-success">Payment received. Invoice ID: #@Model.InvoiceId</div>
+        }
+        else if (Model.Status == "Under Review")
+        {
+            <div class="card" style="background:#fffbeb; border:1px solid #fef3c7;">
+                <div class="card-body">
+                    <div style="font-size:0.78rem; font-weight:700; color:#b45309; margin-bottom:6px;">Under Review</div>
+                    <div style="font-size:0.72rem; color:var(--text-muted); line-height:1.5;">
+                        Your quotation is currently being reviewed by Management. You will receive an update once a decision is made.
+                    </div>
+                </div>
             </div>
         }
         else if (Model.Status == "Approved" || Model.Status == "Invoiced")
@@ -123,8 +150,19 @@
             <div class="card" style="background:var(--color-success-bg); border-color:#bbf7d0;">
                 <div class="card-body">
                     <div style="font-size:0.78rem; font-weight:700; color:var(--color-success); margin-bottom:8px;">Quotation Approved</div>
-                    <div style="font-size:0.72rem; color:var(--text-secondary); margin-bottom:12px; line-height:1.5;">
-                        Your quotation has been approved. An invoice will be issued upon project commencement.
+                    <div style="font-size:0.72rem; color:var(--text-secondary); line-height:1.5;">
+                        Your quotation has been approved and an invoice has been generated.
+                    </div>
+                </div>
+            </div>
+        }
+        else if (Model.Status == "Rejected")
+        {
+            <div class="card" style="background:#fef2f2; border:1px solid #fecaca;">
+                <div class="card-body">
+                    <div style="font-size:0.78rem; font-weight:700; color:#b91c1c; margin-bottom:6px;">Quotation Rejected</div>
+                    <div style="font-size:0.72rem; color:var(--text-muted); line-height:1.5;">
+                        Please see the rejection reason noted in the scope of work description.
                     </div>
                 </div>
             </div>
@@ -135,8 +173,7 @@
                 <div class="card-body">
                     <div style="font-size:0.78rem; font-weight:700; color:var(--text-primary); margin-bottom:6px;">Awaiting Review</div>
                     <div style="font-size:0.72rem; color:var(--text-muted); line-height:1.5;">
-                        Your quotation request has been received and is under review by our quantity surveying team.
-                        Expected response within 48 hours.
+                        Quotation request received and is being prepared by our quantity surveying team.
                     </div>
                 </div>
             </div>
@@ -144,6 +181,9 @@
     </div>
 </div>
 
+@* ───────────────────────────────────────────────────────────── *@
+@* 1. OFFICE & QS ACTIONS PANEL                                 *@
+@* ───────────────────────────────────────────────────────────── *@
 @if (User.IsInRole("Office") || User.IsInRole("Admin"))
 {
     <div class="card" style="margin-top:20px; border-color:var(--color-primary-light);">
@@ -151,37 +191,78 @@
             <span class="card-title">Office & QS Actions</span>
         </div>
         <div class="card-body">
-            <div style="display:flex; gap:10px;">
-                @if (Model.Status == "Submitted")
-                {
-                    <form method="post" asp-action="GenerateDraft" asp-route-id="@Model.Id">
-                        <button type="submit" class="btn btn-warning btn-sm">Generate Draft Estimate</button>
-                    </form>
-                }
-                @if (Model.Status == "Submitted" || Model.Status == "Reviewed")
-                {
-                    <form method="post" asp-action="Approve" asp-route-id="@Model.Id">
-                        <button type="submit" class="btn btn-success btn-sm">Approve Quotation</button>
-                    </form>
-                    <form method="post" asp-action="Reject" asp-route-id="@Model.Id" style="display:inline;">
-                        <button type="submit" class="btn btn-danger btn-sm">Reject Quotation</button>
-                    </form>
-                }
-                @if (Model.Status == "Approved" && !Model.InvoiceId.HasValue)
-                {
-                    <form method="post" asp-action="GenerateInvoice" asp-route-id="@Model.Id">
-                        <button type="submit" class="btn btn-primary btn-sm">Generate & Send Invoice</button>
-                    </form>
-                }
-                @if (Model.Status == "Approved" || Model.Status == "Invoiced")
-                {
-                    <form method="post" asp-action="ProcessPayment" asp-route-id="@Model.Id" style="display:inline;">
-                        <button type="submit" class="btn btn-success btn-sm">Mark as Paid</button>
-                    </form>
-                    <button type="button" class="btn btn-secondary btn-sm" disabled>Quotation Finalized</button>
-                }
-            </div>
+            @if (Model.Status == "Draft" || Model.Status == "Submitted")
+            {
+                <p class="text-muted small">Review/adjust the estimate and send this quotation to the Manager for sign-off:</p>
+                <form method="post" asp-controller="Office" asp-action="SendToManager" asp-route-id="@Model.Id" style="display:flex; gap:10px; align-items:center;">
+                    @Html.AntiForgeryToken()
+                    <div style="max-width:200px;">
+                        <input type="number" step="0.01" name="estimatedBudget" class="form-control form-control-sm" value="@Model.EstimatedBudget" />
+                    </div>
+                    <button type="submit" class="btn btn-warning btn-sm">Send to Manager for Sign-Off</button>
+                </form>
+            }
+            else if (Model.Status == "Under Review")
+            {
+                <div class="text-muted small">This quotation has been submitted to Management and is awaiting their approval or rejection.</div>
+            }
+            else if (Model.Status == "ManagerApproved")
+            {
+                <p class="text-success small fw-bold">The Manager has approved this quotation. Provide remarks/feedback to client and finalize invoice:</p>
+                <form method="post" asp-controller="Office" asp-action="SendFeedback" asp-route-id="@Model.Id">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-2">
+                        <textarea name="feedback" class="form-control form-control-sm" rows="2" placeholder="Enter feedback/notes for client..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-success btn-sm">Send Feedback & Finalize Invoice</button>
+                </form>
+            }
+            else if (Model.Status == "Rejected")
+            {
+                <div class="text-danger small">This quotation was rejected by the Manager. See scope description for details.</div>
+            }
+            else
+            {
+                <button type="button" class="btn btn-secondary btn-sm" disabled>Quotation Finalized (@Model.Status)</button>
+            }
         </div>
     </div>
 }
 
+@* ───────────────────────────────────────────────────────────── *@
+@* 2. MANAGER ACTIONS PANEL                                     *@
+@* ───────────────────────────────────────────────────────────── *@
+@if (User.IsInRole("Manager") || User.IsInRole("Management") || User.IsInRole("Executive") || User.IsInRole("Admin"))
+{
+    @if (Model.Status == "Under Review" || Model.Status == "Submitted")
+    {
+        <div class="card" style="margin-top:20px; border:2px solid #2563eb;">
+            <div class="card-header" style="background-color:#2563eb; color:white;">
+                <span class="card-title">Manager Approval & Sign-Off</span>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-2">Review estimate of <strong>R @Model.EstimatedBudget.ToString("N2")</strong> submitted for <strong>@Model.ClientName</strong>:</p>
+                <div style="display:flex; gap:10px;">
+                    <form method="post" asp-controller="Manager" asp-action="AcceptQuote" asp-route-id="@Model.Id">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-success btn-sm">Accept Quotation</button>
+                    </form>
+
+                    <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('rejectBox').style.display='block';">Reject Quotation</button>
+                </div>
+
+                <div id="rejectBox" style="display:none; margin-top:15px; padding:12px; border:1px solid #fecaca; background:#fef2f2; border-radius:6px;">
+                    <form method="post" asp-controller="Manager" asp-action="RejectQuote" asp-route-id="@Model.Id">
+                        @Html.AntiForgeryToken()
+                        <label class="form-label small fw-bold text-danger">State Reason for Rejection (Required):</label>
+                        <textarea name="reason" class="form-control form-control-sm mb-2" rows="2" required placeholder="e.g. Budget exceeds threshold; revise scope with client."></textarea>
+                        <div style="display:flex; gap:8px;">
+                            <button type="submit" class="btn btn-danger btn-sm">Confirm Rejection</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('rejectBox').style.display='none';">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+}

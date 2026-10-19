@@ -196,5 +196,11 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task<List<QuoteRequest>> GetClientQuotesAsync(string username, DateTime? from, DateTime? to, string? status);
         Task<List<NotificationDto>> GetUnreadNotificationsAsync(string username);
         Task MarkNotificationReadAsync(Guid id);
+
+        // Manager & Office review workflow methods
+        Task SendToManagerAsync(Guid id, decimal? estimatedBudget);
+        Task ManagerAcceptQuoteAsync(Guid id);
+        Task ManagerRejectQuoteAsync(Guid id, string reason);
+        Task SendFeedbackAsync(Guid id, string feedback);
     }
 }

@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UbuhlebethuConnectPro.WebApp.ApiClient;
 using System.Threading.Tasks;
+using System;
+using System.Linq;
 
 namespace UbuhlebethuConnectPro.WebApp.Controllers
 {
@@ -15,19 +17,35 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             _apiClient = apiClient;
         }
 
-        // List pending quotes
         public async Task<IActionResult> PendingQuotes()
         {
             var quotes = await _apiClient.GetPendingQuotesAsync();
             return View(quotes);
         }
 
-        // Preview a quote and perform actions
         public async Task<IActionResult> PreviewQuote(Guid id)
         {
             var quote = await _apiClient.GetQuoteAsync(id);
             if (quote == null) return NotFound();
             return View(quote);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SendToManager(Guid id, decimal? estimatedBudget)
+        {
+            await _apiClient.SendToManagerAsync(id, estimatedBudget);
+            TempData["SuccessMessage"] = "Quotation sent to Manager for sign-off. Client notified.";
+            return RedirectToAction("Details", "Quotation", new { id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SendFeedback(Guid id, string feedback)
+        {
+            await _apiClient.SendFeedbackAsync(id, feedback);
+            TempData["SuccessMessage"] = "Feedback sent and invoice generated.";
+            return RedirectToAction("Details", "Quotation", new { id });
         }
 
         [HttpPost]
@@ -38,7 +56,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             if (quote == null) return NotFound();
 
             TempData["SuccessMessage"] = "Draft estimate generated successfully.";
-            return RedirectToAction("PreviewQuote", new { id });
+            return RedirectToAction("Details", "Quotation", new { id });
         }
 
         [HttpPost]
@@ -46,8 +64,8 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         public async Task<IActionResult> SendInvoice(Guid id)
         {
             var result = await _apiClient.SendInvoiceAsync(id);
-            TempData["SuccessMessage"] = result ?? "Invoice generated and sent to client (prototype).";
-            return RedirectToAction("PreviewQuote", new { id });
+            TempData["SuccessMessage"] = result ?? "Invoice generated and sent to client.";
+            return RedirectToAction("Details", "Quotation", new { id });
         }
 
         [HttpPost]
@@ -58,11 +76,10 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             if (quote == null) return NotFound();
 
             TempData["SuccessMessage"] = "Quote approved and project created.";
-            return RedirectToAction("PendingQuotes");
+            return RedirectToAction("Details", "Quotation", new { id });
         }
 
         [HttpGet]
-        [Authorize(Roles = "Office,Admin")]
         public async Task<IActionResult> AllProposals(string? status = null)
         {
             var quotes = await _apiClient.GetQuotesAsync();

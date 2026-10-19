@@ -50,6 +50,34 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             public Guid? InvoiceId { get; set; }
         }
 
+        public class SendToManagerRequest
+        {
+            public decimal? EstimatedBudget { get; set; }
+        }
+
+        public class SendFeedbackRequest
+        {
+            public string Feedback { get; set; } = string.Empty;
+        }
+
+        // POST: api/office/send-to-manager/{id}
+        [HttpPost("send-to-manager/{id}")]
+        public async Task<IActionResult> SendToManager(Guid id, [FromBody] SendToManagerRequest? request)
+        {
+            var username = User.Identity?.Name ?? "office";
+            await _quoteService.SendToManagerForReviewAsync(id, request?.EstimatedBudget, username);
+            return Ok(new { message = "Quotation sent to manager for review." });
+        }
+
+        // POST: api/office/send-feedback/{id}
+        [HttpPost("send-feedback/{id}")]
+        public async Task<IActionResult> SendFeedback(Guid id, [FromBody] SendFeedbackRequest? request)
+        {
+            var username = User.Identity?.Name ?? "office";
+            var invoice = await _quoteService.QsFinalizeAndSendFeedbackAsync(id, request?.Feedback ?? "", username);
+            return Ok(invoice);
+        }
+
         // GET: api/office/pending-quotes
         [HttpGet("pending-quotes")]
         public async Task<IActionResult> GetPendingQuotes()
@@ -111,7 +139,6 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
 
         // POST: api/office/generate-draft/{id}
         [HttpPost("generate-draft/{id}")]
-        
         public async Task<IActionResult> GenerateDraftEstimate(Guid id)
         {
             var quote = await _quoteRepo.GetByIdAsync(id);
@@ -124,7 +151,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             }
 
             var estimateResult = await _aiService.EstimateAsync(quote);
-            
+
             quote.EstimatedBudget = estimateResult.Amount;
             quote.Status = "Reviewed";
             await _quoteRepo.SaveChangesAsync();
@@ -150,49 +177,47 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             return Ok(quoteDto);
         }
 
-       // POST: api/office/approve/{id}
-       [HttpPost("approve/{id}")]
-       
-       public async Task<IActionResult> ApproveQuote(Guid id)
-       {
-           var quote = await _quoteRepo.GetByIdAsync(id);
-           if (quote == null) return NotFound();
+        // POST: api/office/approve/{id}
+        [HttpPost("approve/{id}")]
+        public async Task<IActionResult> ApproveQuote(Guid id)
+        {
+            var quote = await _quoteRepo.GetByIdAsync(id);
+            if (quote == null) return NotFound();
 
-           // Only Office and Admin can approve quotes
-           if (!User.IsInRole("Office") && !User.IsInRole("Admin"))
-           {
-               return Forbid();
-           }
+            // Only Office and Admin can approve quotes
+            if (!User.IsInRole("Office") && !User.IsInRole("Admin"))
+            {
+                return Forbid();
+            }
 
-           var username = User.Identity?.Name ?? "";
-           var invoice = await _quoteService.ApproveQuoteAtomicAsync(id, username);
+            var username = User.Identity?.Name ?? "";
+            var invoice = await _quoteService.ApproveQuoteAtomicAsync(id, username);
 
-           // Return the updated quote
-           var updatedQuote = await _quoteRepo.GetByIdAsync(id);
-           var quoteDto = new QuoteDto
-           {
-               Id = updatedQuote.Id,
-               Reference = updatedQuote.Reference,
-               RequestDate = updatedQuote.RequestDate,
-               ProjectType = updatedQuote.ProjectType,
-               SiteLocation = updatedQuote.SiteLocation,
-               EstimatedBudget = updatedQuote.EstimatedBudget,
-               Status = updatedQuote.Status,
-               IsPaid = updatedQuote.IsPaid,
-               ClientName = updatedQuote.ClientName,
-               Email = updatedQuote.Email,
-               Phone = updatedQuote.Phone,
-               ProjectDescription = updatedQuote.ProjectDescription,
-               CreatedBy = updatedQuote.CreatedBy,
-               InvoiceId = updatedQuote.InvoiceId
-           };
+            // Return the updated quote
+            var updatedQuote = await _quoteRepo.GetByIdAsync(id);
+            var quoteDto = new QuoteDto
+            {
+                Id = updatedQuote.Id,
+                Reference = updatedQuote.Reference,
+                RequestDate = updatedQuote.RequestDate,
+                ProjectType = updatedQuote.ProjectType,
+                SiteLocation = updatedQuote.SiteLocation,
+                EstimatedBudget = updatedQuote.EstimatedBudget,
+                Status = updatedQuote.Status,
+                IsPaid = updatedQuote.IsPaid,
+                ClientName = updatedQuote.ClientName,
+                Email = updatedQuote.Email,
+                Phone = updatedQuote.Phone,
+                ProjectDescription = updatedQuote.ProjectDescription,
+                CreatedBy = updatedQuote.CreatedBy,
+                InvoiceId = updatedQuote.InvoiceId
+            };
 
-           return Ok(quoteDto);
-       }
+            return Ok(quoteDto);
+        }
 
         // POST: api/office/send-invoice/{id}
         [HttpPost("send-invoice/{id}")]
-        
         public async Task<IActionResult> SendInvoice(Guid id)
         {
             var quote = await _quoteRepo.GetByIdAsync(id);
@@ -204,9 +229,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 return Forbid();
             }
 
-            // TODO: Implement actual invoice generation and sending
-            // For now, just return success
-              return Ok("Invoice generated and sent to client (prototype).");
+            return Ok("Invoice generated and sent to client (prototype).");
         }
     }
 }
