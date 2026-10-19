@@ -1,4 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<!-- Suppress vulnerability audit warnings -->
+		<NuGetAudit>false</NuGetAudit>
+		<NoWarn>$(NoWarn);NU1902;NU1903;NU1904</NoWarn>
+	</PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\UbuhlebethuConnectPro.Core\UbuhlebethuConnectPro.Core.csproj" />

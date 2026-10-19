@@ -41,7 +41,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
             request.Id = Guid.NewGuid();
             request.RequestDate = DateTime.UtcNow;
             request.Reference = "UBU-" + Random.Shared.Next(1000, 9999);
-            request.Status = "Draft";
+            request.Status = "Submitted"; // Immediately visible to Office
             request.CreatedBy = username;
 
             await _quoteRepo.AddAsync(request);
@@ -52,6 +52,105 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
             return request;
         }
 
+        // 1. Office sends to Manager for sign-off
+        public async Task SendToManagerForReviewAsync(Guid quoteId, decimal? updatedEstimate, string senderUsername)
+        {
+            var quote = await _quoteRepo.GetByIdAsync(quoteId);
+            if (quote == null) throw new KeyNotFoundException("Quote not found");
+
+            if (updatedEstimate.HasValue && updatedEstimate.Value > 0)
+            {
+                quote.EstimatedBudget = updatedEstimate.Value;
+            }
+
+            quote.Status = "Under Review";
+            await _quoteRepo.SaveChangesAsync();
+
+            await NotifyAllAsync(quote.CreatedBy ?? "", $"Your quotation {quote.Reference} is now Under Review with Management.", quote.Reference ?? "");
+            await NotifyAllAsync("manager", $"Quotation {quote.Reference} has been sent by {senderUsername} for your review.", quote.Reference ?? "");
+        }
+
+        // 2. Manager accepts quotation
+        public async Task ManagerApproveQuoteAsync(Guid quoteId, string managerUsername)
+        {
+            var quote = await _quoteRepo.GetByIdAsync(quoteId);
+            if (quote == null) throw new KeyNotFoundException("Quote not found");
+
+            quote.Status = "ManagerApproved";
+            await _quoteRepo.SaveChangesAsync();
+
+            await NotifyAllAsync("office", $"Quotation {quote.Reference} was accepted by {managerUsername}. Ready for final feedback and invoice.", quote.Reference ?? "");
+        }
+
+        // 3. Manager rejects quotation with reason
+        public async Task ManagerRejectQuoteAsync(Guid quoteId, string rejectionReason, string managerUsername)
+        {
+            var quote = await _quoteRepo.GetByIdAsync(quoteId);
+            if (quote == null) throw new KeyNotFoundException("Quote not found");
+
+            if (string.IsNullOrWhiteSpace(rejectionReason))
+                throw new ArgumentException("A reason must be provided for rejecting the quote.");
+
+            quote.Status = "Rejected";
+            quote.ProjectDescription = $"{quote.ProjectDescription}\n[Manager Rejection Reason by {managerUsername}]: {rejectionReason}";
+            await _quoteRepo.SaveChangesAsync();
+
+            await NotifyAllAsync(quote.CreatedBy ?? "", $"Quotation {quote.Reference} was rejected. Reason: {rejectionReason}", quote.Reference ?? "");
+            await NotifyAllAsync("office", $"Quotation {quote.Reference} was rejected by {managerUsername}. Reason: {rejectionReason}", quote.Reference ?? "");
+        }
+
+        // 4. QS sends feedback, changes status to Approved, generates invoice and project
+        public async Task<Invoice> QsFinalizeAndSendFeedbackAsync(Guid quoteId, string feedbackText, string qsUsername)
+        {
+            using var tx = await _quoteRepo.BeginTransactionAsync();
+            try
+            {
+                var quote = await _quoteRepo.GetByIdAsync(quoteId);
+                if (quote == null) throw new KeyNotFoundException("Quote not found");
+
+                quote.Status = "Approved";
+
+                var invoice = _invoiceFactory.CreateFromQuote(quote);
+                await _invoiceRepo.AddAsync(invoice);
+                quote.InvoiceId = invoice.Id;
+
+                var project = new Project
+                {
+                    Id = Guid.NewGuid(),
+                    QuoteRequestId = quote.Id,
+                    Title = quote.ProjectDescription ?? "New Project",
+                    StartDate = DateTime.UtcNow,
+                    Status = "Active",
+                    SiteManagerName = qsUsername,
+                    ClientName = quote.ClientName ?? "Unknown",
+                    ClientUserName = quote.CreatedBy ?? "Unknown",
+                    QuoteReference = quote.Reference ?? "",
+                    EstimatedCost = quote.EstimatedBudget,
+                    InvoicedToDate = 0,
+                    VariancePercent = 0,
+                    Location = quote.SiteLocation ?? "Gauteng",
+                    ProjectType = quote.ProjectType ?? "General Construction"
+                };
+
+                await _projectRepo.AddAsync(project);
+                await _quoteRepo.SaveChangesAsync();
+
+                string clientMsg = string.IsNullOrWhiteSpace(feedbackText)
+                    ? $"Your quotation {quote.Reference} has been finalized. Invoice #{invoice.Id} generated."
+                    : $"Quotation {quote.Reference} finalized! QS Feedback: {feedbackText}";
+
+                await NotifyAllAsync(quote.CreatedBy ?? "", clientMsg, quote.Reference ?? "");
+
+                await tx.CommitAsync();
+                return invoice;
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
+        }
+
         public async Task<Invoice> MarkAsPaidAsync(Guid quoteId, string username, bool isSystemAdmin)
         {
             using var tx = await _quoteRepo.BeginTransactionAsync();
@@ -60,7 +159,10 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
                 var quote = await _quoteRepo.GetByIdAsync(quoteId);
                 if (quote == null) throw new KeyNotFoundException("Quote not found");
 
-                if (quote.Status != "Invoiced") { throw new InvalidOperationException("Quote must be invoiced before a payment can be made."); }
+                if (quote.Status != "Invoiced" && quote.Status != "Approved")
+                {
+                    throw new InvalidOperationException("Quote must be invoiced or approved before payment.");
+                }
 
                 if (!isSystemAdmin && quote.CreatedBy != username)
                 {
@@ -72,23 +174,25 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
                     throw new InvalidOperationException("Already marked as paid.");
                 }
 
-                var invoice = _invoiceFactory.CreateFromQuote(quote);
-                invoice.IsPaid = true;
+                var invoice = quote.InvoiceId.HasValue
+                    ? await _invoiceRepo.GetByIdAsync(quote.InvoiceId.Value)
+                    : _invoiceFactory.CreateFromQuote(quote);
 
-                await _invoiceRepo.AddAsync(invoice);
-                // Since IInvoiceRepository doesn't have SaveChangesAsync, we call the DbContext indirectly or rely on quoteRepo's save.
-                // Wait, quoteRepo.SaveChangesAsync() will save the invoice too since they share DbContext.
+                if (invoice != null)
+                {
+                    invoice.IsPaid = true;
+                    if (!quote.InvoiceId.HasValue) await _invoiceRepo.AddAsync(invoice);
+                }
 
                 quote.IsPaid = true;
-                quote.InvoiceId = invoice.Id;
+                if (invoice != null) quote.InvoiceId = invoice.Id;
                 quote.Status = "Paid";
 
                 await _quoteRepo.SaveChangesAsync();
-
-                await NotifyAllAsync(quote.CreatedBy ?? "", $"Payment received for {quote.Reference}. Invoice #{invoice.Id.ToString()} generated.", quote.Reference ?? "");
+                await NotifyAllAsync(quote.CreatedBy ?? "", $"Payment received for {quote.Reference}.", quote.Reference ?? "");
 
                 await tx.CommitAsync();
-                return invoice;
+                return invoice!;
             }
             catch
             {
@@ -99,81 +203,12 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
 
         public async Task ApproveQuoteAsync(Guid quoteId, string approverUsername)
         {
-            var quote = await _quoteRepo.GetByIdAsync(quoteId);
-            if (quote == null) throw new KeyNotFoundException("Quote not found");
-            
-            // State Machine check
-            if (quote.Status != "Submitted" && quote.Status != "Reviewed")
-            {
-                throw new InvalidOperationException("Only Submitted or Reviewed quotes can be approved.");
-            }
-
-            quote.Status = "Approved";
-            await _quoteRepo.SaveChangesAsync();
-
-            await NotifyAllAsync(quote.CreatedBy ?? "", $"Your quotation {quote.Reference} has been approved by {approverUsername}.", quote.Reference ?? "");
+            await QsFinalizeAndSendFeedbackAsync(quoteId, "Approved by QS", approverUsername);
         }
-        
+
         public async Task<Invoice> ApproveQuoteAtomicAsync(Guid quoteId, string approverUsername)
         {
-            using var tx = await _quoteRepo.BeginTransactionAsync();
-            try
-            {
-                var quote = await _quoteRepo.GetByIdAsync(quoteId);
-                if (quote == null) throw new KeyNotFoundException("Quote not found");
-                
-                // State Machine check
-                if (quote.Status != "Submitted" && quote.Status != "Reviewed")
-                {
-                    throw new InvalidOperationException("Only Submitted or Reviewed quotes can be approved.");
-                }
-
-                // Step 1: Update quote status to Approved
-                quote.Status = "Approved";
-                
-                // Step 2: Generate the Invoice using the approved amount (quote's EstimatedBudget)
-                var invoice = _invoiceFactory.CreateFromQuote(quote);
-                // The invoice amount will be quote.EstimatedBudget (approved amount, not client's budget)
-                
-                await _invoiceRepo.AddAsync(invoice);
-                
-                // Link invoice to quote
-                quote.InvoiceId = invoice.Id;
-                
-                // Step 3: Create the Project record
-                var project = new Project
-                {
-                    Id = Guid.NewGuid(),
-                    QuoteRequestId = quote.Id,
-                    Title = quote.ProjectDescription ?? "New Project",
-                    StartDate = DateTime.UtcNow,
-                    Status = "Active",
-                    SiteManagerName = approverUsername, // Using approver as site manager for now
-                    ClientName = quote.ClientName ?? "Unknown",
-                    ClientUserName = quote.CreatedBy ?? "Unknown",
-                    QuoteReference = quote.Reference ?? ""
-                };
-
-                await _projectRepo.AddAsync(project);
-                
-                // Save all changes
-                await _quoteRepo.SaveChangesAsync();
-
-                await NotifyAllAsync(quote.CreatedBy ?? "", $"Your quotation {quote.Reference} has been approved by {approverUsername}.", quote.Reference ?? "");
-
-                await tx.CommitAsync();
-                return invoice;
-            }
-            catch
-            {
-                await tx.RollbackAsync();
-                throw;
-            }
+            return await QsFinalizeAndSendFeedbackAsync(quoteId, "Approved atomically", approverUsername);
         }
     }
 }
-
-
-
-
-

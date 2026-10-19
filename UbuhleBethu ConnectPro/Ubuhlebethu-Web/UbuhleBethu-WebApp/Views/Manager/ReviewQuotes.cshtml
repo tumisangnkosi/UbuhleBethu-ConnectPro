@@ -1,0 +1,69 @@
+﻿@model IEnumerable<UbuhlebethuConnectPro.WebApp.ApiClient.QuoteDto>
+
+@{
+    ViewData["Title"] = "Quotes Awaiting Review";
+}
+
+<div class="page-header" style="margin-bottom:20px;">
+    <div>
+        <h1 class="page-title">Quotations Awaiting Management Review</h1>
+        <p class="page-subtitle">Submitted by Office & QS for managerial acceptance or rejection</p>
+    </div>
+</div>
+
+<div class="card shadow-sm border">
+    <div class="card-body">
+        @if (Model == null || !Model.Any())
+        {
+            <div class="text-center py-5">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-muted mb-2">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                <h5 class="text-muted">No Quotations Pending Review</h5>
+                <p class="text-muted small">All quotations sent by the office have been actioned.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Reference</th>
+                            <th>Client</th>
+                            <th>Project Type</th>
+                            <th>Location</th>
+                            <th>Cost Estimate</th>
+                            <th>Status</th>
+                            <th>Date Submitted</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var quote in Model)
+                        {
+                            <tr>
+                                <td class="fw-bold text-primary">@quote.Reference</td>
+                                <td>@quote.ClientName</td>
+                                <td>@quote.ProjectType</td>
+                                <td>@quote.SiteLocation</td>
+                                <td class="fw-bold" style="color:var(--color-primary, #b91c1c);">
+                                    R @quote.EstimatedBudget.ToString("N2")
+                                </td>
+                                <td>
+                                    <span class="badge bg-warning text-dark">@quote.Status</span>
+                                </td>
+                                <td>@quote.RequestDate.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</td>
+                                <td class="text-end">
+                                    <a asp-controller="Quotation" asp-action="Details" asp-route-id="@quote.Id" class="btn btn-sm btn-primary">
+                                        Review & Sign-Off &rsaquo;
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

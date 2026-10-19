@@ -1,13 +1,14 @@
+using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using System.Threading.Tasks;
+using Ganss.Xss;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UbuhlebethuConnectPro.Core.Services;
 using UbuhlebethuConnectPro.WebApp.Models;
-using System.Threading.Tasks;
-using System;
-using System.Linq;
-using Ganss.Xss;
 using UbuhlebethuConnectPro.WebApp.Repositories;
 
 namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
@@ -60,7 +61,27 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
         public async Task<IActionResult> GetMyQuotes()
         {
             var username = User.Identity?.Name ?? string.Empty;
-            var quotes = await _quoteRepo.GetByClientAsync(username);
+
+            List<QuoteRequest> quotes;
+
+            // If user has operational, management, or administrative roles, return all quotes
+            if (User.IsInRole("Admin") ||
+                User.IsInRole("SystemAdmin") ||
+                User.IsInRole("Office") ||
+                User.IsInRole("OfficeStaff") ||
+                User.IsInRole("Manager") ||
+                User.IsInRole("Management") ||
+                User.IsInRole("Executive"))
+            {
+                // Empty string and null owner returns all quotes across the company
+                quotes = await _quoteRepo.SearchAsync("", null);
+            }
+            else
+            {
+                // Standard Clients only see their own quotation submissions
+                quotes = await _quoteRepo.GetByClientAsync(username);
+            }
+
             var quoteDtos = quotes.Select(q => new QuoteDto
             {
                 Id = q.Id,
@@ -78,13 +99,20 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
                 CreatedBy = q.CreatedBy,
                 InvoiceId = q.InvoiceId
             });
+
             return Ok(quoteDtos);
         }
 
         [HttpGet("client/{username}")]
-        public async Task<IActionResult> GetQuotesByClient(string username, [FromQuery] DateTime? from = null, [FromQuery] DateTime? to = null, [FromQuery] string status = null)
+        public async Task<IActionResult> GetQuotesByClient(string username, [FromQuery] DateTime? from = null, [FromQuery] DateTime? to = null, [FromQuery] string? status = null)
         {
-            if (!User.IsInRole("Admin") && !User.IsInRole("SystemAdmin") && !User.IsInRole("Office") && !User.IsInRole("OfficeStaff") && !string.Equals(username, User.Identity?.Name, StringComparison.OrdinalIgnoreCase))
+            if (!User.IsInRole("Admin") &&
+                !User.IsInRole("SystemAdmin") &&
+                !User.IsInRole("Office") &&
+                !User.IsInRole("OfficeStaff") &&
+                !User.IsInRole("Manager") &&
+                !User.IsInRole("Management") &&
+                !string.Equals(username, User.Identity?.Name, StringComparison.OrdinalIgnoreCase))
             {
                 return Forbid();
             }
@@ -107,6 +135,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
                 CreatedBy = q.CreatedBy,
                 InvoiceId = q.InvoiceId
             }).ToList();
+
             return Ok(quoteDtos);
         }
 
@@ -116,10 +145,11 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
             var quote = await _quoteRepo.GetByIdAsync(id);
             if (quote == null) return NotFound();
 
-            if (!User.IsInRole("Admin") && 
-                !User.IsInRole("Office") && 
-                !User.IsInRole("Manager") && 
-                !User.IsInRole("Executive") && 
+            if (!User.IsInRole("Admin") &&
+                !User.IsInRole("Office") &&
+                !User.IsInRole("Manager") &&
+                !User.IsInRole("Management") &&
+                !User.IsInRole("Executive") &&
                 !string.Equals(quote.CreatedBy, User.Identity?.Name, StringComparison.OrdinalIgnoreCase))
             {
                 return Forbid();
