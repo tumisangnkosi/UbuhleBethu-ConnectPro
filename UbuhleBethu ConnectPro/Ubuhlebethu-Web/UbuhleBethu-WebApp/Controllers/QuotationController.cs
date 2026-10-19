@@ -51,6 +51,8 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         }
 
         [Authorize]
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> Details(Guid id)
         {
             var quote = await _apiClient.GetQuoteAsync(id);
@@ -66,6 +68,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
 
         [Authorize(Roles = "Client,Admin")]
         [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> Index()
         {
             var quotes = await _apiClient.GetQuotesAsync();
@@ -104,6 +107,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
 
         [Authorize(Roles = "Client,Office,Admin")]
         [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> Payment(Guid id)
         {
             var quote = await _apiClient.GetQuoteAsync(id);

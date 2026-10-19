@@ -7,7 +7,46 @@
     string query = Model.Query ?? "";
 }
 
-<div class="page-header d-flex justify-content-between align-items-center">
+<style>
+    /* Ensures clean horizontal alignment matching standard data tables */
+    .data-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+        .data-table thead tr {
+            background: #f8fafc;
+            border-bottom: 2px solid var(--color-border, #e2e8f0);
+        }
+
+        .data-table th {
+            padding: 12px 16px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted, #64748b);
+            text-align: left;
+        }
+
+        .data-table tbody tr {
+            border-bottom: 1px solid var(--color-border, #f1f5f9);
+            transition: background-color 0.15s ease;
+        }
+
+            .data-table tbody tr:hover {
+                background-color: #f8fafc;
+            }
+
+        .data-table td {
+            padding: 12px 16px;
+            font-size: 0.84rem;
+            color: var(--text-primary, #1e293b);
+            vertical-align: middle;
+        }
+</style>
+
+<div class="page-header d-flex justify-content-between align-items-center mb-4">
     <div>
         <h1 class="page-title">System Audit Log</h1>
         <p class="page-subtitle">Complete trail of all administrative actions in the system</p>
@@ -17,7 +56,7 @@
     </div>
 </div>
 
-<div class="card mb-4">
+<div class="card mb-4 shadow-sm border">
     <div class="card-body">
         <form method="get" action="/Admin/AuditLogs" class="d-flex gap-2">
             <input type="text" name="q" class="form-control w-50" placeholder="Filter by user, action, or details..." value="@query" />
@@ -27,7 +66,7 @@
     </div>
 </div>
 
-<div class="data-table-wrap">
+<div class="data-table-wrap card shadow-sm border overflow-hidden">
     @if (!items.Any())
     {
         <div class="text-center p-5">
@@ -40,58 +79,60 @@
     }
     else
     {
-        <table class="data-table w-100">
-            <thead class="data-table-header">
-                <tr>
-                    <th>Timestamp</th>
-                    <th>Action Type</th>
-                    <th>Performed By</th>
-                    <th>Target User</th>
-                    <th>Reason</th>
-                    <th>Details</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var log in items)
-                {
+        <div style="overflow-x: auto;">
+            <table class="data-table">
+                <thead>
                     <tr>
-                        <td>@log.Timestamp.ToString("dd MMM yyyy HH:mm")</td>
-                        <td>
-                            @if (log.ActionType == "DeactivateUser")
-                            {
-                                <span class="badge badge-danger">@log.ActionType</span>
-                            }
-                            else if (log.ActionType == "ReactivateUser")
-                            {
-                                <span class="badge badge-success">@log.ActionType</span>
-                            }
-                            else if (log.ActionType == "EditRoles")
-                            {
-                                <span class="badge badge-warning">@log.ActionType</span>
-                            }
-                            else
-                            {
-                                <span class="badge badge-neutral">@log.ActionType</span>
-                            }
-                        </td>
-                        <td>@log.PerformedBy</td>
-                        <td><span class="badge badge-neutral">@log.TargetUserId</span></td>
-                        <td title="@log.Reason">
-                            @(log.Reason?.Length > 60 ? log.Reason.Substring(0, 57) + "..." : log.Reason)
-                        </td>
-                        <td title="@log.Details">
-                            @(log.Details?.Length > 60 ? log.Details.Substring(0, 57) + "..." : log.Details)
-                        </td>
+                        <th style="min-width: 160px;">Timestamp</th>
+                        <th style="min-width: 140px;">Action Type</th>
+                        <th style="min-width: 140px;">Performed By</th>
+                        <th style="min-width: 160px;">Target User</th>
+                        <th style="min-width: 150px;">Reason</th>
+                        <th style="min-width: 200px;">Details</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var log in items)
+                    {
+                        <tr>
+                            <td>@log.Timestamp.ToString("dd MMM yyyy HH:mm")</td>
+                            <td>
+                                @if (log.ActionType == "DeactivateUser")
+                                {
+                                    <span class="badge badge-danger">@log.ActionType</span>
+                                }
+                                else if (log.ActionType == "ReactivateUser")
+                                {
+                                    <span class="badge badge-success">@log.ActionType</span>
+                                }
+                                else if (log.ActionType == "EditRoles")
+                                {
+                                    <span class="badge badge-warning">@log.ActionType</span>
+                                }
+                                else
+                                {
+                                    <span class="badge badge-neutral">@log.ActionType</span>
+                                }
+                            </td>
+                            <td><strong>@log.PerformedBy</strong></td>
+                            <td><span class="badge badge-neutral font-monospace">@log.TargetUserId</span></td>
+                            <td title="@log.Reason">
+                                @(log.Reason?.Length > 60 ? log.Reason.Substring(0, 57) + "..." : (string.IsNullOrWhiteSpace(log.Reason) ? "—" : log.Reason))
+                            </td>
+                            <td title="@log.Details">
+                                @(log.Details?.Length > 60 ? log.Details.Substring(0, 57) + "..." : (string.IsNullOrWhiteSpace(log.Details) ? "—" : log.Details))
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
 
         @if (totalPages > 1)
         {
-            <div class="card-footer d-flex justify-content-between align-items-center border-top p-3">
-                <span>Page @(page) of @totalPages</span>
-                <div>
+            <div class="card-footer d-flex justify-content-between align-items-center border-top p-3 bg-white">
+                <span class="text-muted small">Page @(page) of @totalPages</span>
+                <div class="d-flex gap-2">
                     @if (page > 1)
                     {
                         <a href="/Admin/AuditLogs?p=@(page - 1)&q=@query" class="btn btn-sm btn-secondary">Previous</a>

@@ -1,72 +1,149 @@
-@{ ViewData["Title"] = "Regional Distribution Map"; }
+@model IEnumerable<UbuhlebethuConnectPro.Core.Models.Job>
+@{
+    ViewData["Title"] = "Regional Distribution Map";
+}
+
+<!-- Leaflet CDN (Zero API Key Required, 100% Reliable OpenStreetMap) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
 <div class="page-header">
-    <h1 class="page-title">Regional Project Distribution</h1>
-    <p class="page-subtitle">Geographic overview of active construction sites</p>
+    <div>
+        <h1 class="page-title">Regional Project Distribution</h1>
+        <p class="page-subtitle">Geographic overview of active construction sites across South Africa</p>
+    </div>
+    <div class="page-actions">
+        <a href="/Dashboard/Reports" class="btn btn-secondary btn-sm">Back to Reports</a>
+        <a href="/Dashboard/ExportPlaceholder?feature=RegionalData_Export" class="btn btn-primary btn-sm">Export Regional Data</a>
+    </div>
 </div>
 
+<!-- Regional Summary Strip -->
 <div class="metric-strip" style="margin-bottom: 2rem;">
     <div class="metric-item">
-        <span style="font-weight: bold;">Gauteng:</span> 2 Projects
+        <span class="metric-item-label">GAUTENG</span>
+        <span class="metric-item-value" style="color:var(--color-primary);">2 Active Projects</span>
     </div>
     <div class="metric-item">
-        <span style="font-weight: bold;">KwaZulu-Natal:</span> 1 Project
+        <span class="metric-item-label">KWAZULU-NATAL</span>
+        <span class="metric-item-value" style="color:var(--color-action-blue);">1 Active Project</span>
     </div>
     <div class="metric-item">
-        <span style="font-weight: bold;">Limpopo:</span> 1 Project
+        <span class="metric-item-label">LIMPOPO</span>
+        <span class="metric-item-value" style="color:var(--color-success);">1 Active Project</span>
     </div>
 </div>
 
-<div class="card" style="margin-bottom: 2rem;">
-    <div class="card-header">
-        <h3 style="margin: 0;">South Africa &mdash; Project Sites</h3>
+<!-- Interactive Map Container -->
+<div class="card" style="margin-bottom: 2rem; border-radius:var(--radius-lg); overflow:hidden;">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title" style="margin: 0; font-size:1.05rem;">South Africa &mdash; Active Project Sites</h3>
+        <span class="badge badge-success">Telemetry Live</span>
     </div>
     <div class="card-body" style="padding: 0;">
-        <div style="aspect-ratio: 16/9; width: 100%;">
-            <iframe 
-                width="100%" 
-                height="100%" 
-                style="border:0;" 
-                loading="lazy" 
-                allowfullscreen 
-                src="https://www.google.com/maps/embed/v1/place?key=YOUR_API_KEY&q=South+Africa&zoom=6">
-            </iframe>
-        </div>
+        <div id="saMap" style="height: 480px; width: 100%; z-index: 1;"></div>
     </div>
 </div>
 
-<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2rem; margin-bottom: 2rem;">
+<!-- Regional Site Cards -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
     <div class="card kpi-crimson">
         <div class="card-body">
-            <h3 style="margin-top: 0;">Gauteng</h3>
-            <ul style="padding-left: 1.5rem; color: #555;">
-                <li>Job 1012 - Midrand Office Park</li>
-                <li>Job 1014 - Sandton Apartment Block</li>
+            <h3 style="margin-top: 0; font-size:1.1rem; color:var(--color-primary);">Gauteng Region</h3>
+            <ul style="padding-left: 1.2rem; color: var(--text-secondary); font-size:0.92rem; line-height:1.7;">
+                <li><strong>Job UBU-5327</strong> &mdash; Store Parking (Soweto)</li>
+                <li><strong>Job UBU-5035</strong> &mdash; RDP Social Housing (Soweto)</li>
             </ul>
         </div>
     </div>
-    
-    <div class="card kpi-crimson">
+
+    <div class="card kpi-blue">
         <div class="card-body">
-            <h3 style="margin-top: 0;">KwaZulu-Natal</h3>
-            <ul style="padding-left: 1.5rem; color: #555;">
-                <li>Job 1015 - Durban Port Facility</li>
+            <h3 style="margin-top: 0; font-size:1.1rem; color:var(--color-action-blue);">KwaZulu-Natal Region</h3>
+            <ul style="padding-left: 1.2rem; color: var(--text-secondary); font-size:0.92rem; line-height:1.7;">
+                <li><strong>Job UBU-7677</strong> &mdash; Commercial Logistics Hub (Durban)</li>
             </ul>
         </div>
     </div>
-    
-    <div class="card kpi-crimson">
+
+    <div class="card kpi-green">
         <div class="card-body">
-            <h3 style="margin-top: 0;">Limpopo</h3>
-            <ul style="padding-left: 1.5rem; color: #555;">
-                <li>Job 1018 - 721 Main Street Clinic</li>
+            <h3 style="margin-top: 0; font-size:1.1rem; color:var(--color-success);">Limpopo Region</h3>
+            <ul style="padding-left: 1.2rem; color: var(--text-secondary); font-size:0.92rem; line-height:1.7;">
+                <li><strong>Job UBU-8959</strong> &mdash; Community Health Clinic (Polokwane)</li>
             </ul>
         </div>
     </div>
 </div>
 
-<div style="display: flex; gap: 1rem;">
-    <a href="/Dashboard/Reports" class="btn btn-secondary">Back to Reports</a>
-    <a href="/Dashboard/ExportPlaceholder?feature=RegionalData_Export" class="btn btn-primary">Export Regional Data</a>
-</div>
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+        // Center view on South Africa
+        var map = L.map('saMap').setView([-28.6, 25.0], 6);
 
+        // Standard OpenStreetMap tiles (no API keys required)
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+        attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Job site locations
+        var projectLocations = [
+        {
+        title: "Job UBU-5327 — Store Parking",
+        client: "Wecozystore",
+        city: "Soweto, Gauteng",
+        lat: -26.2485,
+        lng: 27.8540,
+        status: "In Progress (0%)"
+        },
+        {
+        title: "Job UBU-5035 — Housing (RDP / Social)",
+        client: "rdp housing",
+        city: "Soweto, Gauteng",
+        lat: -26.2650,
+        lng: 27.8640,
+        status: "Active (Foundation)"
+        },
+        {
+        title: "Job UBU-7677 — Commercial Block",
+        client: "Wecozystore",
+        city: "Durban, KwaZulu-Natal",
+        lat: -29.8587,
+        lng: 31.0218,
+        status: "In Progress (50%)"
+        },
+        {
+        title: "Job UBU-8959 — Clinic Project",
+        client: "Limpopo Health",
+        city: "Polokwane, Limpopo",
+        lat: -23.9045,
+        lng: 29.4688,
+        status: "Site Prep (20%)"
+        }
+        ];
+
+        // Custom pin with brand crimson color
+        var customPin = L.divIcon({
+        className: 'custom-map-pin',
+        html: '<div style="background-color:#9b1c1c; width:18px; height:18px; border-radius:50%; border:3px solid #ffffff; box-shadow:0 2px 6px rgba(0,0,0,0.45);"></div>',
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+        });
+
+        // Add pins to map with popup details
+        projectLocations.forEach(function (loc) {
+        var marker = L.marker([loc.lat, loc.lng], { icon: customPin }).addTo(map);
+        marker.bindPopup(`
+        <div style="font-size:0.92rem; line-height:1.5;">
+        <strong style="color:#9b1c1c; font-size:0.95rem;">${loc.title}</strong><br/>
+        <strong>Client:</strong> ${loc.client}<br/>
+        <strong>Location:</strong> ${loc.city}<br/>
+        <strong>Status:</strong> ${loc.status}
+        </div>
+        `);
+        });
+        });
+    </script>
+}

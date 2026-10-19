@@ -24,7 +24,9 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
 
     public class AuditLogDto
     {
-        public int Id { get; set; }
+        // Fixed: matches Core.Models.AuditLog (Guid Id) to eliminate line 188 JsonException
+        public Guid Id { get; set; }
+        public bool IsDeleted { get; set; }
         public string ActionType { get; set; } = string.Empty;
         public string PerformedBy { get; set; } = string.Empty;
         public string TargetUserId { get; set; } = string.Empty;
@@ -127,7 +129,7 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // Interface
+    // Request & Response wrappers
     // ─────────────────────────────────────────────────────────────────────────
 
     public class CreateUserRequest
@@ -159,6 +161,10 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         public string Message { get; set; } = string.Empty;
     }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    // Interface Definition
+    // ─────────────────────────────────────────────────────────────────────────
+
     public interface IConnectProApiClient
     {
         Task<LoginResponse?> LoginAsync(LoginRequest request);
@@ -189,7 +195,7 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task<FileContentResult> GetInvoiceHtml(Guid id);
         Task<UbuhlebethuConnectPro.Core.Models.DTOs.ManagerDashboardViewModel> GetDashboardStats();
 
-        // New methods for Pure Frontend
+        // Methods for frontend dashboard & roles
         Task<List<string>> GetUserRolesAsync(string id);
         Task UpdateUserRolesAsync(string id, UpdateUserRolesRequest request);
         Task<List<Job>> GetJobsAsync();

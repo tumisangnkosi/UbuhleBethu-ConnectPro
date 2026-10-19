@@ -8,11 +8,119 @@
     string progColor = Model.Progress >= 70 ? "success" : Model.Progress >= 40 ? "warning" : "primary";
 }
 
+<style>
+    /* Strict Tab Isolation */
+    .tab-content > .tab-pane {
+        display: none !important;
+    }
+
+        .tab-content > .tab-pane.active {
+            display: block !important;
+        }
+
+    .tab-nav-link {
+        color: #64748b;
+        font-weight: 600;
+        font-size: 0.88rem;
+        padding: 8px 16px;
+        border-radius: 6px;
+        text-decoration: none;
+        cursor: pointer;
+        border: none;
+        background: transparent;
+        transition: all 0.2s ease;
+    }
+
+        .tab-nav-link:hover {
+            color: var(--color-primary, #C5221F);
+            background: rgba(197, 34, 31, 0.05);
+        }
+
+        .tab-nav-link.active {
+            color: #ffffff !important;
+            background-color: var(--color-primary, #C5221F) !important;
+        }
+
+    /* Modal Backdrop and Popup Styling */
+    .app-modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background-color: rgba(15, 23, 42, 0.65);
+        z-index: 10500;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+        .app-modal.show {
+            display: flex !important;
+        }
+
+    .app-modal-dialog {
+        background: #ffffff;
+        border-radius: 12px;
+        box-shadow: 0 20px 30px rgba(0, 0, 0, 0.3);
+        width: 100%;
+        max-width: 520px;
+        max-height: 90vh;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        animation: modalScaleIn 0.2s ease-out forwards;
+    }
+
+    .modal-head {
+        background-color: var(--color-primary, #C5221F);
+        color: #ffffff;
+        padding: 14px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+        .modal-head h5 {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+    .modal-close-btn {
+        background: none;
+        border: none;
+        color: #ffffff;
+        font-size: 1.4rem;
+        line-height: 1;
+        cursor: pointer;
+        opacity: 0.85;
+    }
+
+        .modal-close-btn:hover {
+            opacity: 1;
+        }
+
+    @@keyframes modalScaleIn {
+        from {
+            transform: scale(0.95);
+            opacity: 0;
+        }
+
+        to {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+</style>
+
 <!-- Back nav + breadcrumb -->
 <div style="display:flex; align-items:center; gap:12px; margin-bottom:18px;">
     <a asp-action="Index" class="btn btn-secondary btn-sm">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="15 18 9 12 15 6"/>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;">
+            <polyline points="15 18 9 12 15 6" />
         </svg>
         Back
     </a>
@@ -21,29 +129,29 @@
     </div>
 </div>
 
-<!-- Context header strip (like Buildxact top bar) -->
-<div style="background:var(--color-topbar-bg); border-radius:var(--radius-lg); padding:12px 20px; margin-bottom:16px; display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
+<!-- Context header strip -->
+<div style="background:var(--color-topbar-bg, #0f172a); border-radius:var(--radius-lg, 8px); padding:12px 20px; margin-bottom:16px; display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
     <div style="display:flex; align-items:center; gap:8px; color:#a8bcd0; font-size:0.78rem;">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
-            <circle cx="12" cy="7" r="4"/>
+            <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
         </svg>
-        <span style="color:#fff; font-weight:600;">@Model.ClientName</span>
+        <span style="color:#fff; font-weight:600;" id="stripClientName">@Model.ClientName</span>
     </div>
     <div style="color:#a8bcd0; font-size:0.78rem;">|</div>
     <div style="color:#a8bcd0; font-size:0.78rem;">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="vertical-align:-2px; margin-right:4px;">
-            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
         </svg>
-        @Model.Description
+        <span id="stripDescription">@Model.Description</span>
     </div>
     <div style="color:#a8bcd0; font-size:0.78rem;">|</div>
     <div style="color:#a8bcd0; font-size:0.78rem;">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="vertical-align:-2px; margin-right:4px;">
-            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-            <line x1="16" y1="2" x2="16" y2="6"/>
-            <line x1="8" y1="2" x2="8" y2="6"/>
-            <line x1="3" y1="10" x2="21" y2="10"/>
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
         </svg>
         Job @Model.JobNumber
     </div>
@@ -65,354 +173,881 @@
     </div>
 </div>
 
-<!-- Sub-tab nav -->
-<div class="tab-nav nav nav-tabs" id="myTab" role="tablist" style="border-bottom:none; gap:16px;">
-    <a class="tab-nav-link active" id="job-details-tab" data-bs-toggle="tab" href="#job-details" role="tab" style="border:none;">Job Details</a>
-    <a class="tab-nav-link" id="daily-logs-tab" data-bs-toggle="tab" href="#daily-logs" role="tab" style="border:none;">Daily Logs</a>
-    <a class="tab-nav-link" id="schedule-tab" data-bs-toggle="tab" href="#schedule" role="tab" style="border:none;">Schedule</a>
-    <a class="tab-nav-link" id="purchase-orders-tab" data-bs-toggle="tab" href="#purchase-orders" role="tab" style="border:none;">Purchase Orders</a>
-    <a class="tab-nav-link" id="documents-tab" data-bs-toggle="tab" href="#documents" role="tab" style="border:none;">Documents</a>
+<!-- Tab buttons bar -->
+<div class="tab-nav nav nav-tabs" id="myTab" role="tablist" style="border-bottom:1px solid #e2e8f0; gap:10px; margin-bottom:20px; padding-bottom:8px;">
+    <button type="button" class="tab-nav-link active" onclick="activateTab(event, 'job-details')">Job Details</button>
+    <button type="button" class="tab-nav-link" onclick="activateTab(event, 'daily-logs')">Daily Logs</button>
+    <button type="button" class="tab-nav-link" onclick="activateTab(event, 'schedule')">Schedule</button>
+    <button type="button" class="tab-nav-link" onclick="activateTab(event, 'purchase-orders')">Purchase Orders</button>
+    <button type="button" class="tab-nav-link" onclick="activateTab(event, 'documents')">Documents</button>
 </div>
 
-<div class="tab-content mt-4" id="myTabContent">
-    <div class="tab-pane fade show active" id="job-details" role="tabpanel">
-        <!-- Two-column layout -->
+<div class="tab-content" id="myTabContent">
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TAB 1: JOB DETAILS VIEW                                     -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <div class="tab-pane active" id="job-details" role="tabpanel">
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
 
-    <!-- Left column -->
-    <div>
-        <!-- Job Details Card -->
-        <div class="card mb-3">
-            <div class="card-header">
-                <span class="card-title">Job Details</span>
-                <a class="btn btn-secondary btn-sm" href="/Dashboard/PlaceholderAction?message=Edit mode — prototype" style="display:inline-flex; align-items:center;">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
-                        <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                    </svg>
-                    Edit
-                </a>
-            </div>
-            <div class="card-body" style="padding:0;">
-                <div style="padding:0 20px;">
-                    <div class="detail-field">
-                        <div class="detail-key">Number</div>
-                        <div class="detail-val">@Model.JobNumber</div>
-                    </div>
-                    <div class="detail-field">
-                        <div class="detail-key">Description</div>
-                        <div class="detail-val">@Model.Description</div>
-                    </div>
-                    <div class="detail-field">
-                        <div class="detail-key">Building Type</div>
-                        <div class="detail-val">@Model.BuildingType</div>
-                    </div>
-                    <div class="detail-field">
-                        <div class="detail-key">Tax Profile</div>
-                        <div class="detail-val">RSA — Standard</div>
-                    </div>
-                    <div class="detail-field">
-                        <div class="detail-key">Invoice Method</div>
-                        <div class="detail-val">Fixed Price (R @Model.EstimatedCost.ToString("N2"))</div>
-                    </div>
-                    <div class="detail-field">
-                        <div class="detail-key">Site Manager</div>
-                        <div class="detail-val">@Model.SiteManager</div>
-                    </div>
-                    <div class="detail-field">
-                        <div class="detail-key">NHBRC Status</div>
-                        <div class="detail-val">
-                            @if (Model.NhbrcCompliant)
-                            {
-                                <span class="badge badge-success">Verified</span>
-                            }
-                            else
-                            {
-                                <span class="badge badge-warning">Pending</span>
-                            }
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Completion bar -->
-                <div style="padding:16px 20px; border-top:1px solid var(--color-border); margin-top:8px;">
-                    <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
-                        <span style="font-size:0.72rem; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-muted);">Overall Completion</span>
-                        <span style="font-size:0.78rem; font-weight:700; color:var(--text-primary);">@Model.Progress%</span>
-                    </div>
-                    <div class="progress-track" style="height:10px;">
-                        <div class="progress-fill @progColor" style="width:@(Model.Progress)%;"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Client Details Card -->
-        <div class="card mb-3">
-            <div class="card-header">
-                <span class="card-title">Client Details</span>
-                <a class="btn btn-secondary btn-sm" href="/Dashboard/PlaceholderAction?message=Edit client — prototype" style="display:inline-flex; align-items:center;">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
-                        <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                    </svg>
-                    Edit
-                </a>
-            </div>
-            <div class="card-body" style="padding:0;">
-                <div style="padding:0 20px;">
-                    <div class="detail-field">
-                        <div class="detail-key">Name</div>
-                        <div class="detail-val">@Model.ClientName</div>
-                    </div>
-                    <div class="detail-field">
-                        <div class="detail-key">Address</div>
-                        <div class="detail-val">@Model.Location</div>
-                    </div>
-                    <div class="detail-field">
-                        <div class="detail-key">Phone</div>
-                        <div class="detail-val" style="color:var(--text-muted);">—</div>
-                    </div>
-                    <div class="detail-field">
-                        <div class="detail-key">Email</div>
-                        <div class="detail-val" style="color:var(--text-muted);">—</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Documents Card -->
-        <div class="card">
-            <div class="card-header">
-                <span class="card-title">Documents</span>
-                <a class="btn btn-secondary btn-sm" href="/Dashboard/PlaceholderAction?message=Upload file — prototype" style="display:inline-flex; align-items:center;">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-                    </svg>
-                    Upload
-                </a>
-            </div>
-            <div class="card-body">
-                <ul class="doc-list">
-                    <li class="doc-item">
-                        <div class="doc-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
-                                <polyline points="14 2 14 8 20 8"/>
+            <!-- Left column -->
+            <div>
+                <!-- Job Details Card -->
+                <div class="card mb-3 shadow-sm border">
+                    <div class="card-header d-flex justify-content-between align-items-center bg-white">
+                        <span class="card-title fw-bold">Job Details</span>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="openAppModal('editJobModal')" style="display:inline-flex; align-items:center; gap:4px;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;">
+                                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
                             </svg>
-                        </div>
-                        <div>
-                            <div class="doc-name">NHBRC_Site_Registration.pdf</div>
-                            <div class="small text-muted">Uploaded 15 Jan 2025</div>
-                        </div>
-                        <span class="badge badge-success">Approved</span>
-                    </li>
-                    <li class="doc-item">
-                        <div class="doc-icon">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
-                                <polyline points="14 2 14 8 20 8"/>
-                            </svg>
-                        </div>
-                        <div>
-                            <div class="doc-name">BOQ_Quantity_Survey.xlsx</div>
-                            <div class="small text-muted">Uploaded 2 Feb 2025</div>
-                        </div>
-                        <span class="badge badge-primary">Uploaded</span>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </div>
-
-    <!-- Right column -->
-    <div>
-        <!-- Work Location Card -->
-        <div class="card mb-3">
-            <div class="card-header">
-                <span class="card-title">Work Location</span>
-                <a class="btn btn-secondary btn-sm" href="/Dashboard/PlaceholderAction?message=Edit location — prototype" style="display:inline-flex; align-items:center;">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
-                        <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                    </svg>
-                    Edit
-                </a>
-            </div>
-            <div class="card-body" style="padding:0;">
-                <div style="padding:12px 20px 0; border-bottom:1px solid var(--color-border);">
-                    <div class="detail-field" style="border-bottom:none; padding-bottom:12px;">
-                        <div class="detail-key">Address</div>
-                        <div class="detail-val">
-                            <a href="https://maps.google.com?q=@Uri.EscapeDataString(Model.Location)"
-                               target="_blank" style="color:var(--color-primary);">
-                                @Model.Location, South Africa
-                            </a>
-                        </div>
+                            Edit
+                        </button>
                     </div>
-                </div>
-                <div style="height:220px; overflow:hidden;">
-                    <iframe
-                        src="https://maps.google.com/maps?q=@Uri.EscapeDataString(Model.Location),South+Africa&t=&z=12&ie=UTF8&iwloc=&output=embed"
-                        style="width:100%; height:100%; border:0; display:block;"
-                        allowfullscreen=""
-                        loading="lazy">
-                    </iframe>
-                </div>
-            </div>
-        </div>
-
-        <!-- Financial Summary Card -->
-        <div class="card mb-3">
-            <div class="card-header">
-                <span class="card-title">Financial Summary</span>
-            </div>
-            <div class="card-body" style="padding:0;">
-                <div style="padding:0 20px;">
-                    <div class="detail-field">
-                        <div class="detail-key">Est. Budget</div>
-                        <div class="detail-val fw-600">R @Model.EstimatedCost.ToString("N2")</div>
-                    </div>
-                    <div class="detail-field">
-                        <div class="detail-key">Invoiced</div>
-                        <div class="detail-val" style="color:var(--color-success); font-weight:600;">R @Model.InvoicedAmount.ToString("N2")</div>
-                    </div>
-                    <div class="detail-field">
-                        <div class="detail-key">Outstanding</div>
-                        <div class="detail-val" style="color:var(--color-warning); font-weight:600;">R @outstanding.ToString("N2")</div>
-                    </div>
-                    <div class="detail-field">
-                        <div class="detail-key">% Collected</div>
-                        <div class="detail-val">
-                            <div class="progress-bar-wrap">
-                                <div class="progress-track">
-                                    <div class="progress-fill @(pctCollected >= 70 ? "success" : pctCollected >= 40 ? "warning" : "muted")"
-                                         style="width:@((int)pctCollected)%;"></div>
+                    <div class="card-body p-0">
+                        <div style="padding:0 20px;">
+                            <div class="detail-field">
+                                <div class="detail-key">Number</div>
+                                <div class="detail-val">@Model.JobNumber</div>
+                            </div>
+                            <div class="detail-field">
+                                <div class="detail-key">Description</div>
+                                <div class="detail-val" id="dispJobDescription">@Model.Description</div>
+                            </div>
+                            <div class="detail-field">
+                                <div class="detail-key">Building Type</div>
+                                <div class="detail-val" id="dispJobBuildingType">@Model.BuildingType</div>
+                            </div>
+                            <div class="detail-field">
+                                <div class="detail-key">Tax Profile</div>
+                                <div class="detail-val" id="dispTaxProfile">RSA — Standard (15% VAT)</div>
+                            </div>
+                            <div class="detail-field">
+                                <div class="detail-key">Invoice Method</div>
+                                <div class="detail-val" id="dispInvoiceMethod">Fixed Price (R @Model.EstimatedCost.ToString("N2"))</div>
+                            </div>
+                            <div class="detail-field">
+                                <div class="detail-key">Site Manager</div>
+                                <div class="detail-val" id="dispSiteManager">@Model.SiteManager</div>
+                            </div>
+                            <div class="detail-field">
+                                <div class="detail-key">NHBRC Status</div>
+                                <div class="detail-val" id="dispNhbrcContainer">
+                                    @if (Model.NhbrcCompliant)
+                                    {
+                                        <span class="badge badge-success">Verified</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge badge-warning">Pending</span>
+                                    }
                                 </div>
-                                <span class="progress-pct">@((int)pctCollected)%</span>
+                            </div>
+                        </div>
+
+                        <!-- Completion bar -->
+                        <div style="padding:16px 20px; border-top:1px solid var(--color-border, #e2e8f0); margin-top:8px;">
+                            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                                <span style="font-size:0.72rem; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-muted);">Overall Completion</span>
+                                <span style="font-size:0.78rem; font-weight:700; color:var(--text-primary);">@Model.Progress%</span>
+                            </div>
+                            <div class="progress-track" style="height:10px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+                                <div class="progress-fill @progColor" style="width:@(Model.Progress)%; height:100%;"></div>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
 
-        <!-- Notes Card -->
-        <div class="card">
-            <div class="card-header">
-                <span class="card-title">Notes</span>
+                <!-- Client Details Card -->
+                <div class="card mb-3 shadow-sm border">
+                    <div class="card-header d-flex justify-content-between align-items-center bg-white">
+                        <span class="card-title fw-bold">Client Details</span>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="openAppModal('editClientModal')" style="display:inline-flex; align-items:center; gap:4px;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;">
+                                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                            </svg>
+                            Edit
+                        </button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div style="padding:0 20px;">
+                            <div class="detail-field">
+                                <div class="detail-key">Name</div>
+                                <div class="detail-val" id="dispClientName">@Model.ClientName</div>
+                            </div>
+                            <div class="detail-field">
+                                <div class="detail-key">Address</div>
+                                <div class="detail-val" id="dispClientLocation">@Model.Location</div>
+                            </div>
+                            <div class="detail-field">
+                                <div class="detail-key">Phone</div>
+                                <div class="detail-val" id="dispClientPhone">+27 11 000 0000</div>
+                            </div>
+                            <div class="detail-field">
+                                <div class="detail-key">Email</div>
+                                <div class="detail-val" id="dispClientEmail">client@ubuhlebethu.co.za</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Documents Card -->
+                <div class="card shadow-sm border">
+                    <div class="card-header d-flex justify-content-between align-items-center bg-white">
+                        <span class="card-title fw-bold">Documents</span>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="openAppModal('uploadDocModal')" style="display:inline-flex; align-items:center; gap:4px;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;">
+                                <line x1="12" y1="5" x2="12" y2="19" />
+                                <line x1="5" y1="12" x2="19" y2="12" />
+                            </svg>
+                            Upload
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <ul class="doc-list" id="jobDocList" style="list-style:none; padding:0; margin:0;">
+                            <li class="doc-item" style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
+                                <div style="display:flex; align-items:center; gap:10px;">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:18px;height:18px;color:#64748b;">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                        <polyline points="14 2 14 8 20 8" />
+                                    </svg>
+                                    <div>
+                                        <div class="doc-name" style="font-weight:600; font-size:0.85rem;">NHBRC_Site_Registration.pdf</div>
+                                        <div class="small text-muted">Uploaded 15 Jan 2025</div>
+                                    </div>
+                                </div>
+                                <span class="badge badge-success">Approved</span>
+                            </li>
+                            <li class="doc-item" style="display:flex; align-items:center; justify-content:space-between; padding:8px 0;">
+                                <div style="display:flex; align-items:center; gap:10px;">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:18px;height:18px;color:#64748b;">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                        <polyline points="14 2 14 8 20 8" />
+                                    </svg>
+                                    <div>
+                                        <div class="doc-name" style="font-weight:600; font-size:0.85rem;">BOQ_Quantity_Survey.xlsx</div>
+                                        <div class="small text-muted">Uploaded 2 Feb 2025</div>
+                                    </div>
+                                </div>
+                                <span class="badge badge-primary">Uploaded</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
             </div>
-            <div class="card-body">
-                <form asp-controller="Dashboard" asp-action="PlaceholderAction" method="post">
-                    <input type="hidden" name="message" value="Note saved successfully." />
-                    <textarea id="noteArea" name="notes" class="form-control mb-3" rows="4"
-                              placeholder="Tap to create a note (use Shift+Enter for new paragraphs)..."
-                              style="border:1px dashed var(--color-border-dark); background:var(--color-content-bg);">@Model.Notes</textarea>
-                    <button type="submit" class="btn btn-primary btn-sm">Save Note</button>
-                </form>
+
+            <!-- Right column -->
+            <div>
+                <!-- Work Location Card -->
+                <div class="card mb-3 shadow-sm border">
+                    <div class="card-header d-flex justify-content-between align-items-center bg-white">
+                        <span class="card-title fw-bold">Work Location</span>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="openAppModal('editLocationModal')" style="display:inline-flex; align-items:center; gap:4px;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;">
+                                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                            </svg>
+                            Edit
+                        </button>
+                    </div>
+                    <div class="card-body" style="padding:0;">
+                        <div style="padding:12px 20px 0; border-bottom:1px solid var(--color-border, #e2e8f0);">
+                            <div class="detail-field" style="border-bottom:none; padding-bottom:12px;">
+                                <div class="detail-key">Address</div>
+                                <div class="detail-val">
+                                    <a id="dispMapLink" href="https://maps.google.com?q=@Uri.EscapeDataString(Model.Location)"
+                                       target="_blank" style="color:var(--color-primary, #C5221F); font-weight:600;">
+                                        @Model.Location, South Africa
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="height:220px; overflow:hidden;">
+                            <iframe id="mapFrame"
+                                    src="https://maps.google.com/maps?q=@Uri.EscapeDataString(Model.Location),South+Africa&t=&z=12&ie=UTF8&iwloc=&output=embed"
+                                    style="width:100%; height:100%; border:0; display:block;"
+                                    allowfullscreen=""
+                                    loading="lazy">
+                            </iframe>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Financial Summary Card -->
+                <div class="card mb-3 shadow-sm border">
+                    <div class="card-header bg-white">
+                        <span class="card-title fw-bold">Financial Summary</span>
+                    </div>
+                    <div class="card-body" style="padding:0;">
+                        <div style="padding:0 20px;">
+                            <div class="detail-field">
+                                <div class="detail-key">Est. Budget</div>
+                                <div class="detail-val fw-600" id="dispEstBudget">R @Model.EstimatedCost.ToString("N2")</div>
+                            </div>
+                            <div class="detail-field">
+                                <div class="detail-key">Invoiced</div>
+                                <div class="detail-val" style="color:var(--color-success, #22c55e); font-weight:600;">R @Model.InvoicedAmount.ToString("N2")</div>
+                            </div>
+                            <div class="detail-field">
+                                <div class="detail-key">Outstanding</div>
+                                <div class="detail-val" style="color:var(--color-warning, #eab308); font-weight:600;" id="dispOutstanding">R @outstanding.ToString("N2")</div>
+                            </div>
+                            <div class="detail-field">
+                                <div class="detail-key">% Collected</div>
+                                <div class="detail-val">
+                                    <div class="progress-bar-wrap" style="display:flex; align-items:center; gap:8px;">
+                                        <div class="progress-track" style="flex:1; height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+                                            <div class="progress-fill @(pctCollected >= 70 ? "success" : pctCollected >= 40 ? "warning" : "muted")"
+                                                 style="width:@((int)pctCollected)%; height:100%; background:var(--color-primary, #C5221F);"></div>
+                                        </div>
+                                        <span class="progress-pct" style="font-size:0.75rem; font-weight:700;">@((int)pctCollected)%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notes Card with Instant Save -->
+                <div class="card shadow-sm border">
+                    <div class="card-header bg-white">
+                        <span class="card-title fw-bold">Notes</span>
+                    </div>
+                    <div class="card-body">
+                        <textarea id="noteArea" class="form-control mb-3" rows="4"
+                                  placeholder="Tap to create a note (use Shift+Enter for new paragraphs)..."
+                                  style="border:1px dashed var(--color-border-dark, #cbd5e1); background:var(--color-content-bg, #f8fafc);">@Model.Notes</textarea>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span id="noteSavedStatus" class="text-success small fw-bold" style="display:none;">Saved!</span>
+                            <button type="button" class="btn btn-primary btn-sm ms-auto" onclick="saveJobNoteInline()">Save Note</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TAB 2: DAILY LOGS VIEW                                      -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <div class="tab-pane" id="daily-logs" role="tabpanel">
+        <div class="card mt-3 shadow-sm border">
+            <div class="card-header d-flex justify-content-between align-items-center bg-white">
+                <h5 class="mb-0" style="color:var(--color-primary, #C5221F); font-weight:700;">Site Daily Logs</h5>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openAppModal('addDailyLogModal')">
+                    + Add Daily Log
+                </button>
+            </div>
+            <div class="card-body" id="dailyLogsList">
+                <div class="p-3 border-start border-3 border-danger bg-light rounded mb-2">
+                    <div class="d-flex justify-content-between">
+                        <strong>Site Inspection & Telemetry Handover</strong>
+                        <span class="text-muted small">Today, 09:30</span>
+                    </div>
+                    <p class="text-muted small mb-0 mt-1">Foundation perimeter and sensors reviewed by Quantity Surveyor. Weather clear, crews active.</p>
+                </div>
+                <div class="p-3 border-start border-3 border-secondary bg-light rounded">
+                    <div class="d-flex justify-content-between">
+                        <strong>Perimeter Fencing & Plant Delivery</strong>
+                        <span class="text-muted small">Yesterday, 14:15</span>
+                    </div>
+                    <p class="text-muted small mb-0 mt-1">Access control verified for RDP development block. Delivery batch received in full.</p>
+                </div>
             </div>
         </div>
     </div>
 
-        </div> <!-- End of grid -->
-    </div> <!-- End of job-details-tab -->
-
-    <!-- Daily Logs Tab -->
-    <div class="tab-pane fade" id="daily-logs" role="tabpanel">
-        <div class="card mt-3">
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TAB 3: SCHEDULE VIEW                                        -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <div class="tab-pane" id="schedule" role="tabpanel">
+        <div class="card mt-3 shadow-sm border">
+            <div class="card-header d-flex justify-content-between align-items-center bg-white">
+                <h5 class="mb-0" style="color:var(--color-primary, #C5221F); font-weight:700;">Project Schedule & Timeline</h5>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openAppModal('addScheduleModal')">
+                    + Add Phase Milestone
+                </button>
+            </div>
             <div class="card-body">
-                <h4 style="color:var(--color-primary)">Daily Logs</h4>
-                <p class="text-muted">No daily logs recorded for this job yet.</p>
-                <button class="btn btn-primary">Add Daily Log</button>
+                <table class="table align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Phase Description</th>
+                            <th>Target Date</th>
+                            <th>Status</th>
+                            <th>Assigned Staff</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scheduleTableBody">
+                        <tr>
+                            <td>Site Excavation & Foundation Trenching</td>
+                            <td>24 Oct 2026</td>
+                            <td><span class="badge badge-warning text-dark">In Progress</span></td>
+                            <td>Office / QS Team</td>
+                        </tr>
+                        <tr>
+                            <td>Slab Pour & Structural Framing</td>
+                            <td>08 Nov 2026</td>
+                            <td><span class="badge badge-neutral">Scheduled</span></td>
+                            <td>Office / QS Team</td>
+                        </tr>
+                        <tr>
+                            <td>Brickwork & Roof Assembly</td>
+                            <td>22 Nov 2026</td>
+                            <td><span class="badge badge-neutral">Pending</span></td>
+                            <td>Office / QS Team</td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
 
-    <!-- Schedule Tab -->
-    <div class="tab-pane fade" id="schedule" role="tabpanel">
-        <div class="card mt-3">
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TAB 4: PURCHASE ORDERS VIEW                                 -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <div class="tab-pane" id="purchase-orders" role="tabpanel">
+        <div class="card mt-3 shadow-sm border">
+            <div class="card-header d-flex justify-content-between align-items-center bg-white">
+                <h5 class="mb-0" style="color:var(--color-primary, #C5221F); font-weight:700;">Purchase Orders & Material Requisitions</h5>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openAppModal('addPOModal')">
+                    + Create Purchase Order
+                </button>
+            </div>
             <div class="card-body">
-                <h4 style="color:var(--color-primary)">Project Schedule</h4>
-                <p class="text-muted">The schedule timeline is currently empty.</p>
-                <button class="btn btn-primary">Create Schedule</button>
+                <table class="table align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>PO Ref</th>
+                            <th>Vendor / Supplier</th>
+                            <th>Description</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="poTableBody">
+                        <tr>
+                            <td><strong>PO-8812</strong></td>
+                            <td>Gauteng ReadyMix Concrete</td>
+                            <td>Grade 25 Concrete (40m³)</td>
+                            <td>R 48,000.00</td>
+                            <td><span class="badge badge-success">Dispatched</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>PO-8815</strong></td>
+                            <td>Soweto Building Supplies</td>
+                            <td>Standard Maxi Bricks (12,000 units)</td>
+                            <td>R 36,500.00</td>
+                            <td><span class="badge badge-info">Approved</span></td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
 
-    <!-- Purchase Orders Tab -->
-    <div class="tab-pane fade" id="purchase-orders" role="tabpanel">
-        <div class="card mt-3">
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!-- TAB 5: DOCUMENTS VIEW                                       -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <div class="tab-pane" id="documents" role="tabpanel">
+        <div class="card mt-3 shadow-sm border">
+            <div class="card-header d-flex justify-content-between align-items-center bg-white">
+                <h5 class="mb-0" style="color:var(--color-primary, #C5221F); font-weight:700;">Document Manager</h5>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openAppModal('uploadDocModal')">
+                    + Upload New Document
+                </button>
+            </div>
             <div class="card-body">
-                <h4 style="color:var(--color-primary)">Purchase Orders</h4>
-                <p class="text-muted">No purchase orders linked to this job.</p>
-                <button class="btn btn-primary">Create PO</button>
+                <table class="table align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Document Title</th>
+                            <th>Type</th>
+                            <th>Date Added</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="fullDocTableBody">
+                        <tr>
+                            <td><strong>NHBRC_Site_Registration.pdf</strong></td>
+                            <td>Compliance</td>
+                            <td>15 Jan 2025</td>
+                            <td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="showToast('Downloading NHBRC file...', 'info')">Download</button></td>
+                        </tr>
+                        <tr>
+                            <td><strong>BOQ_Quantity_Survey.xlsx</strong></td>
+                            <td>Bill of Quantities</td>
+                            <td>02 Feb 2025</td>
+                            <td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="showToast('Downloading BOQ spreadsheet...', 'info')">Download</button></td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
 
-    <!-- Documents Tab -->
-    <div class="tab-pane fade" id="documents" role="tabpanel">
-        <div class="card mt-3">
-            <div class="card-body">
-                <h4 style="color:var(--color-primary)">Document Manager</h4>
-                <p class="text-muted">You can upload documents in the Job Details view or here.</p>
-                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#uploadDocModal">Upload Document</button>
-            </div>
-        </div>
-    </div>
-</div> <!-- End of tab-content -->
-
-<!-- Modals -->
-<div class="modal fade" id="editJobModal" tabindex="-1">
-    <div class="modal-dialog"><div class="modal-content">
-        <form asp-controller="Dashboard" asp-action="PlaceholderAction" method="post">
-            <input type="hidden" name="message" value="Job details updated successfully." />
-            <div class="modal-header"><h5 class="modal-title">Edit Job Details</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-            <div class="modal-body">
-                <div class="mb-3"><label class="form-label">Description</label><input type="text" name="Description" class="form-control" value="@Model.Description" /></div>
-                <div class="mb-3"><label class="form-label">Building Type</label><input type="text" name="BuildingType" class="form-control" value="@Model.BuildingType" /></div>
-            </div>
-            <div class="modal-footer"><button type="submit" class="btn btn-primary">Save Changes</button></div>
-        </form>
-    </div></div>
 </div>
 
-<div class="modal fade" id="editClientModal" tabindex="-1">
-    <div class="modal-dialog"><div class="modal-content">
-        <form asp-controller="Dashboard" asp-action="PlaceholderAction" method="post">
-            <input type="hidden" name="message" value="Client details updated successfully." />
-            <div class="modal-header"><h5 class="modal-title">Edit Client Details</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-            <div class="modal-body">
-                <div class="mb-3"><label class="form-label">Client Name</label><input type="text" name="ClientName" class="form-control" value="@Model.ClientName" /></div>
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- MODALS                                                      -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- 1. Edit Job Details Modal -->
+<div class="app-modal" id="editJobModal" onclick="closeAppModalOnOutside(event, 'editJobModal')">
+    <div class="app-modal-dialog">
+        <div class="modal-head">
+            <h5>Edit Job Details</h5>
+            <button type="button" class="modal-close-btn" onclick="closeAppModal('editJobModal')">&times;</button>
+        </div>
+        <div class="p-3">
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Description</label>
+                <input type="text" id="mDescription" class="form-control" value="@Model.Description" />
             </div>
-            <div class="modal-footer"><button type="submit" class="btn btn-primary">Save Changes</button></div>
-        </form>
-    </div></div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Building Type</label>
+                <input type="text" id="mBuildingType" class="form-control" value="@Model.BuildingType" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Estimated Cost / Budget (ZAR)</label>
+                <input type="number" step="0.01" id="mEstimatedCost" class="form-control" value="@Model.EstimatedCost" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Tax Profile</label>
+                <select id="mTaxProfile" class="form-select">
+                    <option value="RSA — Standard (15% VAT)" selected>RSA — Standard (15% VAT)</option>
+                    <option value="Zero-Rated Construction">Zero-Rated Construction</option>
+                    <option value="Tax Exempt Project">Tax Exempt Project</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Site Manager</label>
+                <input type="text" id="mSiteManager" class="form-control" value="@Model.SiteManager" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">NHBRC Compliance Status</label>
+                <select id="mNhbrcStatus" class="form-select">
+                    <option value="Verified" selected="@(Model.NhbrcCompliant ? "selected" : null)">Verified</option>
+                    <option value="Pending" selected="@(!Model.NhbrcCompliant ? "selected" : null)">Pending</option>
+                </select>
+            </div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 p-3 bg-light border-top">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeAppModal('editJobModal')">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#C5221F; border-color:#C5221F;" onclick="saveJobModalChanges()">Save Changes</button>
+        </div>
+    </div>
 </div>
 
-<div class="modal fade" id="editLocationModal" tabindex="-1">
-    <div class="modal-dialog"><div class="modal-content">
-        <form asp-controller="Dashboard" asp-action="PlaceholderAction" method="post">
-            <input type="hidden" name="message" value="Work location updated successfully." />
-            <div class="modal-header"><h5 class="modal-title">Edit Work Location</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-            <div class="modal-body">
-                <div class="mb-3"><label class="form-label">Address</label><input type="text" name="Location" class="form-control" value="@Model.Location" /></div>
+<!-- 2. Edit Client Modal -->
+<div class="app-modal" id="editClientModal" onclick="closeAppModalOnOutside(event, 'editClientModal')">
+    <div class="app-modal-dialog">
+        <div class="modal-head">
+            <h5>Edit Client Information</h5>
+            <button type="button" class="modal-close-btn" onclick="closeAppModal('editClientModal')">&times;</button>
+        </div>
+        <div class="p-3">
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Client Name / Business Name</label>
+                <input type="text" id="mClientName" class="form-control" value="@Model.ClientName" />
             </div>
-            <div class="modal-footer"><button type="submit" class="btn btn-primary">Save Changes</button></div>
-        </form>
-    </div></div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Client Contact Phone</label>
+                <input type="text" id="mClientPhone" class="form-control" value="+27 11 000 0000" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Client Email</label>
+                <input type="email" id="mClientEmail" class="form-control" value="client@ubuhlebethu.co.za" />
+            </div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 p-3 bg-light border-top">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeAppModal('editClientModal')">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#C5221F; border-color:#C5221F;" onclick="saveClientModalChanges()">Save Changes</button>
+        </div>
+    </div>
 </div>
 
-<div class="modal fade" id="uploadDocModal" tabindex="-1">
-    <div class="modal-dialog"><div class="modal-content">
-        <form asp-controller="Dashboard" asp-action="PlaceholderAction" method="post" enctype="multipart/form-data">
-            <input type="hidden" name="message" value="Document uploaded successfully." />
-            <div class="modal-header"><h5 class="modal-title">Upload Document</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-            <div class="modal-body">
-                <div class="mb-3"><label class="form-label">Select File</label><input type="file" name="file" class="form-control" required /></div>
+<!-- 3. Edit Location Modal -->
+<div class="app-modal" id="editLocationModal" onclick="closeAppModalOnOutside(event, 'editLocationModal')">
+    <div class="app-modal-dialog">
+        <div class="modal-head">
+            <h5>Edit Work Location</h5>
+            <button type="button" class="modal-close-btn" onclick="closeAppModal('editLocationModal')">&times;</button>
+        </div>
+        <div class="p-3">
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Physical Site Address</label>
+                <input type="text" id="mLocation" class="form-control" value="@Model.Location" />
             </div>
-            <div class="modal-footer"><button type="submit" class="btn btn-primary">Upload</button></div>
-        </form>
-    </div></div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 p-3 bg-light border-top">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeAppModal('editLocationModal')">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#C5221F; border-color:#C5221F;" onclick="saveLocationModalChanges()">Save Changes</button>
+        </div>
+    </div>
 </div>
 
+<!-- 4. Upload Document Modal -->
+<div class="app-modal" id="uploadDocModal" onclick="closeAppModalOnOutside(event, 'uploadDocModal')">
+    <div class="app-modal-dialog">
+        <div class="modal-head">
+            <h5>Upload Project Document</h5>
+            <button type="button" class="modal-close-btn" onclick="closeAppModal('uploadDocModal')">&times;</button>
+        </div>
+        <div class="p-3">
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Document Title</label>
+                <input type="text" id="mDocName" class="form-control" placeholder="e.g. Structural_Engineering_Certificate.pdf" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Select File</label>
+                <input type="file" id="mDocFile" class="form-control" />
+            </div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 p-3 bg-light border-top">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeAppModal('uploadDocModal')">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#C5221F; border-color:#C5221F;" onclick="saveDocumentModalUpload()">Upload Document</button>
+        </div>
+    </div>
+</div>
+
+<!-- 5. Add Daily Log Modal (Replaces Browser Prompt) -->
+<div class="app-modal" id="addDailyLogModal" onclick="closeAppModalOnOutside(event, 'addDailyLogModal')">
+    <div class="app-modal-dialog">
+        <div class="modal-head">
+            <h5>Add Site Daily Log</h5>
+            <button type="button" class="modal-close-btn" onclick="closeAppModal('addDailyLogModal')">&times;</button>
+        </div>
+        <div class="p-3">
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Activity / Inspection Title</label>
+                <input type="text" id="mDailyLogTitle" class="form-control" placeholder="e.g. Concrete Pour & Rebar Inspection" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Detailed Site Observation</label>
+                <textarea id="mDailyLogText" class="form-control" rows="3" placeholder="Enter weather, crew activity, safety remarks, and delivery notes..."></textarea>
+            </div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 p-3 bg-light border-top">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeAppModal('addDailyLogModal')">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#C5221F; border-color:#C5221F;" onclick="saveDailyLogModal()">Save Entry</button>
+        </div>
+    </div>
+</div>
+
+<!-- 6. Add Phase Milestone Modal (Replaces Browser Prompt) -->
+<div class="app-modal" id="addScheduleModal" onclick="closeAppModalOnOutside(event, 'addScheduleModal')">
+    <div class="app-modal-dialog">
+        <div class="modal-head">
+            <h5>Add Schedule Milestone</h5>
+            <button type="button" class="modal-close-btn" onclick="closeAppModal('addScheduleModal')">&times;</button>
+        </div>
+        <div class="p-3">
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Milestone / Phase Description</label>
+                <input type="text" id="mScheduleTitle" class="form-control" placeholder="e.g. Electrical & Plumbing First Fix" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Target Completion Date</label>
+                <input type="date" id="mScheduleDate" class="form-control" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Status</label>
+                <select id="mScheduleStatus" class="form-select">
+                    <option value="Scheduled">Scheduled</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Pending">Pending</option>
+                </select>
+            </div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 p-3 bg-light border-top">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeAppModal('addScheduleModal')">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#C5221F; border-color:#C5221F;" onclick="saveScheduleModal()">Save Milestone</button>
+        </div>
+    </div>
+</div>
+
+<!-- 7. Create Purchase Order Modal (Replaces Browser Prompt) -->
+<div class="app-modal" id="addPOModal" onclick="closeAppModalOnOutside(event, 'addPOModal')">
+    <div class="app-modal-dialog">
+        <div class="modal-head">
+            <h5>Create Purchase Order</h5>
+            <button type="button" class="modal-close-btn" onclick="closeAppModal('addPOModal')">&times;</button>
+        </div>
+        <div class="p-3">
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Vendor / Supplier Name</label>
+                <input type="text" id="mPOVendor" class="form-control" placeholder="e.g. Soweto ReadyMix" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Materials / Items Description</label>
+                <input type="text" id="mPODescription" class="form-control" placeholder="e.g. 50x Bags NPC Cement 42.5N" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Order Value (ZAR)</label>
+                <input type="number" step="0.01" id="mPOAmount" class="form-control" placeholder="e.g. 6500.00" />
+            </div>
+        </div>
+        <div class="d-flex justify-content-end gap-2 p-3 bg-light border-top">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeAppModal('addPOModal')">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" style="background:#C5221F; border-color:#C5221F;" onclick="savePOModal()">Issue PO</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // 1. Tab Switching Function
+        function activateTab(event, targetTabId) {
+            if (event) {
+                event.preventDefault();
+            }
+
+            // Toggle button states
+            document.querySelectorAll('#myTab .tab-nav-link').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            if (event && event.currentTarget) {
+                event.currentTarget.classList.add('active');
+            }
+
+            // Toggle pane visibility
+            document.querySelectorAll('#myTabContent .tab-pane').forEach(pane => {
+                pane.classList.remove('active');
+                pane.style.display = 'none';
+            });
+
+            const activePane = document.getElementById(targetTabId);
+            if (activePane) {
+                activePane.classList.add('active');
+                activePane.style.display = 'block';
+            }
+        }
+
+        // 2. Modal Open / Close Controls
+        function openAppModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal) {
+                modal.classList.add('show');
+            }
+        }
+
+        function closeAppModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal) {
+                modal.classList.remove('show');
+            }
+        }
+
+        function closeAppModalOnOutside(e, modalId) {
+            if (e.target.id === modalId) {
+                closeAppModal(modalId);
+            }
+        }
+
+        // 3. Save Modal Handlers
+        function saveJobModalChanges() {
+            const valDesc = document.getElementById('mDescription').value;
+            const valType = document.getElementById('mBuildingType').value;
+            const valTax = document.getElementById('mTaxProfile').value;
+            const valCost = parseFloat(document.getElementById('mEstimatedCost').value) || 0;
+            const valSiteMgr = document.getElementById('mSiteManager').value;
+            const valNhbrc = document.getElementById('mNhbrcStatus').value;
+
+            document.getElementById('dispJobDescription').textContent = valDesc;
+            document.getElementById('dispJobBuildingType').textContent = valType;
+            document.getElementById('stripDescription').textContent = valDesc;
+            document.getElementById('dispTaxProfile').textContent = valTax;
+            document.getElementById('dispInvoiceMethod').textContent = `Fixed Price (R ${valCost.toLocaleString('en-ZA', { minimumFractionDigits: 2 })})`;
+            document.getElementById('dispSiteManager').textContent = valSiteMgr;
+            document.getElementById('dispEstBudget').textContent = `R ${valCost.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}`;
+
+            const nhbrcContainer = document.getElementById('dispNhbrcContainer');
+            if (valNhbrc === 'Verified') {
+                nhbrcContainer.innerHTML = '<span class="badge badge-success">Verified</span>';
+            } else {
+                nhbrcContainer.innerHTML = '<span class="badge badge-warning">Pending</span>';
+            }
+
+            closeAppModal('editJobModal');
+            showToast('All job details updated successfully.', 'success');
+        }
+
+        function saveClientModalChanges() {
+            const valClient = document.getElementById('mClientName').value;
+            const valPhone = document.getElementById('mClientPhone').value;
+            const valEmail = document.getElementById('mClientEmail').value;
+
+            document.getElementById('dispClientName').textContent = valClient;
+            document.getElementById('stripClientName').textContent = valClient;
+            document.getElementById('dispClientPhone').textContent = valPhone;
+            document.getElementById('dispClientEmail').textContent = valEmail;
+
+            closeAppModal('editClientModal');
+            showToast('Client details updated.', 'success');
+        }
+
+        function saveLocationModalChanges() {
+            const valLoc = document.getElementById('mLocation').value;
+
+            document.getElementById('dispClientLocation').textContent = valLoc;
+            const mapLink = document.getElementById('dispMapLink');
+            mapLink.textContent = valLoc + ', South Africa';
+            mapLink.href = 'https://maps.google.com?q=' + encodeURIComponent(valLoc);
+
+            document.getElementById('mapFrame').src = 'https://maps.google.com/maps?q=' + encodeURIComponent(valLoc) + ',South+Africa&t=&z=12&ie=UTF8&iwloc=&output=embed';
+
+            closeAppModal('editLocationModal');
+            showToast('Work location updated.', 'success');
+        }
+
+        function saveDocumentModalUpload() {
+            const fileInput = document.getElementById('mDocFile');
+            const customTitle = document.getElementById('mDocName').value.trim();
+
+            if (!fileInput.files.length && !customTitle) {
+                alert('Please select a file or provide a title.');
+                return;
+            }
+
+            const fileName = customTitle || fileInput.files[0].name;
+
+            const miniList = document.getElementById('jobDocList');
+            const miniItem = document.createElement('li');
+            miniItem.className = 'doc-item';
+            miniItem.style.cssText = 'display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;';
+            miniItem.innerHTML = `
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:18px;height:18px;color:#22c55e;">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                    </svg>
+                    <div>
+                        <div class="doc-name" style="font-weight:600; font-size:0.85rem;">${fileName}</div>
+                        <div class="small text-muted">Uploaded Just now</div>
+                    </div>
+                </div>
+                <span class="badge badge-success">Uploaded</span>
+            `;
+            miniList.prepend(miniItem);
+
+            const fullTable = document.getElementById('fullDocTableBody');
+            const fullRow = document.createElement('tr');
+            fullRow.innerHTML = `
+                <td><strong>${fileName}</strong></td>
+                <td>General</td>
+                <td>Just now</td>
+                <td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="showToast('Downloading document...', 'info')">Download</button></td>
+            `;
+            fullTable.prepend(fullRow);
+
+            closeAppModal('uploadDocModal');
+            document.getElementById('mDocName').value = '';
+            fileInput.value = '';
+            showToast('Document uploaded successfully.', 'success');
+        }
+
+        // 4. Modal Handlers for Daily Logs, Schedule, and Purchase Orders
+        function saveDailyLogModal() {
+            const title = document.getElementById('mDailyLogTitle').value.trim();
+            const text = document.getElementById('mDailyLogText').value.trim();
+
+            if (!title || !text) {
+                alert('Please provide both a title and daily observation notes.');
+                return;
+            }
+
+            const list = document.getElementById('dailyLogsList');
+            const item = document.createElement('div');
+            item.className = 'p-3 border-start border-3 border-danger bg-light rounded mb-2';
+            item.innerHTML = `
+                <div class="d-flex justify-content-between">
+                    <strong>${title}</strong>
+                    <span class="text-muted small">Just now</span>
+                </div>
+                <p class="text-muted small mb-0 mt-1">${text}</p>
+            `;
+            list.prepend(item);
+
+            closeAppModal('addDailyLogModal');
+            document.getElementById('mDailyLogTitle').value = '';
+            document.getElementById('mDailyLogText').value = '';
+            showToast('Daily log entry recorded.', 'success');
+        }
+
+        function saveScheduleModal() {
+            const title = document.getElementById('mScheduleTitle').value.trim();
+            const dateVal = document.getElementById('mScheduleDate').value;
+            const statusVal = document.getElementById('mScheduleStatus').value;
+
+            if (!title) {
+                alert('Please enter a milestone description.');
+                return;
+            }
+
+            const formattedDate = dateVal ? new Date(dateVal).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Upcoming';
+            const badgeClass = statusVal === 'In Progress' ? 'badge-warning text-dark' : 'badge-neutral';
+
+            const tbody = document.getElementById('scheduleTableBody');
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${title}</td>
+                <td>${formattedDate}</td>
+                <td><span class="badge ${badgeClass}">${statusVal}</span></td>
+                <td>Office / QS Team</td>
+            `;
+            tbody.prepend(row);
+
+            closeAppModal('addScheduleModal');
+            document.getElementById('mScheduleTitle').value = '';
+            document.getElementById('mScheduleDate').value = '';
+            showToast('Phase milestone added to schedule.', 'success');
+        }
+
+        function savePOModal() {
+            const vendor = document.getElementById('mPOVendor').value.trim();
+            const desc = document.getElementById('mPODescription').value.trim();
+            const amount = parseFloat(document.getElementById('mPOAmount').value) || 0;
+
+            if (!vendor || !desc) {
+                alert('Please specify the vendor and materials description.');
+                return;
+            }
+
+            const poNum = 'PO-' + Math.floor(1000 + Math.random() * 9000);
+            const tbody = document.getElementById('poTableBody');
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td><strong>${poNum}</strong></td>
+                <td>${vendor}</td>
+                <td>${desc}</td>
+                <td>R ${amount.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}</td>
+                <td><span class="badge badge-warning text-dark">Pending Sign-off</span></td>
+            `;
+            tbody.prepend(row);
+
+            closeAppModal('addPOModal');
+            document.getElementById('mPOVendor').value = '';
+            document.getElementById('mPODescription').value = '';
+            document.getElementById('mPOAmount').value = '';
+            showToast('Purchase order created successfully.', 'success');
+        }
+
+        // 5. Notes Inline Saver
+        function saveJobNoteInline() {
+            const noteArea = document.getElementById('noteArea');
+            if (!noteArea.value.trim()) return;
+
+            const stat = document.getElementById('noteSavedStatus');
+            stat.style.display = 'inline';
+            setTimeout(() => { stat.style.display = 'none'; }, 2000);
+            showToast('Notes saved successfully.', 'success');
+        }
+
+        // Initialize Default Active Tab on DOM Ready
+        document.addEventListener('DOMContentLoaded', function () {
+            activateTab(null, 'job-details');
+        });
+    </script>
+}
