@@ -10,7 +10,7 @@ namespace UbuhlebethuConnectPro.Api.Data
             var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();
             var userManager = serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
-            string[] roles = { "Admin", "Office", "SiteManager", "FieldWorker", "Manager", "Executive", "Client", "MobileWorker" };
+            string[] roles = { "Admin", "Office", "SiteManager", "FieldWorker", "Manager", "Executive", "Client", "MobileWorker", "Management" };
 
             foreach (var role in roles)
             {
@@ -37,6 +37,12 @@ namespace UbuhlebethuConnectPro.Api.Data
 
             foreach (var u in users)
             {
+              try
+              {
+                // never fail on a role that has not been created yet
+                if (!await roleManager.RoleExistsAsync(u.role))
+                    await roleManager.CreateAsync(new IdentityRole(u.role));
+
                 var user = await userManager.FindByNameAsync(u.username);
                 if (user == null)
                 {
@@ -61,6 +67,11 @@ namespace UbuhlebethuConnectPro.Api.Data
                         await userManager.AddToRoleAsync(user, u.role);
                     }
                 }
+              }
+              catch (Exception ex)
+              {
+                  Console.WriteLine($"Seeding user '{u.username}' failed: {ex.Message}");
+              }
             }
         }
     }

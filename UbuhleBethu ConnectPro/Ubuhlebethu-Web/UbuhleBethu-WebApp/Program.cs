@@ -18,6 +18,8 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
 
+    // Optional, git-ignored file for local secrets (never commit it).
+    builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
     // ─────────────────────────────────────────────────────────────────────────
     // Serilog
     // ─────────────────────────────────────────────────────────────────────────
@@ -57,6 +59,7 @@ try
     // JwtHandler (DelegatingHandler) – scoped
     // ─────────────────────────────────────────────────────────────────────────
     builder.Services.AddScoped<JwtHandler>();
+    builder.Services.AddHttpClient<UbuhlebethuConnectPro.WebApp.Services.ICurrencyService, UbuhlebethuConnectPro.WebApp.Services.CurrencyService>();
 
     // ─────────────────────────────────────────────────────────────────────────
     // Typed HttpClient for ConnectProApiClient with JwtHandler middleware

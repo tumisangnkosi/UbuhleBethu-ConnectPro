@@ -1638,3 +1638,26 @@ body.login-page {
         padding: 24px;
     }
 }
+
+/* ── AI Insights layout (aligned, left-aligned text) ─────────────────────── */
+.ai-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;align-items:start}
+.ai-card{background:#fff;border:1px solid var(--border-color,#e5e7eb);border-radius:12px;padding:24px;text-align:left}
+.ai-card-head{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.ai-icon{width:40px;height:40px;border-radius:10px;background:var(--color-primary);color:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ai-icon svg{width:22px;height:22px}
+.ai-card-title{margin:0;font-size:1.1rem;font-weight:600;color:var(--text-main)}
+.ai-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.ai-kpi{background:#f8fafc;border:1px solid var(--border-color,#e5e7eb);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.ai-kpi-num{font-size:1.25rem;font-weight:700;color:var(--text-main)}
+.ai-kpi-label{font-size:.75rem;color:var(--text-muted)}
+.ai-para{padding:14px 0;border-top:1px solid var(--border-color,#e5e7eb)}
+.ai-para:first-child{border-top:0;padding-top:0}
+.ai-para-title{margin:0 0 6px;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text-muted)}
+.ai-para p,.ai-body>p{margin:0;font-size:.97rem;line-height:1.65;color:var(--text-secondary);text-align:left;overflow-wrap:anywhere}
+.ai-help{font-size:.85rem;color:var(--text-muted);margin:8px 0 18px;line-height:1.5}
+.ai-label{display:block;font-size:.85rem;font-weight:500;color:var(--text-secondary);margin-bottom:6px}
+@media (max-width:900px){.ai-layout{grid-template-columns:1fr}.ai-kpis{grid-template-columns:1fr}}
+
+/* ── Quote status badges: larger, high-contrast, no red/yellow clash ─────── */
+.badge-submitted{background:#1e40af;color:#fff;font-size:.85rem;font-weight:700;padding:6px 14px;border-radius:999px;letter-spacing:.02em;line-height:1.2;display:inline-block;white-space:nowrap}
+.badge-submitted::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#93c5fd;margin-right:7px}

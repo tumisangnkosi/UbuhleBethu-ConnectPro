@@ -32,13 +32,13 @@
         <p class="page-subtitle">Submitted @Model.RequestDate.ToLocalTime().ToString("dd MMM yyyy")</p>
     </div>
     <div class="page-actions">
-        <span class="badge @statusBadge" style="font-size:0.75rem; padding:5px 12px;">@Model.Status</span>
-        <a class="btn btn-action-navy btn-sm" href="/Dashboard/PlaceholderAction?message=Creating project in the system..." style="display:inline-flex; align-items:center;">
+        <span class="badge @statusBadge" style="font-size:0.9rem; padding:7px 16px;">@Model.Status</span>
+        <form asp-controller="Quotation" asp-action="Approve" asp-route-id="@Model.Id" method="post" style="display:inline;"><button type="submit" class="btn btn-action-navy btn-sm" style="display:inline-flex; align-items:center;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;margin-right:4px;">
                 <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
             </svg>
             Create Project
-        </a>
+        </button></form>
     </div>
 </div>
 

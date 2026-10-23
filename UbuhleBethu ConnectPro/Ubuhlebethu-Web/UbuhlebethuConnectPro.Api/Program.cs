@@ -28,6 +28,28 @@ try
 {
     Log.Information("Starting UbuhlebethuConnectPro API...");
     var builder = WebApplication.CreateBuilder(args);
+    // Optional, git-ignored file for local secrets (never commit it).
+    builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+
+    // If nothing tells Kestrel which port to use (e.g. started without a launch profile it would pick 5000),
+    // use the port the web app expects.
+    if (string.IsNullOrWhiteSpace(builder.Configuration["urls"])
+        && string.IsNullOrWhiteSpace(builder.Configuration["HTTP_PORTS"])
+        && string.IsNullOrWhiteSpace(builder.Configuration["HTTPS_PORTS"]))
+    {
+        builder.WebHost.UseUrls("http://localhost:5025");
+    }
+
+    // Fail fast with a message that says exactly what to do (an empty value used to surface as the cryptic
+    // "The ConnectionString property has not been initialized").
+    if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("DefaultConnection"))
+        || string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Key"]))
+    {
+        throw new InvalidOperationException(
+            "Missing configuration: 'ConnectionStrings:DefaultConnection' and/or 'Jwt:Key' is empty. " +
+            "Create UbuhlebethuConnectPro.Api/appsettings.Local.json (it is git-ignored, so it is NOT in git) " +
+            "or set the environment variables ConnectionStrings__DefaultConnection and Jwt__Key.");
+    }
     builder.Host.UseSerilog((context, services, configuration) => configuration
         .ReadFrom.Configuration(context.Configuration)
         .ReadFrom.Services(services)
@@ -173,21 +195,32 @@ app.UseHttpsRedirection();
 app.UseCors();
 
 app.UseRateLimiter();
-// Automatically apply EF Migrations
+// Automatically apply EF Migrations, then seed. Separate try blocks so a seeding problem is never hidden by
+// (or hides) a migration problem.
 using (var scope = app.Services.CreateScope())
 {
-    var dbContext = scope.ServiceProvider.GetRequiredService<UbuhlebethuConnectPro.WebApp.Data.ApplicationDbContext>();
     try
     {
+        var dbContext = scope.ServiceProvider.GetRequiredService<UbuhlebethuConnectPro.WebApp.Data.ApplicationDbContext>();
         dbContext.Database.Migrate();
         Log.Information("Database migrations applied successfully.");
-        await UbuhlebethuConnectPro.Api.Data.DbSeeder.SeedRolesAndUsersAsync(scope.ServiceProvider);
     }
     catch (Exception ex)
     {
         Log.Error(ex, "An error occurred while applying database migrations.");
     }
+
+    try
+    {
+        await UbuhlebethuConnectPro.Api.Data.DbSeeder.SeedRolesAndUsersAsync(scope.ServiceProvider);
+    }
+    catch (Exception ex)
+    {
+        Log.Error(ex, "An error occurred while seeding roles and users.");
+    }
 }
+
+app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).AllowAnonymous();
 
     app.UseAuthentication();
 app.UseAuthorization();

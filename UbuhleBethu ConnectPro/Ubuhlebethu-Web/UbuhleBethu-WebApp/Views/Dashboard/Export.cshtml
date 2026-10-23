@@ -6,7 +6,7 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">Data Export</h1>
-        <p class="page-subtitle">Export system records to CSV, Excel, or PDF for external reporting.</p>
+        <p class="page-subtitle">Download system records as a CSV file you can open in Excel.</p>
     </div>
 </div>
 
@@ -16,7 +16,7 @@
         <div>
             <h4 style="margin-top: 0; color: var(--text-main); font-weight: 600; margin-bottom: 16px;">Export Criteria</h4>
             
-            <form method="post" asp-controller="Dashboard" asp-action="GenerateExport">
+            <form method="get" asp-controller="Dashboard" asp-action="DownloadCsv">
                 <div class="mb-3">
                     <label class="form-label" style="font-size: 0.85rem; font-weight: 500; color: var(--text-secondary);">Module</label>
                     <select name="module" class="form-select">
@@ -30,8 +30,8 @@
                 <div class="mb-3">
                     <label class="form-label" style="font-size: 0.85rem; font-weight: 500; color: var(--text-secondary);">Date Range</label>
                     <div style="display: flex; gap: 12px;">
-                        <input type="date" class="form-control" value="2023-01-01" />
-                        <input type="date" class="form-control" value="@DateTime.Now.ToString("yyyy-MM-dd")" />
+                        <input type="date" name="from" class="form-control" value="2023-01-01" aria-label="From date" />
+                        <input type="date" name="to" class="form-control" value="@DateTime.Now.ToString("yyyy-MM-dd")" aria-label="To date" />
                     </div>
                 </div>
 
@@ -48,7 +48,7 @@
                         <polyline points="7 10 12 15 17 10"></polyline>
                         <line x1="12" y1="15" x2="12" y2="3"></line>
                     </svg>
-                    Generate Export
+                    Download CSV
                 </button>
             </form>
         </div>

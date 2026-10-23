@@ -283,6 +283,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         {
             var userDto = await _apiClient.GetUserAsync(id);
             if (userDto == null) return NotFound();
+            ViewBag.UserId = id;
             return View("Deactivate", userDto.UserName);
         }
 

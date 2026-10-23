@@ -100,10 +100,10 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         }
 
         [Authorize(Roles = "Admin")]
-        public IActionResult Admin() => View();
+        public IActionResult Admin() => RedirectToAction("Index", "Admin");
 
         [Authorize(Roles = "Admin")]
-        public IActionResult UserMgmt() => View();
+        public IActionResult UserMgmt() => RedirectToAction("Index", "Admin");
 
         [Authorize(Roles = "Manager,Admin,SystemAdmin,Management")]
         public async Task<IActionResult> Management()
@@ -130,24 +130,45 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         [Authorize(Roles = "Manager,Admin,SystemAdmin,Management")]
         public async Task<IActionResult> Export() => View(await GetJobsAsync());
 
-        [HttpPost]
-        [Authorize(Roles = "Manager,Admin,SystemAdmin,Management")]
-        public async Task<IActionResult> GenerateExport(string module)
+        private static string Csv(object? v)
+        {
+            var t = Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+            // Neutralise spreadsheet formula injection, then quote.
+            if (t.Length > 0 && "=+-@\t\r".IndexOf(t[0]) >= 0) t = "'" + t;
+            return "\"" + t.Replace("\"", "\"\"") + "\"";
+        }
+
+        /// <summary>Downloads project records as a CSV file (GET so a plain link works).</summary>
+        [HttpGet]
+        [Authorize(Roles = "Manager,Admin,SystemAdmin,Management,Office")]
+        public async Task<IActionResult> DownloadCsv(string? module, DateTime? from = null, DateTime? to = null)
         {
             if (module == "User Audit Logs")
             {
+                if (!User.IsInRole("Admin") && !User.IsInRole("SystemAdmin")) return Forbid();
                 return await _apiClient.ExportAuditLogsAsync(null);
             }
-            
-            var jobs = await GetJobsAsync();
-            var builder = new System.Text.StringBuilder();
-            builder.AppendLine("Reference,Client,Project Type,Location,Estimated Cost,Invoiced,Progress,Status");
+
+            var jobs = (await GetJobsAsync()).AsEnumerable();
+            if (from.HasValue) jobs = jobs.Where(j => j.CreatedDate.Date >= from.Value.Date);
+            if (to.HasValue) jobs = jobs.Where(j => j.CreatedDate.Date <= to.Value.Date);
+
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Reference,Client,Project Type,Location,Estimated Cost (ZAR),Invoiced (ZAR),Progress %,Status,Created");
             foreach (var j in jobs)
             {
-                builder.AppendLine($"\"{j.JobNumber}\",\"{j.ClientName}\",\"{j.BuildingType}\",\"{j.Location}\",{j.EstimatedCost},{j.InvoicedAmount},{j.Progress},\"{j.Status}\"");
+                sb.AppendLine(string.Join(",", new[]
+                {
+                    Csv(j.JobNumber), Csv(j.ClientName), Csv(j.BuildingType), Csv(j.Location),
+                    Csv(j.EstimatedCost), Csv(j.InvoicedAmount), Csv(j.Progress), Csv(j.Status),
+                    Csv(j.CreatedDate.ToString("yyyy-MM-dd"))
+                }));
             }
-            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(builder.ToString());
-            return File(bytes, "text/csv", $"Export_{module.Replace(" ", "").Replace("&", "And")}_{DateTime.Now:yyyyMMdd}.csv");
+            // UTF-8 BOM so Excel shows accented characters correctly.
+            var bytes = new System.Text.UTF8Encoding(true).GetPreamble()
+                .Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+            var safe = new string((module ?? "Projects").Where(char.IsLetterOrDigit).ToArray());
+            return File(bytes, "text/csv", $"Ubuhlebethu_{safe}_{DateTime.Now:yyyyMMdd}.csv");
         }
 
         [Authorize(Roles = "Manager,Admin,SystemAdmin,Management")]
