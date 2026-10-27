@@ -371,6 +371,58 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             return (await response.Content.ReadFromJsonAsync<List<Job>>(_jsonOptions)) ?? new List<Job>();
         }
 
+        public async Task<Job> UpdateJobAsync(Job job)
+        {
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/dashboard/jobs/{job.Id}", job);
+            await ThrowIfRejectedAsync(response);
+            return (await response.Content.ReadFromJsonAsync<Job>(_jsonOptions)) ?? job;
+        }
+
+        public async Task<List<ProjectActivityDto>> GetJobActivitiesAsync(Guid jobId)
+        {
+            var response = await _httpClient.GetAsync($"api/v1/dashboard/jobs/{jobId}/activities");
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadFromJsonAsync<List<ProjectActivityDto>>(_jsonOptions)) ?? new List<ProjectActivityDto>();
+        }
+
+        public async Task<ProjectActivityDto> AddJobActivityAsync(Guid jobId, ProjectActivityRequest request)
+        {
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/dashboard/jobs/{jobId}/activities", request);
+            await ThrowIfRejectedAsync(response);
+            return (await response.Content.ReadFromJsonAsync<ProjectActivityDto>(_jsonOptions)) ?? new ProjectActivityDto();
+        }
+
+        public async Task<ProjectFileDto?> GetJobFileAsync(string activityId)
+        {
+            var response = await _httpClient.GetAsync($"api/v1/dashboard/activities/{Uri.EscapeDataString(activityId)}/file");
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<ProjectFileDto>(_jsonOptions);
+        }
+
+        public async Task SetJobActivityStatusAsync(Guid jobId, string activityId, string status)
+        {
+            var response = await _httpClient.PostAsJsonAsync(
+                $"api/v1/dashboard/jobs/{jobId}/activities/{Uri.EscapeDataString(activityId)}/status", new { status });
+            await ThrowIfRejectedAsync(response);
+        }
+
+        private static async Task ThrowIfRejectedAsync(HttpResponseMessage response)
+        {
+            if (response.IsSuccessStatusCode) return;
+            if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                try
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                    if (doc.RootElement.TryGetProperty("error", out var e) && e.GetString() is { Length: > 0 } msg)
+                        throw new ApiRejectedException(msg);
+                }
+                catch (System.Text.Json.JsonException) { }
+            }
+            response.EnsureSuccessStatusCode();
+        }
+
         public async Task<List<QuoteRequest>> GetClientQuotesAsync(string username, DateTime? from, DateTime? to, string? status)
         {
             var url = $"api/v1/quotes/client/{username}?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&status={status}";

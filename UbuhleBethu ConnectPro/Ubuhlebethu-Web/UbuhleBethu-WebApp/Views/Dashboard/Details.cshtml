@@ -6,6 +6,28 @@
         ? Model.InvoicedAmount / Model.EstimatedCost * 100 : 0;
     decimal outstanding = Model.EstimatedCost - Model.InvoicedAmount;
     string progColor = Model.Progress >= 70 ? "success" : Model.Progress >= 40 ? "warning" : "primary";
+    var acts = (ViewBag.Activities as List<UbuhlebethuConnectPro.WebApp.ApiClient.ProjectActivityDto>) ?? new List<UbuhlebethuConnectPro.WebApp.ApiClient.ProjectActivityDto>();
+    bool canEdit = (ViewBag.CanEdit as bool?) ?? false;
+    var logs = acts.Where(a => a.Kind == "DailyLog").ToList();
+    var milestones = acts.Where(a => a.Kind == "Milestone").OrderBy(a => a.DueDate ?? "9999").ToList();
+    var orders = acts.Where(a => a.Kind == "PurchaseOrder").ToList();
+    var docs = acts.Where(a => a.Kind == "Document").ToList();
+    var contact = acts.FirstOrDefault(a => a.Kind == "ClientContact");
+    string clientPhone = string.IsNullOrWhiteSpace(contact?.Body) ? "Not provided" : contact!.Body!;
+    string clientEmail = string.IsNullOrWhiteSpace(contact?.Status) ? "Not provided" : contact!.Status!;
+    string Stamp(string iso) => DateTime.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var dt)
+        ? dt.ToLocalTime().ToString("dd MMM yyyy, HH:mm") : "";
+    string DayOnly(string? iso) => DateTime.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var dt)
+        ? dt.ToString("dd MMM yyyy") : "No date";
+    string MsBadge(string? st) => st == "Complete" ? "badge-success" : st == "In Progress" ? "badge-warning" : "badge-neutral";
+    string PoRef(string id) => "PO-" + id.Replace("-", "").Substring(0, 6).ToUpperInvariant();
+    string Money(string? v) => decimal.TryParse(v, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var d)
+        ? "R " + d.ToString("N2") : "R 0.00";
+}
+@Html.AntiForgeryToken()
+@if (!canEdit)
+{
+    <style>.edit-only { display: none !important; }</style>
 }
 
 <style>
@@ -196,7 +218,7 @@
                 <div class="card mb-3 shadow-sm border">
                     <div class="card-header d-flex justify-content-between align-items-center bg-white">
                         <span class="card-title fw-bold">Job Details</span>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="openAppModal('editJobModal')" style="display:inline-flex; align-items:center; gap:4px;">
+                        <button type="button" class="btn btn-secondary btn-sm edit-only" onclick="openAppModal('editJobModal')" style="display:inline-flex; align-items:center; gap:4px;">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;">
                                 <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
                                 <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
@@ -262,7 +284,7 @@
                 <div class="card mb-3 shadow-sm border">
                     <div class="card-header d-flex justify-content-between align-items-center bg-white">
                         <span class="card-title fw-bold">Client Details</span>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="openAppModal('editClientModal')" style="display:inline-flex; align-items:center; gap:4px;">
+                        <button type="button" class="btn btn-secondary btn-sm edit-only" onclick="openAppModal('editClientModal')" style="display:inline-flex; align-items:center; gap:4px;">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;">
                                 <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
                                 <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
@@ -282,11 +304,11 @@
                             </div>
                             <div class="detail-field">
                                 <div class="detail-key">Phone</div>
-                                <div class="detail-val" id="dispClientPhone">+27 11 000 0000</div>
+                                <div class="detail-val" id="dispClientPhone">@clientPhone</div>
                             </div>
                             <div class="detail-field">
                                 <div class="detail-key">Email</div>
-                                <div class="detail-val" id="dispClientEmail">client@ubuhlebethu.co.za</div>
+                                <div class="detail-val" id="dispClientEmail">@clientEmail</div>
                             </div>
                         </div>
                     </div>
@@ -296,7 +318,7 @@
                 <div class="card shadow-sm border">
                     <div class="card-header d-flex justify-content-between align-items-center bg-white">
                         <span class="card-title fw-bold">Documents</span>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="openAppModal('uploadDocModal')" style="display:inline-flex; align-items:center; gap:4px;">
+                        <button type="button" class="btn btn-secondary btn-sm edit-only" onclick="openAppModal('uploadDocModal')" style="display:inline-flex; align-items:center; gap:4px;">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;">
                                 <line x1="12" y1="5" x2="12" y2="19" />
                                 <line x1="5" y1="12" x2="19" y2="12" />
@@ -306,32 +328,20 @@
                     </div>
                     <div class="card-body">
                         <ul class="doc-list" id="jobDocList" style="list-style:none; padding:0; margin:0;">
-                            <li class="doc-item" style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
-                                <div style="display:flex; align-items:center; gap:10px;">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:18px;height:18px;color:#64748b;">
-                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                        <polyline points="14 2 14 8 20 8" />
-                                    </svg>
+                            @if (docs.Count == 0)
+                            {
+                                <li class="small text-muted" style="padding:8px 0;">No documents uploaded yet.</li>
+                            }
+                            @foreach (var d in docs.Take(5))
+                            {
+                                <li class="doc-item" style="display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
                                     <div>
-                                        <div class="doc-name" style="font-weight:600; font-size:0.85rem;">NHBRC_Site_Registration.pdf</div>
-                                        <div class="small text-muted">Uploaded 15 Jan 2025</div>
+                                        <div class="doc-name" style="font-weight:600; font-size:0.85rem;">@d.Title</div>
+                                        <div class="small text-muted">Uploaded @Stamp(d.CreatedAt)</div>
                                     </div>
-                                </div>
-                                <span class="badge badge-success">Approved</span>
-                            </li>
-                            <li class="doc-item" style="display:flex; align-items:center; justify-content:space-between; padding:8px 0;">
-                                <div style="display:flex; align-items:center; gap:10px;">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:18px;height:18px;color:#64748b;">
-                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                        <polyline points="14 2 14 8 20 8" />
-                                    </svg>
-                                    <div>
-                                        <div class="doc-name" style="font-weight:600; font-size:0.85rem;">BOQ_Quantity_Survey.xlsx</div>
-                                        <div class="small text-muted">Uploaded 2 Feb 2025</div>
-                                    </div>
-                                </div>
-                                <span class="badge badge-primary">Uploaded</span>
-                            </li>
+                                    <a class="btn btn-sm btn-outline-secondary" asp-action="DownloadDocument" asp-route-id="@d.Id">Download</a>
+                                </li>
+                            }
                         </ul>
                     </div>
                 </div>
@@ -343,7 +353,7 @@
                 <div class="card mb-3 shadow-sm border">
                     <div class="card-header d-flex justify-content-between align-items-center bg-white">
                         <span class="card-title fw-bold">Work Location</span>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="openAppModal('editLocationModal')" style="display:inline-flex; align-items:center; gap:4px;">
+                        <button type="button" class="btn btn-secondary btn-sm edit-only" onclick="openAppModal('editLocationModal')" style="display:inline-flex; align-items:center; gap:4px;">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;">
                                 <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
                                 <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
@@ -436,25 +446,25 @@
         <div class="card mt-3 shadow-sm border">
             <div class="card-header d-flex justify-content-between align-items-center bg-white">
                 <h5 class="mb-0" style="color:var(--color-primary, #C5221F); font-weight:700;">Site Daily Logs</h5>
-                <button type="button" class="btn btn-primary btn-sm" onclick="openAppModal('addDailyLogModal')">
+                <button type="button" class="btn btn-primary btn-sm edit-only" onclick="openAppModal('addDailyLogModal')">
                     + Add Daily Log
                 </button>
             </div>
             <div class="card-body" id="dailyLogsList">
-                <div class="p-3 border-start border-3 border-danger bg-light rounded mb-2">
-                    <div class="d-flex justify-content-between">
-                        <strong>Site Inspection & Telemetry Handover</strong>
-                        <span class="text-muted small">Today, 09:30</span>
+                @if (logs.Count == 0)
+                {
+                    <p class="text-muted mb-0">No daily logs yet. Use "Add Daily Log" to record the first one.</p>
+                }
+                @foreach (var l in logs)
+                {
+                    <div class="p-3 border-start border-3 border-danger bg-light rounded mb-2">
+                        <div class="d-flex justify-content-between">
+                            <strong>@l.Title</strong>
+                            <span class="text-muted small">@Stamp(l.CreatedAt)@(string.IsNullOrEmpty(l.CreatedBy) ? "" : " · " + l.CreatedBy)</span>
+                        </div>
+                        <p class="text-muted small mb-0 mt-1" style="white-space:pre-wrap;">@l.Body</p>
                     </div>
-                    <p class="text-muted small mb-0 mt-1">Foundation perimeter and sensors reviewed by Quantity Surveyor. Weather clear, crews active.</p>
-                </div>
-                <div class="p-3 border-start border-3 border-secondary bg-light rounded">
-                    <div class="d-flex justify-content-between">
-                        <strong>Perimeter Fencing & Plant Delivery</strong>
-                        <span class="text-muted small">Yesterday, 14:15</span>
-                    </div>
-                    <p class="text-muted small mb-0 mt-1">Access control verified for RDP development block. Delivery batch received in full.</p>
-                </div>
+                }
             </div>
         </div>
     </div>
@@ -466,7 +476,7 @@
         <div class="card mt-3 shadow-sm border">
             <div class="card-header d-flex justify-content-between align-items-center bg-white">
                 <h5 class="mb-0" style="color:var(--color-primary, #C5221F); font-weight:700;">Project Schedule & Timeline</h5>
-                <button type="button" class="btn btn-primary btn-sm" onclick="openAppModal('addScheduleModal')">
+                <button type="button" class="btn btn-primary btn-sm edit-only" onclick="openAppModal('addScheduleModal')">
                     + Add Phase Milestone
                 </button>
             </div>
@@ -478,27 +488,33 @@
                             <th>Target Date</th>
                             <th>Status</th>
                             <th>Assigned Staff</th>
+                            <th class="edit-only"></th>
                         </tr>
                     </thead>
                     <tbody id="scheduleTableBody">
-                        <tr>
-                            <td>Site Excavation & Foundation Trenching</td>
-                            <td>24 Oct 2026</td>
-                            <td><span class="badge badge-warning text-dark">In Progress</span></td>
-                            <td>Office / QS Team</td>
-                        </tr>
-                        <tr>
-                            <td>Slab Pour & Structural Framing</td>
-                            <td>08 Nov 2026</td>
-                            <td><span class="badge badge-neutral">Scheduled</span></td>
-                            <td>Office / QS Team</td>
-                        </tr>
-                        <tr>
-                            <td>Brickwork & Roof Assembly</td>
-                            <td>22 Nov 2026</td>
-                            <td><span class="badge badge-neutral">Pending</span></td>
-                            <td>Office / QS Team</td>
-                        </tr>
+                        @if (milestones.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-muted">No milestones yet. Use "Add Phase Milestone".</td></tr>
+                        }
+                        @foreach (var m in milestones)
+                        {
+                            <tr>
+                                <td>@m.Title</td>
+                                <td>@DayOnly(m.DueDate)</td>
+                                <td><span class="badge @MsBadge(m.Status)">@m.Status</span></td>
+                                <td>@(string.IsNullOrEmpty(m.CreatedBy) ? "Office / QS Team" : m.CreatedBy)</td>
+                                <td class="edit-only text-end">
+                                    @if (m.Status != "Complete")
+                                    {
+                                        <form asp-action="SetActivityStatus" method="post" style="display:inline;">
+                                            <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="activityId" value="@m.Id" />
+                                            <input type="hidden" name="status" value="Complete" /><input type="hidden" name="tab" value="schedule" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary">Mark complete</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
                     </tbody>
                 </table>
             </div>
@@ -512,7 +528,7 @@
         <div class="card mt-3 shadow-sm border">
             <div class="card-header d-flex justify-content-between align-items-center bg-white">
                 <h5 class="mb-0" style="color:var(--color-primary, #C5221F); font-weight:700;">Purchase Orders & Material Requisitions</h5>
-                <button type="button" class="btn btn-primary btn-sm" onclick="openAppModal('addPOModal')">
+                <button type="button" class="btn btn-primary btn-sm edit-only" onclick="openAppModal('addPOModal')">
                     + Create Purchase Order
                 </button>
             </div>
@@ -525,23 +541,34 @@
                             <th>Description</th>
                             <th>Amount</th>
                             <th>Status</th>
+                            <th class="edit-only"></th>
                         </tr>
                     </thead>
                     <tbody id="poTableBody">
-                        <tr>
-                            <td><strong>PO-8812</strong></td>
-                            <td>Gauteng ReadyMix Concrete</td>
-                            <td>Grade 25 Concrete (40m³)</td>
-                            <td>R 48,000.00</td>
-                            <td><span class="badge badge-success">Dispatched</span></td>
-                        </tr>
-                        <tr>
-                            <td><strong>PO-8815</strong></td>
-                            <td>Soweto Building Supplies</td>
-                            <td>Standard Maxi Bricks (12,000 units)</td>
-                            <td>R 36,500.00</td>
-                            <td><span class="badge badge-info">Approved</span></td>
-                        </tr>
+                        @if (orders.Count == 0)
+                        {
+                            <tr><td colspan="6" class="text-muted">No purchase orders yet. Use "Create Purchase Order".</td></tr>
+                        }
+                        @foreach (var o in orders)
+                        {
+                            <tr>
+                                <td><strong>@PoRef(o.Id)</strong></td>
+                                <td>@o.Title</td>
+                                <td>@o.Body</td>
+                                <td>@Money(o.Amount)</td>
+                                <td><span class="badge @(o.Status == "Pending Sign-off" ? "badge-warning" : o.Status == "Approved" ? "badge-info" : "badge-success")">@o.Status</span></td>
+                                <td class="edit-only text-end">
+                                    @if (o.Status != "Delivered")
+                                    {
+                                        <form asp-action="SetActivityStatus" method="post" style="display:inline;">
+                                            <input type="hidden" name="id" value="@Model.Id" /><input type="hidden" name="activityId" value="@o.Id" />
+                                            <input type="hidden" name="status" value="@(o.Status == "Pending Sign-off" ? "Approved" : "Delivered")" /><input type="hidden" name="tab" value="purchase-orders" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary">@(o.Status == "Pending Sign-off" ? "Approve" : "Mark delivered")</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
                     </tbody>
                 </table>
             </div>
@@ -555,7 +582,7 @@
         <div class="card mt-3 shadow-sm border">
             <div class="card-header d-flex justify-content-between align-items-center bg-white">
                 <h5 class="mb-0" style="color:var(--color-primary, #C5221F); font-weight:700;">Document Manager</h5>
-                <button type="button" class="btn btn-primary btn-sm" onclick="openAppModal('uploadDocModal')">
+                <button type="button" class="btn btn-primary btn-sm edit-only" onclick="openAppModal('uploadDocModal')">
                     + Upload New Document
                 </button>
             </div>
@@ -570,18 +597,19 @@
                         </tr>
                     </thead>
                     <tbody id="fullDocTableBody">
-                        <tr>
-                            <td><strong>NHBRC_Site_Registration.pdf</strong></td>
-                            <td>Compliance</td>
-                            <td>15 Jan 2025</td>
-                            <td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="showToast('Downloading NHBRC file...', 'info')">Download</button></td>
-                        </tr>
-                        <tr>
-                            <td><strong>BOQ_Quantity_Survey.xlsx</strong></td>
-                            <td>Bill of Quantities</td>
-                            <td>02 Feb 2025</td>
-                            <td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="showToast('Downloading BOQ spreadsheet...', 'info')">Download</button></td>
-                        </tr>
+                        @if (docs.Count == 0)
+                        {
+                            <tr><td colspan="4" class="text-muted">No documents yet. Use "Upload New Document".</td></tr>
+                        }
+                        @foreach (var d in docs)
+                        {
+                            <tr>
+                                <td><strong>@d.Title</strong><div class="small text-muted">@d.FileName</div></td>
+                                <td>@d.Body</td>
+                                <td>@Stamp(d.CreatedAt)</td>
+                                <td class="text-end"><a class="btn btn-sm btn-outline-secondary" asp-action="DownloadDocument" asp-route-id="@d.Id">Download</a></td>
+                            </tr>
+                        }
                     </tbody>
                 </table>
             </div>
@@ -614,12 +642,17 @@
                 <input type="number" step="0.01" id="mEstimatedCost" class="form-control" value="@Model.EstimatedCost" />
             </div>
             <div class="mb-3">
-                <label class="form-label small fw-bold">Tax Profile</label>
-                <select id="mTaxProfile" class="form-select">
-                    <option value="RSA — Standard (15% VAT)" selected>RSA — Standard (15% VAT)</option>
-                    <option value="Zero-Rated Construction">Zero-Rated Construction</option>
-                    <option value="Tax Exempt Project">Tax Exempt Project</option>
+                <label class="form-label small fw-bold">Status</label>
+                <select id="mStatus" class="form-select">
+                    @foreach (var st in new[] { "Planning", "In Progress", "On Hold", "Completed" })
+                    {
+                        <option value="@st" selected="@(Model.Status == st ? "selected" : null)">@st</option>
+                    }
                 </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Progress (%)</label>
+                <input type="number" min="0" max="100" step="1" id="mProgress" class="form-control" value="@Model.Progress" />
             </div>
             <div class="mb-3">
                 <label class="form-label small fw-bold">Site Manager</label>
@@ -654,11 +687,11 @@
             </div>
             <div class="mb-3">
                 <label class="form-label small fw-bold">Client Contact Phone</label>
-                <input type="text" id="mClientPhone" class="form-control" value="+27 11 000 0000" />
+                <input type="text" id="mClientPhone" class="form-control" value="@(clientPhone == "Not provided" ? "" : clientPhone)" />
             </div>
             <div class="mb-3">
                 <label class="form-label small fw-bold">Client Email</label>
-                <input type="email" id="mClientEmail" class="form-control" value="client@ubuhlebethu.co.za" />
+                <input type="email" id="mClientEmail" class="form-control" value="@(clientEmail == "Not provided" ? "" : clientEmail)" />
             </div>
         </div>
         <div class="d-flex justify-content-end gap-2 p-3 bg-light border-top">
@@ -702,8 +735,14 @@
             </div>
             <div class="mb-3">
                 <label class="form-label small fw-bold">Select File</label>
-                <input type="file" id="mDocFile" class="form-control" />
+                <input type="file" id="mDocFile" class="form-control" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx,.csv,.txt" />
+                <div class="form-text">PDF, image, Word, Excel, CSV or text. Maximum 2 MB.</div>
             </div>
+            <div class="mb-3">
+                <label class="form-label small fw-bold">Category</label>
+                <select id="mDocCategory" class="form-select">
+                    <option>General</option><option>Compliance</option><option>Bill of Quantities</option><option>Drawings</option><option>Contract</option><option>Invoice</option>
+                </select>
         </div>
         <div class="d-flex justify-content-end gap-2 p-3 bg-light border-top">
             <button type="button" class="btn btn-secondary btn-sm" onclick="closeAppModal('uploadDocModal')">Cancel</button>
@@ -757,7 +796,7 @@
                 <select id="mScheduleStatus" class="form-select">
                     <option value="Scheduled">Scheduled</option>
                     <option value="In Progress">In Progress</option>
-                    <option value="Pending">Pending</option>
+                    <option value="Complete">Complete</option>
                 </select>
             </div>
         </div>
@@ -846,208 +885,116 @@
             }
         }
 
-        // 3. Save Modal Handlers
+        // 3. Saving: every button posts to the server and reloads on success, so what you see is what was saved.
+        const detailsId = '@Model.Id';
+        function csrf() { return document.querySelector('input[name="__RequestVerificationToken"]').value; }
+
+        async function postForm(action, fields, btn) {
+            const fd = new FormData();
+            fd.append('__RequestVerificationToken', csrf());
+            fd.append('id', detailsId);
+            Object.keys(fields).forEach(k => { if (fields[k] !== undefined && fields[k] !== null) fd.append(k, fields[k]); });
+            if (btn) btn.disabled = true;
+            try {
+                const r = await fetch('/Dashboard/' + action, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+                let j = null;
+                try { j = await r.json(); } catch (e) { }
+                if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || 'Could not save. Please try again.');
+                return j;
+            } finally { if (btn) btn.disabled = false; }
+        }
+
+        function finish(modalId, message, tab) {
+            closeAppModal(modalId);
+            showToast(message, 'success');
+            location.hash = tab;
+            setTimeout(() => location.reload(), 700);
+        }
+        function fail(e) { showToast(e.message || 'Could not save.', 'error'); }
+        const val = id => document.getElementById(id).value;
+
         function saveJobModalChanges() {
-            const valDesc = document.getElementById('mDescription').value;
-            const valType = document.getElementById('mBuildingType').value;
-            const valTax = document.getElementById('mTaxProfile').value;
-            const valCost = parseFloat(document.getElementById('mEstimatedCost').value) || 0;
-            const valSiteMgr = document.getElementById('mSiteManager').value;
-            const valNhbrc = document.getElementById('mNhbrcStatus').value;
-
-            document.getElementById('dispJobDescription').textContent = valDesc;
-            document.getElementById('dispJobBuildingType').textContent = valType;
-            document.getElementById('stripDescription').textContent = valDesc;
-            document.getElementById('dispTaxProfile').textContent = valTax;
-            document.getElementById('dispInvoiceMethod').textContent = `Fixed Price (R ${valCost.toLocaleString('en-ZA', { minimumFractionDigits: 2 })})`;
-            document.getElementById('dispSiteManager').textContent = valSiteMgr;
-            document.getElementById('dispEstBudget').textContent = `R ${valCost.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}`;
-
-            const nhbrcContainer = document.getElementById('dispNhbrcContainer');
-            if (valNhbrc === 'Verified') {
-                nhbrcContainer.innerHTML = '<span class="badge badge-success">Verified</span>';
-            } else {
-                nhbrcContainer.innerHTML = '<span class="badge badge-warning">Pending</span>';
-            }
-
-            closeAppModal('editJobModal');
-            showToast('All job details updated successfully.', 'success');
+            const btn = event.currentTarget;
+            const progress = parseInt(val('mProgress'), 10);
+            if (isNaN(progress) || progress < 0 || progress > 100) { showToast('Progress must be between 0 and 100.', 'error'); return; }
+            postForm('SaveJob', { description: val('mDescription'), buildingType: val('mBuildingType'), estimatedCost: val('mEstimatedCost'),
+                                  siteManager: val('mSiteManager'), nhbrcStatus: val('mNhbrcStatus'), status: val('mStatus'), progress: progress }, btn)
+                .then(() => finish('editJobModal', 'Job details saved.', 'job-details')).catch(fail);
         }
 
         function saveClientModalChanges() {
-            const valClient = document.getElementById('mClientName').value;
-            const valPhone = document.getElementById('mClientPhone').value;
-            const valEmail = document.getElementById('mClientEmail').value;
-
-            document.getElementById('dispClientName').textContent = valClient;
-            document.getElementById('stripClientName').textContent = valClient;
-            document.getElementById('dispClientPhone').textContent = valPhone;
-            document.getElementById('dispClientEmail').textContent = valEmail;
-
-            closeAppModal('editClientModal');
-            showToast('Client details updated.', 'success');
+            const btn = event.currentTarget;
+            postForm('SaveClient', { clientName: val('mClientName'), phone: val('mClientPhone'), email: val('mClientEmail') }, btn)
+                .then(() => finish('editClientModal', 'Client details saved.', 'job-details')).catch(fail);
         }
 
         function saveLocationModalChanges() {
-            const valLoc = document.getElementById('mLocation').value;
-
-            document.getElementById('dispClientLocation').textContent = valLoc;
-            const mapLink = document.getElementById('dispMapLink');
-            mapLink.textContent = valLoc + ', South Africa';
-            mapLink.href = 'https://maps.google.com?q=' + encodeURIComponent(valLoc);
-
-            document.getElementById('mapFrame').src = 'https://maps.google.com/maps?q=' + encodeURIComponent(valLoc) + ',South+Africa&t=&z=12&ie=UTF8&iwloc=&output=embed';
-
-            closeAppModal('editLocationModal');
-            showToast('Work location updated.', 'success');
+            const btn = event.currentTarget;
+            postForm('SaveLocation', { location: val('mLocation') }, btn)
+                .then(() => finish('editLocationModal', 'Work location saved.', 'job-details')).catch(fail);
         }
 
-        function saveDocumentModalUpload() {
-            const fileInput = document.getElementById('mDocFile');
-            const customTitle = document.getElementById('mDocName').value.trim();
-
-            if (!fileInput.files.length && !customTitle) {
-                alert('Please select a file or provide a title.');
-                return;
-            }
-
-            const fileName = customTitle || fileInput.files[0].name;
-
-            const miniList = document.getElementById('jobDocList');
-            const miniItem = document.createElement('li');
-            miniItem.className = 'doc-item';
-            miniItem.style.cssText = 'display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;';
-            miniItem.innerHTML = `
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width:18px;height:18px;color:#22c55e;">
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                        <polyline points="14 2 14 8 20 8"/>
-                    </svg>
-                    <div>
-                        <div class="doc-name" style="font-weight:600; font-size:0.85rem;">${fileName}</div>
-                        <div class="small text-muted">Uploaded Just now</div>
-                    </div>
-                </div>
-                <span class="badge badge-success">Uploaded</span>
-            `;
-            miniList.prepend(miniItem);
-
-            const fullTable = document.getElementById('fullDocTableBody');
-            const fullRow = document.createElement('tr');
-            fullRow.innerHTML = `
-                <td><strong>${fileName}</strong></td>
-                <td>General</td>
-                <td>Just now</td>
-                <td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary" onclick="showToast('Downloading document...', 'info')">Download</button></td>
-            `;
-            fullTable.prepend(fullRow);
-
-            closeAppModal('uploadDocModal');
-            document.getElementById('mDocName').value = '';
-            fileInput.value = '';
-            showToast('Document uploaded successfully.', 'success');
+        async function saveDocumentModalUpload() {
+            const btn = event.currentTarget;
+            const file = document.getElementById('mDocFile').files[0];
+            if (!file) { showToast('Choose a file to upload.', 'error'); return; }
+            if (file.size > 2 * 1024 * 1024) { showToast('The file is too large (limit 2 MB).', 'error'); return; }
+            const fd = new FormData();
+            fd.append('__RequestVerificationToken', csrf());
+            fd.append('id', detailsId);
+            fd.append('title', val('mDocName'));
+            fd.append('category', val('mDocCategory'));
+            fd.append('file', file);
+            btn.disabled = true;
+            try {
+                const r = await fetch('@Url.Action("UploadDocument", "Dashboard")', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+                let j = null; try { j = await r.json(); } catch (e) { }
+                if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || 'Could not upload. Please try again.');
+                finish('uploadDocModal', 'Document uploaded.', 'documents');
+            } catch (e) { fail(e); } finally { btn.disabled = false; }
         }
 
-        // 4. Modal Handlers for Daily Logs, Schedule, and Purchase Orders
+        function addActivity(kind, fields, modalId, message, tab, btn) {
+            postForm('AddActivity', Object.assign({ kind: kind }, fields), btn)
+                .then(() => finish(modalId, message, tab)).catch(fail);
+        }
+
         function saveDailyLogModal() {
-            const title = document.getElementById('mDailyLogTitle').value.trim();
-            const text = document.getElementById('mDailyLogText').value.trim();
-
-            if (!title || !text) {
-                alert('Please provide both a title and daily observation notes.');
-                return;
-            }
-
-            const list = document.getElementById('dailyLogsList');
-            const item = document.createElement('div');
-            item.className = 'p-3 border-start border-3 border-danger bg-light rounded mb-2';
-            item.innerHTML = `
-                <div class="d-flex justify-content-between">
-                    <strong>${title}</strong>
-                    <span class="text-muted small">Just now</span>
-                </div>
-                <p class="text-muted small mb-0 mt-1">${text}</p>
-            `;
-            list.prepend(item);
-
-            closeAppModal('addDailyLogModal');
-            document.getElementById('mDailyLogTitle').value = '';
-            document.getElementById('mDailyLogText').value = '';
-            showToast('Daily log entry recorded.', 'success');
+            if (!val('mDailyLogTitle').trim() || !val('mDailyLogText').trim()) { showToast('Enter a title and the site observation.', 'error'); return; }
+            addActivity('DailyLog', { title: val('mDailyLogTitle'), body: val('mDailyLogText') }, 'addDailyLogModal', 'Daily log saved.', 'daily-logs', event.currentTarget);
         }
 
         function saveScheduleModal() {
-            const title = document.getElementById('mScheduleTitle').value.trim();
-            const dateVal = document.getElementById('mScheduleDate').value;
-            const statusVal = document.getElementById('mScheduleStatus').value;
-
-            if (!title) {
-                alert('Please enter a milestone description.');
-                return;
-            }
-
-            const formattedDate = dateVal ? new Date(dateVal).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Upcoming';
-            const badgeClass = statusVal === 'In Progress' ? 'badge-warning text-dark' : 'badge-neutral';
-
-            const tbody = document.getElementById('scheduleTableBody');
-            const row = document.createElement('tr');
-            row.innerHTML = `
-                <td>${title}</td>
-                <td>${formattedDate}</td>
-                <td><span class="badge ${badgeClass}">${statusVal}</span></td>
-                <td>Office / QS Team</td>
-            `;
-            tbody.prepend(row);
-
-            closeAppModal('addScheduleModal');
-            document.getElementById('mScheduleTitle').value = '';
-            document.getElementById('mScheduleDate').value = '';
-            showToast('Phase milestone added to schedule.', 'success');
+            if (!val('mScheduleTitle').trim()) { showToast('Enter a milestone description.', 'error'); return; }
+            addActivity('Milestone', { title: val('mScheduleTitle'), dueDate: val('mScheduleDate'), status: val('mScheduleStatus') }, 'addScheduleModal', 'Milestone saved.', 'schedule', event.currentTarget);
         }
 
         function savePOModal() {
-            const vendor = document.getElementById('mPOVendor').value.trim();
-            const desc = document.getElementById('mPODescription').value.trim();
-            const amount = parseFloat(document.getElementById('mPOAmount').value) || 0;
-
-            if (!vendor || !desc) {
-                alert('Please specify the vendor and materials description.');
-                return;
-            }
-
-            const poNum = 'PO-' + Math.floor(1000 + Math.random() * 9000);
-            const tbody = document.getElementById('poTableBody');
-            const row = document.createElement('tr');
-            row.innerHTML = `
-                <td><strong>${poNum}</strong></td>
-                <td>${vendor}</td>
-                <td>${desc}</td>
-                <td>R ${amount.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}</td>
-                <td><span class="badge badge-warning text-dark">Pending Sign-off</span></td>
-            `;
-            tbody.prepend(row);
-
-            closeAppModal('addPOModal');
-            document.getElementById('mPOVendor').value = '';
-            document.getElementById('mPODescription').value = '';
-            document.getElementById('mPOAmount').value = '';
-            showToast('Purchase order created successfully.', 'success');
+            if (!val('mPOVendor').trim() || !val('mPODescription').trim()) { showToast('Enter the supplier and the items.', 'error'); return; }
+            const amount = parseFloat(val('mPOAmount'));
+            if (isNaN(amount) || amount <= 0) { showToast('Enter an order value greater than zero.', 'error'); return; }
+            addActivity('PurchaseOrder', { title: val('mPOVendor'), body: val('mPODescription'), amount: amount }, 'addPOModal', 'Purchase order created.', 'purchase-orders', event.currentTarget);
         }
 
-        // 5. Notes Inline Saver
         function saveJobNoteInline() {
-            const noteArea = document.getElementById('noteArea');
-            if (!noteArea.value.trim()) return;
-
-            const stat = document.getElementById('noteSavedStatus');
-            stat.style.display = 'inline';
-            setTimeout(() => { stat.style.display = 'none'; }, 2000);
-            showToast('Notes saved successfully.', 'success');
+            const btn = event.currentTarget;
+            postForm('SaveNotes', { notes: document.getElementById('noteArea').value }, btn).then(() => {
+                const stat = document.getElementById('noteSavedStatus');
+                stat.style.display = 'inline';
+                setTimeout(() => { stat.style.display = 'none'; }, 2000);
+                showToast('Notes saved.', 'success');
+            }).catch(fail);
         }
 
         // Initialize Default Active Tab on DOM Ready
         document.addEventListener('DOMContentLoaded', function () {
-            activateTab(null, 'job-details');
+            const tab = (location.hash || '#job-details').substring(1);
+            const valid = ['job-details', 'daily-logs', 'schedule', 'purchase-orders', 'documents'];
+            const target = valid.includes(tab) ? tab : 'job-details';
+            document.querySelectorAll('#myTab .tab-nav-link').forEach(b => {
+                b.classList.toggle('active', (b.getAttribute('onclick') || '').includes("'" + target + "'"));
+            });
+            activateTab(null, target);
         });
     </script>
 }

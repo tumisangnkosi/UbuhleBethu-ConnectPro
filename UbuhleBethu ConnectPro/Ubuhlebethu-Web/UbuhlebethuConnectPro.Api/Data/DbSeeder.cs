@@ -20,6 +20,19 @@ namespace UbuhlebethuConnectPro.Api.Data
                 }
             }
 
+            // Demo accounts use well-known passwords, so they are only created in Development,
+            // or elsewhere when Seed:DemoUsers is true AND Seed:DemoPassword is set to a private password.
+            var cfg = serviceProvider.GetRequiredService<IConfiguration>();
+            var env = serviceProvider.GetRequiredService<IHostEnvironment>();
+            var demoPassword = cfg["Seed:DemoPassword"];
+            bool seedDemo = cfg.GetValue<bool?>("Seed:DemoUsers") ?? env.IsDevelopment();
+            if (!seedDemo) return;
+            if (!env.IsDevelopment() && string.IsNullOrWhiteSpace(demoPassword))
+            {
+                Console.WriteLine("Demo users were not created: set Seed__DemoPassword to create them outside Development.");
+                return;
+            }
+
             var users = new (string username, string email, string password, string role)[]
             {
                 ("St10456109", "St10456109@myemeris.edu.za", "St10456109", "Admin"),
@@ -54,7 +67,7 @@ namespace UbuhlebethuConnectPro.Api.Data
                         IsSuperAdmin = (u.role == "Admin")
                     };
 
-                    var result = await userManager.CreateAsync(newUser, u.password);
+                    var result = await userManager.CreateAsync(newUser, string.IsNullOrWhiteSpace(demoPassword) ? u.password : demoPassword);
                     if (result.Succeeded)
                     {
                         await userManager.AddToRoleAsync(newUser, u.role);

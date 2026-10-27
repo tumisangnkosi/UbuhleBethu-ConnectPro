@@ -78,13 +78,15 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                     InvoicedAmount = p.InvoicedToDate,
                     SiteManager = p.SiteManagerName,
                     NhbrcCompliant = p.NhbrcCompliant,
-                    Status = p.Status
+                    Status = p.Status,
+                    Notes = p.Notes
                 })
             );
             return Ok(jobs);
         }
 
         [HttpPost("jobs/{id}")]
+        [Authorize(Roles = "Admin,SystemAdmin,Office,Manager,Management,Executive,SiteManager")]
         public async Task<IActionResult> UpdateJob(string id, [FromBody] Job updatedJob)
         {
             if (!Guid.TryParse(id, out var projectGuid))
@@ -98,7 +100,8 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 return NotFound();
             }
 
-            if (!string.IsNullOrEmpty(updatedJob.Notes)) project.Notes = updatedJob.Notes;
+            if (updatedJob.Notes != null) project.Notes = updatedJob.Notes.Length > 4000 ? updatedJob.Notes[..4000] : updatedJob.Notes;
+            if (!string.IsNullOrWhiteSpace(updatedJob.BuildingType)) project.ProjectType = updatedJob.BuildingType;
             if (!string.IsNullOrEmpty(updatedJob.Description)) project.Title = updatedJob.Description;
             if (!string.IsNullOrEmpty(updatedJob.Location)) project.Location = updatedJob.Location;
             if (!string.IsNullOrEmpty(updatedJob.ClientName)) project.ClientName = updatedJob.ClientName;
@@ -131,6 +134,78 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
 
             return Ok(job);
         }
+
+        // ---- project activities (daily logs, milestones, purchase orders, documents, client contact) ----
+
+        public class ActivityRequest
+        {
+            public string Kind { get; set; } = "";
+            public string Title { get; set; } = "";
+            public string? Body { get; set; }
+            public string? Amount { get; set; }
+            public string? DueDate { get; set; }
+            public string? Status { get; set; }
+            public string? FileName { get; set; }
+            public string? ContentType { get; set; }
+            public string? ContentBase64 { get; set; }
+        }
+
+        [HttpGet("jobs/{id}/activities")]
+        public async Task<IActionResult> GetActivities(string id, CancellationToken ct)
+        {
+            if (!Guid.TryParse(id, out var pid)) return BadRequest(new { error = "Invalid job ID." });
+            return Ok(await UbuhlebethuConnectPro.Api.Data.ProjectActivityStore.ListAsync(_dbContext, pid, ct));
+        }
+
+        [HttpPost("jobs/{id}/activities")]
+        [Authorize(Roles = "Admin,SystemAdmin,Office,Manager,Management,Executive,SiteManager")]
+        public async Task<IActionResult> AddActivity(string id, [FromBody] ActivityRequest req)
+        {
+            if (!Guid.TryParse(id, out var pid)) return BadRequest(new { error = "Invalid job ID." });
+            if (req == null || !UbuhlebethuConnectPro.Api.Data.ProjectActivityStore.Kinds.Contains(req.Kind))
+                return BadRequest(new { error = "Unknown activity type." });
+            var title = (req.Title ?? "").Trim();
+            if (title.Length == 0) return BadRequest(new { error = "A title is required." });
+            if (title.Length > 200) return BadRequest(new { error = "Title must be 200 characters or fewer." });
+            if ((req.Body?.Length ?? 0) > 4000) return BadRequest(new { error = "Text must be 4000 characters or fewer." });
+            if ((req.ContentBase64?.Length ?? 0) > UbuhlebethuConnectPro.Api.Data.ProjectActivityStore.MaxFileChars)
+                return BadRequest(new { error = "File is too large (limit 2 MB)." });
+            if (req.Amount != null && !decimal.TryParse(req.Amount, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amt))
+                return BadRequest(new { error = "Amount must be a number." });
+            if (await _dbContext.Projects.FindAsync(pid) == null) return NotFound();
+
+            var row = await UbuhlebethuConnectPro.Api.Data.ProjectActivityStore.AddAsync(_dbContext, pid, req.Kind, title, req.Body?.Trim(),
+                req.Amount, req.DueDate, req.Status, req.FileName, req.ContentType, req.ContentBase64, User.Identity?.Name);
+            return Ok(row);
+        }
+
+        public class StatusRequest { public string Status { get; set; } = ""; }
+
+        [HttpPost("jobs/{id}/activities/{activityId}/status")]
+        [Authorize(Roles = "Admin,SystemAdmin,Office,Manager,Management,Executive,SiteManager")]
+        public async Task<IActionResult> SetActivityStatus(string id, string activityId, [FromBody] StatusRequest req)
+        {
+            if (!Guid.TryParse(id, out var pid)) return BadRequest(new { error = "Invalid job ID." });
+            var rows = await UbuhlebethuConnectPro.Api.Data.ProjectActivityStore.ListAsync(_dbContext, pid);
+            var row = rows.FirstOrDefault(r => r.Id == activityId);
+            if (row == null) return NotFound();
+            var allowed = row.Kind switch
+            {
+                "Milestone" => new[] { "Scheduled", "In Progress", "Complete" },
+                "PurchaseOrder" => new[] { "Pending Sign-off", "Approved", "Delivered" },
+                _ => Array.Empty<string>()
+            };
+            if (!allowed.Contains(req?.Status)) return BadRequest(new { error = "That status is not allowed for this item." });
+            await UbuhlebethuConnectPro.Api.Data.ProjectActivityStore.UpdateStatusAsync(_dbContext, pid, activityId, row.Kind, req!.Status);
+            return Ok(new { ok = true });
+        }
+
+        [HttpGet("activities/{activityId}/file")]
+        public async Task<IActionResult> GetActivityFile(string activityId, CancellationToken ct)
+        {
+            var (row, content) = await UbuhlebethuConnectPro.Api.Data.ProjectActivityStore.GetFileAsync(_dbContext, activityId, ct);
+            if (row == null || string.IsNullOrEmpty(content)) return NotFound();
+            return Ok(new { projectId = row.ProjectId, fileName = row.FileName ?? row.Title, contentType = row.ContentType ?? "application/octet-stream", contentBase64 = content });
+        }
     }
 }
-

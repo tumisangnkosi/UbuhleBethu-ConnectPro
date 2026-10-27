@@ -23,3 +23,8 @@ local.properties
 # OS
 .DS_Store
 Thumbs.db
+# Secrets
+appsettings.Local.json
+.env
+*.keystore
+App_Data/

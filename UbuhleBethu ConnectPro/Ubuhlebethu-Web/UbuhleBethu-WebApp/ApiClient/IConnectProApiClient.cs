@@ -161,6 +161,51 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         public string Message { get; set; } = string.Empty;
     }
 
+
+    /// <summary>A saved project item: daily log, milestone, purchase order, document or client contact.</summary>
+    public class ProjectActivityDto
+    {
+        public string Id { get; set; } = string.Empty;
+        public string ProjectId { get; set; } = string.Empty;
+        public string Kind { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string? Body { get; set; }
+        public string? Amount { get; set; }
+        public string? DueDate { get; set; }
+        public string? Status { get; set; }
+        public string? FileName { get; set; }
+        public string? ContentType { get; set; }
+        public string? CreatedBy { get; set; }
+        public string CreatedAt { get; set; } = string.Empty;
+    }
+
+    public class ProjectActivityRequest
+    {
+        public string Kind { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string? Body { get; set; }
+        public string? Amount { get; set; }
+        public string? DueDate { get; set; }
+        public string? Status { get; set; }
+        public string? FileName { get; set; }
+        public string? ContentType { get; set; }
+        public string? ContentBase64 { get; set; }
+    }
+
+    public class ProjectFileDto
+    {
+        public string ProjectId { get; set; } = string.Empty;
+        public string FileName { get; set; } = string.Empty;
+        public string ContentType { get; set; } = "application/octet-stream";
+        public string ContentBase64 { get; set; } = string.Empty;
+    }
+
+    /// <summary>Raised when the API rejects a request with a readable message.</summary>
+    public class ApiRejectedException : Exception
+    {
+        public ApiRejectedException(string message) : base(message) { }
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     // Interface Definition
     // ─────────────────────────────────────────────────────────────────────────
@@ -199,6 +244,11 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task<List<string>> GetUserRolesAsync(string id);
         Task UpdateUserRolesAsync(string id, UpdateUserRolesRequest request);
         Task<List<Job>> GetJobsAsync();
+        Task<Job> UpdateJobAsync(Job job);
+        Task<List<ProjectActivityDto>> GetJobActivitiesAsync(Guid jobId);
+        Task<ProjectActivityDto> AddJobActivityAsync(Guid jobId, ProjectActivityRequest request);
+        Task<ProjectFileDto?> GetJobFileAsync(string activityId);
+        Task SetJobActivityStatusAsync(Guid jobId, string activityId, string status);
         Task<List<QuoteRequest>> GetClientQuotesAsync(string username, DateTime? from, DateTime? to, string? status);
         Task<List<NotificationDto>> GetUnreadNotificationsAsync(string username);
         Task MarkNotificationReadAsync(Guid id);

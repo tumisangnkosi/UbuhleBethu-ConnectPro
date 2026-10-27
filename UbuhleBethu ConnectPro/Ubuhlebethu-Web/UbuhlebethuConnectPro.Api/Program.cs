@@ -212,6 +212,8 @@ using (var scope = app.Services.CreateScope())
 
     try
     {
+        await UbuhlebethuConnectPro.Api.Data.ProjectActivityStore.EnsureTableAsync(
+            scope.ServiceProvider.GetRequiredService<UbuhlebethuConnectPro.WebApp.Data.ApplicationDbContext>());
         await UbuhlebethuConnectPro.Api.Data.DbSeeder.SeedRolesAndUsersAsync(scope.ServiceProvider);
     }
     catch (Exception ex)

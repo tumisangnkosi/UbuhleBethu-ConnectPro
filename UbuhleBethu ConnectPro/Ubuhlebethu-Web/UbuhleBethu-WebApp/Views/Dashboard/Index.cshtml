@@ -6,6 +6,7 @@
 }
 
 <style>
+    #jobsTable.compact td, #jobsTable.compact th { padding-top: 4px !important; padding-bottom: 4px !important; font-size: 0.8rem; }
     .modal-backdrop-custom {
         display: none;
         position: fixed;
@@ -87,10 +88,10 @@
                 </button>
                 <div class="dropdown-menu" id="settingsDrop" style="display:none; position:absolute; right:0; top:calc(100% + 6px); background:#fff; border:1px solid #e2e8f0; border-radius:8px; box-shadow:0 10px 25px rgba(0,0,0,0.12); z-index:9999;">
                     <div class="dropdown-header">Display Options</div>
-                    <a class="dropdown-item" href="javascript:void(0)" onclick="filterTable('')">Show All Columns</a>
-                    <a class="dropdown-item" href="javascript:void(0)" onclick="showToast('Compact view activated', 'info')">Compact View</a>
+                    <a class="dropdown-item" href="javascript:void(0)" onclick="clearJobSearch()">Clear Search</a>
+                    <a class="dropdown-item" href="javascript:void(0)" onclick="toggleCompact()">Compact View</a>
                     <div class="dropdown-divider"></div>
-                    <a class="dropdown-item" href="javascript:void(0)" onclick="showToast('Exporting table data...', 'info')">Export as CSV</a>
+                    <a class="dropdown-item" href="/Dashboard/DownloadCsv?module=Projects" download>Export as CSV</a>
                 </div>
             </div>
         </div>
@@ -211,9 +212,11 @@
                             }
                         }
                     </select>
-                    <button type="button" class="btn btn-sm btn-primary w-100" style="background:#0284c7; border-color:#0284c7;" onclick="runEstimateOnSelectedJob()">
+                    <button type="button" id="runEstimateBtn" class="btn btn-sm btn-primary w-100" style="background:#0284c7; border-color:#0284c7;" onclick="runEstimateOnSelectedJob()">
                         Run AI Estimation
                     </button>
+                    <div id="aiEstimateResult" role="status" aria-live="polite" style="display:none; margin-top:12px; font-size:0.85rem; line-height:1.55; white-space:pre-wrap;"></div>
+                    <a id="aiEstimateOpen" href="#" class="btn btn-sm btn-outline-secondary w-100" style="display:none; margin-top:10px;">Open this job</a>
                 </div>
             </div>
         </div>
@@ -247,12 +250,27 @@
 
         function runEstimateOnSelectedJob() {
             const jobId = document.getElementById('selectActiveJob').value;
-            if (!jobId) {
-                window.location.href = '/Dashboard/PendingQuotes';
-                return;
-            }
-            closeAiModal();
-            window.location.href = '/Dashboard/Details/' + jobId;
+            if (!jobId) { showToast('There are no jobs to estimate yet.', 'error'); return; }
+            const btn = document.getElementById('runEstimateBtn');
+            const out = document.getElementById('aiEstimateResult');
+            const open = document.getElementById('aiEstimateOpen');
+            btn.disabled = true; btn.textContent = 'Estimating...';
+            out.style.display = 'block'; out.textContent = 'Working out the estimate...';
+            fetch('/Dashboard/JobEstimate?id=' + encodeURIComponent(jobId), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                .then(r => r.json().then(j => { if (!r.ok || !j.ok) throw new Error(j.error || 'The estimate could not be produced.'); return j; }))
+                .then(j => { out.textContent = j.text; open.href = '/Dashboard/Details/' + jobId; open.style.display = 'block'; })
+                .catch(e => { out.textContent = e.message; open.style.display = 'none'; })
+                .finally(() => { btn.disabled = false; btn.textContent = 'Run AI Estimation'; });
+        }
+
+        function clearJobSearch() {
+            document.getElementById('jobSearch').value = '';
+            filterTable();
+        }
+
+        function toggleCompact() {
+            const on = document.getElementById('jobsTable').classList.toggle('compact');
+            showToast(on ? 'Compact view on.' : 'Compact view off.', 'info');
         }
     </script>
 }

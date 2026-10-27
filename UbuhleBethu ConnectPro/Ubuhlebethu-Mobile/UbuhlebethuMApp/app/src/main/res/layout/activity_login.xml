@@ -8,7 +8,7 @@
     android:orientation="vertical"
     android:gravity="center"
     android:padding="24dp"
-    android:background="#F8F9FA">
+    android:background="@color/ub_background">
 
     <ImageView
         android:layout_width="120dp"
@@ -30,7 +30,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Mobile Staff Portal"
-        android:textColor="#718096"
+        android:textColor="@color/ub_text_secondary"
         android:textSize="14sp"
         android:layout_marginBottom="32dp" />
 
@@ -84,7 +84,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:textColor="#E53E3E"
+        android:textColor="@color/ubuhlebethu_red"
         android:textSize="14sp"
         android:visibility="gone" />
 
