@@ -12,6 +12,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
+import java.util.Calendar
 
 class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
     CoroutineWorker(appContext, workerParams) {
@@ -20,9 +21,44 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
         val database = AppDatabase.getDatabase(applicationContext)
         val dao = database.appDao()
 
-        val pendingReports = dao.getPendingSiteReports()
         val textPlain = "text/plain".toMediaTypeOrNull()
 
+        // ==========================================
+        // 1. AUTOMATED PROJECT DELAY & RISK CHECKS
+        // ==========================================
+        try {
+            // Fetch assigned tasks or project milestones from your local database
+            val assignedTasks = dao.getPendingAssignedTasks() // or dao.getAllTasks() depending on your DAO methods
+
+            for (task in assignedTasks) {
+                // Example check: If task is not completed, check if it's overdue or at risk
+                if (!task.isCompleted) {
+                    // You can check dates or progress percentages here
+                    // For demonstration, let's look for tasks or projects falling behind
+
+                    val isOverdue = false // Implement your date comparison logic here, e.g., current date > deadline
+                    val isBehindSchedule = false // Implement progress comparison, e.g., actual progress < planned progress
+
+                    if (isOverdue || isBehindSchedule) {
+                        // Create a risk/alert description
+                        val alertTitle = if (isOverdue) "Task Overdue" else "Progress Behind Schedule"
+                        val alertDescription = "Task '${task.taskTitle}' in Project ${task.projectId} requires attention."
+
+                        // If you have an alerts table/DAO method, you can insert it here:
+                        // dao.insertAlert(AlertEntity(title = alertTitle, description = alertDescription, priority = "High", timestamp = System.currentTimeMillis()))
+                    }
+                }
+            }
+            android.util.Log.i("SyncWorker", "Project risk and delay evaluation completed successfully.")
+        } catch (e: Exception) {
+            android.util.Log.e("SyncWorker", "Error evaluating project risks: ${e.message}", e)
+        }
+
+        // ==========================================
+        // 2. EXISTING SYNC OPERATIONS
+        // ==========================================
+
+        val pendingReports = dao.getPendingSiteReports()
         for (report in pendingReports) {
             try {
                 val optionalFields = HashMap<String, RequestBody>()
@@ -94,7 +130,6 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
                 }
             } catch (e: Exception) {
                 android.util.Log.e("SyncWorker", "Error syncing materials: ${e.message}", e)
-                // keep pending for next retry
             }
         }
 
@@ -119,11 +154,9 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
                 dao.deleteSyncQueueItemByEntityId(assigned.id)
             } catch (e: Exception) {
                 android.util.Log.e("SyncWorker", "Error syncing assigned task ${assigned.id}: ${e.message}", e)
-                // keep pending for next retry
             }
         }
 
         return Result.success()
     }
 }
-

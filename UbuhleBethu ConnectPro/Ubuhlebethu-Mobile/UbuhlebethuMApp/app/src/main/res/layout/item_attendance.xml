@@ -34,7 +34,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Jan 12"
-                android:textColor="@color/ub_text_secondary"/>
+                android:textColor="#757575"/>
         </LinearLayout>
 
         <TextView
@@ -47,6 +47,6 @@
             android:textStyle="bold"
             android:paddingHorizontal="16dp"
             android:paddingVertical="8dp"
-            android:background="@color/ub_success"/>
+            android:background="#4CAF50"/>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

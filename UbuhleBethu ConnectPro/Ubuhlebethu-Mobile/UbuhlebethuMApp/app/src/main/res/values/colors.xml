@@ -4,11 +4,4 @@
     <color name="white">#FFFFFFFF</color>
     <color name="ubuhlebethu_red">#C62828</color>
     <color name="ubuhlebethu_dark_red">#8E0000</color>
-    <!-- Simplified palette: white surfaces, one red accent, neutral greys, one green for "success" -->
-    <color name="ub_background">#FFFFFF</color>
-    <color name="ub_surface_tint">#FDECEC</color>
-    <color name="ub_text_primary">#212121</color>
-    <color name="ub_text_secondary">#616161</color>
-    <color name="ub_text_hint">#9E9E9E</color>
-    <color name="ub_success">#2E7D32</color>
 </resources>

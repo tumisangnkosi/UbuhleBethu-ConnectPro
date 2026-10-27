@@ -8,7 +8,7 @@
     android:orientation="vertical"
     android:gravity="center"
     android:padding="24dp"
-    android:background="@color/ub_background">
+    android:background="#F8F9FA">
 
     <ImageView
         android:layout_width="120dp"
@@ -30,7 +30,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Mobile Staff Portal"
-        android:textColor="@color/ub_text_secondary"
+        android:textColor="#718096"
         android:textSize="14sp"
         android:layout_marginBottom="32dp" />
 
@@ -70,6 +70,7 @@
         android:layout_marginTop="16dp"
         android:visibility="gone" />
 
+    <!-- Standard Login Button -->
     <Button
         android:id="@+id/btnLogin"
         android:layout_width="match_parent"
@@ -79,12 +80,26 @@
         android:layout_marginTop="24dp"
         app:cornerRadius="8dp" />
 
+    <!-- Biometric / Face ID / Fingerprint Login Button -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnBiometricLogin"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:layout_marginTop="12dp"
+        android:text="LOGIN WITH FACE ID / FINGERPRINT"
+        android:textColor="@color/ubuhlebethu_red"
+        app:strokeColor="@color/ubuhlebethu_red"
+        app:strokeWidth="2dp"
+        app:cornerRadius="8dp" />
+
+    <!-- Error message display -->
     <TextView
         android:id="@+id/tvLoginError"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:textColor="@color/ubuhlebethu_red"
+        android:textColor="#E53E3E"
         android:textSize="14sp"
         android:visibility="gone" />
 

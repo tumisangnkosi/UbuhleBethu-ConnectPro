@@ -7,6 +7,7 @@ plugins {
 android {
     namespace = "com.example.ubuhlebethumapp"
     compileSdk = 35
+    buildToolsVersion = "35.0.0"
 
     defaultConfig {
         applicationId = "com.example.ubuhlebethumapp"
@@ -56,7 +57,7 @@ dependencies {
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
-
+    implementation("androidx.biometric:biometric:1.2.0-alpha05")
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
     implementation(platform(libs.okhttp.bom))

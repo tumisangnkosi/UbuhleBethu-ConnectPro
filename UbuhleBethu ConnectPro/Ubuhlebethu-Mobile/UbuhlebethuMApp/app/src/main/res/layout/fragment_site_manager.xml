@@ -5,7 +5,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/ub_background"
+    android:background="#F8F9FA"
     android:padding="16dp"
     android:clipToPadding="false">
 
@@ -14,11 +14,50 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <!-- Dynamic Risk / Alerts RecyclerView (Driven by AlertsAdapter) -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvAlerts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:nestedScrollingEnabled="false"
+            tools:listitem="@layout/item_alert_card" />
+
+        <!-- Project Selection Spinner -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            app:cardCornerRadius="10dp"
+            app:cardElevation="2dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Select Active Project"
+                    android:textColor="#1A365D"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <Spinner
+                    android:id="@+id/spProjectSelect"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp" />
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- Header Bar with Logo and Logout -->
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
             android:layout_marginBottom="16dp">
 
             <ImageView
@@ -28,7 +67,7 @@
                 android:layout_alignParentStart="true"
                 android:layout_centerVertical="true"
                 android:src="@drawable/ubuhlebethu_logo"
-                android:contentDescription="Ubuhlebethu Logo" />
+                android:contentDescription="@string/ubuhlebethu_logo" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -36,7 +75,7 @@
                 android:layout_toEndOf="@id/imgHeaderLogoManager"
                 android:layout_centerVertical="true"
                 android:layout_marginStart="10dp"
-                android:text="👷‍♂️ Site Manager"
+                android:text="@string/site_manager_title"
                 android:textColor="@color/ubuhlebethu_red"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -47,48 +86,45 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true"
-                android:text="LOG OUT"
-                android:textColor="@color/ubuhlebethu_red"
-                app:strokeColor="@color/ubuhlebethu_red" />
+                android:text="@string/logout"
+                android:textColor="#F44336"
+                app:strokeColor="#F44336" />
         </RelativeLayout>
 
-        <!-- Active Project Overview -->
-        <com.google.android.material.card.MaterialCardView
+        <!-- ACTIVE SITES SECTION -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            app:cardCornerRadius="10dp"
-            app:cardElevation="3dp">
+            android:orientation="vertical"
+            android:layout_marginBottom="16dp">
 
-            <LinearLayout
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/active_sites_title"
+                android:textColor="#1A365D"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:id="@+id/tvProjectLoadStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+                android:layout_marginBottom="6dp"
+                android:text="Loading active projects..."
+                android:textSize="12sp"
+                android:textColor="#6C757D"
+                android:visibility="gone" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🏗️ Active Project Selection"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvActiveSites"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:nestedScrollingEnabled="false"
+                tools:listitem="@layout/item_site_card" />
 
-                <TextView
-                    android:id="@+id/tvProjectLoadStatus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="Loading active projects..."
-                    android:textSize="12sp"
-                    android:textColor="@color/ub_text_secondary" />
-
-                <Spinner
-                    android:id="@+id/spProjectSelect"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
 
         <!-- Assign Tasks to Field Workers -->
         <com.google.android.material.card.MaterialCardView
@@ -107,7 +143,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="📋 Assign Task to Field Worker"
+                    android:text="@string/assign_task_section"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
@@ -115,9 +151,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Select Assigned Worker:"
+                    android:text="@string/select_worker"
                     android:textSize="13sp"
-                    android:textColor="@color/ub_text_secondary" />
+                    android:textColor="#4A5568" />
 
                 <Spinner
                     android:id="@+id/spWorkerSelect"
@@ -129,7 +165,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:hint="Task Description / Work Assignment">
+                    android:hint="@string/task_description_hint">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etAssignTaskTitle"
@@ -143,15 +179,15 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:backgroundTint="@color/ubuhlebethu_red"
-                    android:text="➕ Assign Task to Worker" />
+                    android:backgroundTint="#2D3748"
+                    android:text="@string/assign_task_btn" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
-                    android:text="Assigned Work Tasks Status:"
-                    android:textColor="@color/ub_text_primary"
+                    android:text="@string/assigned_tasks_status"
+                    android:textColor="#1A365D"
                     android:textStyle="bold" />
 
                 <androidx.recyclerview.widget.RecyclerView
@@ -182,7 +218,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="✅ Submit Site Report"
+                    android:text="@string/submit_report_section"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
@@ -190,7 +226,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:hint="Description">
+                    android:hint="@string/description_hint">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etReportDescription"
@@ -204,7 +240,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:hint="Progress % (0-100)">
+                    android:hint="@string/progress_hint">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etReportProgress"
@@ -218,16 +254,16 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:backgroundTint="@color/ub_success"
-                    android:text="🔄 Submit Site Report" />
+                    android:backgroundTint="#38A169"
+                    android:text="@string/submit_report_btn" />
 
                 <Button
                     android:id="@+id/btnManagerUploadPhoto"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:backgroundTint="@color/ub_text_secondary"
-                    android:text="📌 Tag GPS &amp; Upload Progress Photo" />
+                    android:backgroundTint="#6C757D"
+                    android:text="@string/upload_photo" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -244,13 +280,13 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:padding="16dp"
-                android:background="@color/ub_surface_tint">
+                android:background="#F0E6FF">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="✨ Gemini AI Site Assistant"
-                    android:textColor="@color/ubuhlebethu_red"
+                    android:text="@string/gemini_assistant_title"
+                    android:textColor="#6200EE"
                     android:textStyle="bold"
                     android:textSize="15sp" />
 
@@ -259,18 +295,18 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Hello Site Manager! I can help you estimate costs for the materials."
+                    android:text="@string/gemini_greeting"
                     android:textSize="13sp"
-                    android:textColor="@color/ub_text_secondary"/>
+                    android:textColor="#4A5568"/>
 
                 <Button
                     android:id="@+id/btnAskGeminiManager"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Ask Gemini for Cost Estimate"
+                    android:text="@string/ask_gemini_btn"
                     style="@style/Widget.MaterialComponents.Button.TextButton"
-                    android:textColor="@color/ubuhlebethu_red"/>
+                    android:textColor="#6200EE"/>
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -287,8 +323,8 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Worker Attendance"
-                android:textColor="@color/ub_text_primary"
+                android:text="@string/worker_attendance"
+                android:textColor="#1A365D"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -297,7 +333,7 @@
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="📅 Pick Date"
+                android:text="@string/pick_date"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -305,8 +341,8 @@
             android:id="@+id/tvAttendanceSelectedDate"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Selected Date: Today"
-            android:textColor="@color/ub_text_secondary"
+            android:text="@string/selected_date_today"
+            android:textColor="#6C757D"
             android:textSize="12sp"
             android:layout_marginBottom="8dp" />
 
@@ -335,8 +371,8 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="💰 Capture Site Cost / Expense"
-                    android:textColor="@color/ub_text_primary"
+                    android:text="@string/capture_expense_title"
+                    android:textColor="#1A365D"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
@@ -344,7 +380,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:hint="Cost Item / Description">
+                    android:hint="@string/cost_item_hint">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etExpenseTitle"
@@ -357,7 +393,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:hint="Amount (ZAR R)">
+                    android:hint="@string/amount_zar">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etExpenseAmount"
@@ -371,8 +407,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:backgroundTint="@color/ubuhlebethu_red"
-                    android:text="➕ Save" />
+                    android:backgroundTint="#0D6EFD"
+                    android:text="@string/save_btn" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -382,8 +418,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:text="Captured Site Costs &amp; Approvals"
-            android:textColor="@color/ub_text_primary"
+            android:text="@string/captured_costs_title"
+            android:textColor="#1A365D"
             android:textSize="16sp"
             android:textStyle="bold" />
 

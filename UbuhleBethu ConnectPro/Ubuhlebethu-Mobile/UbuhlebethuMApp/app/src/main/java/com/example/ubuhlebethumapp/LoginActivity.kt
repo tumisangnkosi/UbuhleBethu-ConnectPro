@@ -1,5 +1,6 @@
 package com.example.ubuhlebethumapp
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -8,6 +9,9 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.ubuhlebethumapp.model.LoginRequest
 import com.example.ubuhlebethumapp.model.UserRole
@@ -20,36 +24,59 @@ import java.io.IOException
 
 class LoginActivity : AppCompatActivity() {
 
+    @SuppressLint("MissingInflatedId")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_login)
 
         ApiClient.init(this)
 
-        // If a valid session with an active mobile role already exists, skip straight to MainActivity
+        // 1. If a valid session with an active mobile role already exists, prompt for Biometrics before opening MainActivity
         val existingRole = TokenStore.getRole(this)
         val existingToken = TokenStore.getToken(this)
+        val existingUsername = TokenStore.getUsername(this) ?: ""
+
         if (!existingRole.isNullOrBlank() && !existingToken.isNullOrBlank()) {
             val isValidRole = try {
                 UserRole.valueOf(existingRole)
                 true
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 false
             }
 
             if (isValidRole) {
-                navigateToMain(existingRole, TokenStore.getUsername(this) ?: "")
-                return
+                // Trigger Biometric Login for existing active session
+                showBiometricPrompt(
+                    onSuccess = {
+                        navigateToMain(existingRole, existingUsername)
+                    },
+                    onError = { error ->
+                        Toast.makeText(this, error, Toast.LENGTH_SHORT).show()
+                    }
+                )
             } else {
                 TokenStore.clearTokens(this)
             }
         }
 
-        val btnLogin    = findViewById<Button>(R.id.btnLogin)
-        val etEmail     = findViewById<TextInputEditText>(R.id.etEmail)
-        val etPassword  = findViewById<TextInputEditText>(R.id.etPassword)
-        val progress    = findViewById<ProgressBar>(R.id.progressLogin)
-        val tvError     = findViewById<TextView>(R.id.tvLoginError)
+        val btnLogin          = findViewById<Button>(R.id.btnLogin)
+        val btnBiometricLogin = findViewById<Button>(R.id.btnBiometricLogin) // Optional Biometric Button in activity_login.xml
+        val etEmail           = findViewById<TextInputEditText>(R.id.etEmail)
+        val etPassword        = findViewById<TextInputEditText>(R.id.etPassword)
+        val progress          = findViewById<ProgressBar>(R.id.progressLogin)
+        val tvError           = findViewById<TextView>(R.id.tvLoginError)
+
+        // Handle manual Biometric button click (if present in layout)
+        btnBiometricLogin?.setOnClickListener {
+            if (!existingRole.isNullOrBlank() && !existingToken.isNullOrBlank()) {
+                showBiometricPrompt(
+                    onSuccess = { navigateToMain(existingRole, existingUsername) },
+                    onError = { error -> Toast.makeText(this, error, Toast.LENGTH_SHORT).show() }
+                )
+            } else {
+                Toast.makeText(this, "Please log in with password once to enable biometrics.", Toast.LENGTH_LONG).show()
+            }
+        }
 
         btnLogin.setOnClickListener {
             val username = etEmail.text.toString().trim()
@@ -103,7 +130,7 @@ class LoginActivity : AppCompatActivity() {
                     }
                     tvError.visibility = View.VISIBLE
 
-                } catch (e: IOException) {
+                } catch (_: IOException) {
                     progress.visibility = View.GONE
                     btnLogin.isEnabled = true
                     tvError.text = "Cannot reach server. Check your internet connection."
@@ -111,6 +138,62 @@ class LoginActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Triggers the Android Biometric Prompt (Face ID / Fingerprint)
+     */
+    private fun showBiometricPrompt(
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val biometricManager = BiometricManager.from(this)
+
+        when (biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK)) {
+            BiometricManager.BIOMETRIC_SUCCESS -> {
+                // Hardware is available and biometrics are enrolled
+            }
+            BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> {
+                onError("This device lacks biometric hardware.")
+                return
+            }
+            BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
+                onError("No Face ID or Fingerprint set up on this device.")
+                return
+            }
+            else -> {
+                onError("Biometric authentication unavailable.")
+                return
+            }
+        }
+
+        val executor = ContextCompat.getMainExecutor(this)
+
+        val biometricPrompt = BiometricPrompt(this, executor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    onSuccess()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    onError("Authentication canceled or error: $errString")
+                }
+
+                override fun onAuthenticationFailed() {
+                    super.onAuthenticationFailed()
+                    onError("Biometric not recognized. Please try again.")
+                }
+            })
+
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("BuildRight Security")
+            .setSubtitle("Log in using Face ID or Fingerprint")
+            .setNegativeButtonText("Use Password")
+            .build()
+
+        biometricPrompt.authenticate(promptInfo)
     }
 
     private fun navigateToMain(roleName: String, username: String) {

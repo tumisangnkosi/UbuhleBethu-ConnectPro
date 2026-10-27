@@ -28,7 +28,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="Client: —"
-            android:textColor="@color/ub_text_secondary"
+            android:textColor="#6C757D"
             android:textSize="13sp" />
 
         <TextView
@@ -37,7 +37,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:text="Estimated Scope: R 0.00"
-            android:textColor="@color/ub_text_primary"
+            android:textColor="#1A365D"
             android:textSize="14sp" />
 
         <TextView
@@ -46,7 +46,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="Status: Submitted"
-            android:textColor="@color/ub_text_secondary"
+            android:textColor="#6C757D"
             android:textSize="12sp" />
 
         <LinearLayout
@@ -63,7 +63,7 @@
                 android:layout_marginEnd="4dp"
                 android:text="AI ESTIMATE"
                 android:textSize="11sp"
-                android:backgroundTint="@color/ubuhlebethu_red" />
+                android:backgroundTint="#1976D2" />
 
             <Button
                 android:id="@+id/btnApproveQuoteItem"
@@ -73,7 +73,7 @@
                 android:layout_marginHorizontal="4dp"
                 android:text="APPROVE"
                 android:textSize="11sp"
-                android:backgroundTint="@color/ub_success" />
+                android:backgroundTint="#4CAF50" />
 
             <Button
                 android:id="@+id/btnRejectQuoteItem"
@@ -83,7 +83,7 @@
                 android:layout_marginStart="4dp"
                 android:text="REJECT*"
                 android:textSize="11sp"
-                android:backgroundTint="@color/ubuhlebethu_red" />
+                android:backgroundTint="#F44336" />
         </LinearLayout>
 
         <TextView
@@ -92,7 +92,7 @@
             android:layout_marginTop="4dp"
             android:text="*Reject has no backend endpoint yet — local only"
             android:textSize="9sp"
-            android:textColor="@color/ub_text_hint" />
+            android:textColor="#ADB5BD" />
 
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

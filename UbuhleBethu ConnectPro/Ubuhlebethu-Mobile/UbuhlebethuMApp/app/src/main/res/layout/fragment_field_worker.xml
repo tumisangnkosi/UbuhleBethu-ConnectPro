@@ -5,7 +5,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/ub_background"
+    android:background="#F8F9FA"
     android:padding="16dp"
     android:clipToPadding="false">
 
@@ -48,8 +48,8 @@
                 android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true"
                 android:text="LOG OUT"
-                android:textColor="@color/ubuhlebethu_red"
-                app:strokeColor="@color/ubuhlebethu_red" />
+                android:textColor="#F44336"
+                app:strokeColor="#F44336" />
         </RelativeLayout>
 
         <!-- Card: Worker Shift Time Log -->
@@ -92,7 +92,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:text="Loading projects..."
-                    android:textColor="@color/ub_text_secondary"
+                    android:textColor="#4A5568"
                     android:textSize="13sp" />
 
                 <Spinner
@@ -107,7 +107,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="Status: Not Checked In"
-                    android:textColor="@color/ub_text_secondary"
+                    android:textColor="#4A5568"
                     android:textSize="13sp" />
 
                 <LinearLayout
@@ -122,7 +122,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
-                        android:backgroundTint="@color/ub_success"
+                        android:backgroundTint="#4CAF50"
                         android:text="START JOB" />
 
                     <Button
@@ -130,7 +130,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:backgroundTint="@color/ubuhlebethu_red"
+                        android:backgroundTint="#F44336"
                         android:text="FINISH JOB" />
                 </LinearLayout>
             </LinearLayout>
@@ -162,7 +162,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:backgroundTint="@color/ubuhlebethu_red"
+                    android:backgroundTint="#0D6EFD"
                     android:text="📷 Scan Site Materials / Barcode" />
 
                 <TextView
@@ -170,7 +170,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:text="Assigned Work Tasks:"
-                    android:textColor="@color/ub_text_primary"
+                    android:textColor="#1A365D"
                     android:textStyle="bold" />
 
                 <androidx.recyclerview.widget.RecyclerView
@@ -251,14 +251,14 @@
                     android:layout_marginTop="4dp"
                     android:text="GPS: Not Tagged"
                     android:textSize="12sp"
-                    android:textColor="@color/ub_text_secondary" />
+                    android:textColor="#6C757D" />
 
                 <Button
                     android:id="@+id/btnSubmitWorkLog"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:backgroundTint="@color/ub_success"
+                    android:backgroundTint="#38A169"
                     android:text="🚀 Submit Work Log" />
 
             </LinearLayout>
@@ -270,7 +270,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
             android:text="My Submitted Attendance Record"
-            android:textColor="@color/ub_text_primary"
+            android:textColor="#1A365D"
             android:textSize="14sp"
             android:textStyle="bold" />
 

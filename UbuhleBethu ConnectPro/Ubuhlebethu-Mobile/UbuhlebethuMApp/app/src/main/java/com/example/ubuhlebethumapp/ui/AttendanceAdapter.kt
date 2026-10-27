@@ -36,10 +36,10 @@ class AttendanceAdapter(private var list: List<AttendanceRecord>) :
 
         if (item.isPresent) {
             holder.statusBadge.text = "Present"
-            holder.statusBadge.setBackgroundColor(androidx.core.content.ContextCompat.getColor(holder.itemView.context, R.color.ub_success))
+            holder.statusBadge.setBackgroundColor(Color.parseColor("#4CAF50"))
         } else {
             holder.statusBadge.text = "Absent"
-            holder.statusBadge.setBackgroundColor(androidx.core.content.ContextCompat.getColor(holder.itemView.context, R.color.ubuhlebethu_red))
+            holder.statusBadge.setBackgroundColor(Color.parseColor("#F44336"))
         }
     }
 
