@@ -2,11 +2,14 @@ using System.Linq;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using UbuhlebethuConnectPro.Core.Models;
+using UbuhlebethuConnectPro.WebApp.Models;
 
 namespace UbuhlebethuConnectPro.WebApp.Data
 {
     public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
+        public DbSet<ExpenseRecord> ExpenseRecords { get; set; }
+
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
         {
         }
