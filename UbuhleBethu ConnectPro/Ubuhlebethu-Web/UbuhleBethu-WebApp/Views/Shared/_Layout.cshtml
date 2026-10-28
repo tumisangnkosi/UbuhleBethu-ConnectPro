@@ -106,8 +106,8 @@
                             </a>
                         }
 
-                        @* Manager review quotes workflow link (Restricted strictly to Manager, Management, Executive) *@
-                        @if (User!.IsInRole("Manager") || User!.IsInRole("Management") || User!.IsInRole("Executive"))
+                        @* Manager review quotes workflow link (Points directly to ReviewQuotes) *@
+                        @if (User!.IsInRole("Manager") || User!.IsInRole("Management") || User!.IsInRole("Executive") || User!.IsInRole("Admin"))
                         {
                             <a class="sidebar-link @(currentController == "Manager" && currentAction == "ReviewQuotes" ? "active" : "")"
                                asp-controller="Manager" asp-action="ReviewQuotes">
@@ -247,25 +247,13 @@
                             Sign In
                         </a>
                     }
-                    @if (isAuthenticated)
-                    {
-                        <div class="sidebar-section-label">Tools</div>
-                        <a class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Currency" ? "active" : "")"
-                           asp-controller="Currency" asp-action="Index">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                                <line x1="12" y1="1" x2="12" y2="23"></line>
-                                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-                            </svg>
-                            Currency Converter
-                        </a>
-                    }
                 </nav>
 
                 <!-- User footer -->
                 @if (isAuthenticated)
                 {
                     <div class="sidebar-footer">
-                        <div class="sidebar-user" id="sidebarUserMenu" onclick="toggleDropdownMenu(event, 'sidebarDropdown')">
+                        <div class="sidebar-user" id="sidebarUserMenu" onclick="toggleDropdown('sidebarDropdown')">
                             <div class="sidebar-avatar">@userInitials</div>
                             <div class="sidebar-user-info">
                                 <div class="sidebar-user-name">@userName</div>
@@ -275,13 +263,12 @@
                                 <polyline points="6 9 12 15 18 9" />
                             </svg>
                         </div>
-                        <div class="dropdown-menu" id="sidebarDropdown" style="display: none; bottom:60px; top:auto;">
+                        <div class="dropdown-menu" id="sidebarDropdown" style="bottom:60px; top:auto;">
                             <div class="dropdown-header">@userName</div>
                             <div class="dropdown-item text-muted" style="cursor:default; font-size:0.7rem;">@userRole</div>
                             <div class="dropdown-divider"></div>
                             <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
-                                @Html.AntiForgeryToken()
-                                <button type="submit" class="dropdown-item w-100" style="border:none; background:none; text-align:left; width:100%; color:#dc2626; cursor:pointer;">
+                                <button type="submit" class="dropdown-item w-100" style="border:none; background:none; text-align:left; width:100%;">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                                         <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
                                         <polyline points="16 17 21 12 16 7" />
@@ -328,25 +315,21 @@
                     {
                         @await Html.PartialAsync("_NotificationsBell")
 
-                        <!-- Relative dropdown container -->
-                        <div class="dropdown" style="position: relative;">
-                            <div class="topbar-user-chip" id="topbarUserChipBtn" onclick="toggleDropdownMenu(event, 'topbarUserDrop')" style="cursor: pointer;">
+                        <div class="dropdown">
+                            <div class="topbar-user-chip" onclick="toggleDropdown('topbarUserDrop')">
                                 <div class="topbar-avatar">@userInitials</div>
-                                <span>@userName</span>
-                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="pointer-events: none;">
+                                @userName
+                                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <polyline points="6 9 12 15 18 9" />
                                 </svg>
                             </div>
-
-                            <!-- Dropdown menu with explicit placement -->
-                            <div class="dropdown-menu" id="topbarUserDrop" style="display: none; position: absolute; right: 0; top: calc(100% + 8px); min-width: 200px; background: #ffffff; border: 1px solid var(--color-border, #e2e8f0); border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); z-index: 9999; padding: 6px 0;">
-                                <div class="dropdown-header" style="padding: 8px 16px; font-weight: 700; font-size: 0.85rem; color: var(--text-primary, #0f172a);">Signed in as @userName</div>
-                                <div class="dropdown-item" style="padding: 2px 16px 8px; cursor: default; color: var(--text-muted, #64748b); font-size: 0.75rem;">@userRole</div>
-                                <div class="dropdown-divider" style="height: 1px; background: var(--color-border, #e2e8f0); margin: 4px 0;"></div>
-                                <form asp-controller="Account" asp-action="Logout" method="post" class="m-0" style="margin: 0;">
-                                    @Html.AntiForgeryToken()
-                                    <button type="submit" class="dropdown-item w-100" style="border: none; background: none; text-align: left; width: 100%; padding: 8px 16px; font-size: 0.85rem; color: #dc2626; display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="width: 16px; height: 16px;">
+                            <div class="dropdown-menu" id="topbarUserDrop">
+                                <div class="dropdown-header">Signed in as</div>
+                                <div class="dropdown-item" style="cursor:default; color: var(--text-muted);">@userRole</div>
+                                <div class="dropdown-divider"></div>
+                                <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                                    <button type="submit" class="dropdown-item w-100" style="border:none; background:none; text-align:left;">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                                             <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
                                             <polyline points="16 17 21 12 16 7" />
                                             <line x1="21" y1="12" x2="9" y2="12" />
@@ -391,45 +374,26 @@
     <script src="~/js/site.js" asp-append-version="true"></script>
 
     <script>
-        // Toggle menu display
-        function toggleDropdownMenu(event, menuId) {
-        if (event) {
-        event.stopPropagation();
-        }
-        const targetMenu = document.getElementById(menuId);
-        if (!targetMenu) return;
-
-        const isCurrentlyOpen = targetMenu.style.display === 'block';
-
-        // Close all dropdown menus
-        document.querySelectorAll('.dropdown-menu').forEach(menu => {
-        menu.style.display = 'none';
-        menu.classList.remove('show');
+        function toggleDropdown(id) {
+        document.querySelectorAll('.dropdown-menu.show').forEach(function(el) {
+        if (el.id !== id) el.classList.remove('show');
         });
-
-        // Toggle selected menu
-        if (!isCurrentlyOpen) {
-        targetMenu.style.display = 'block';
-        targetMenu.classList.add('show');
-        }
+        var el = document.getElementById(id);
+        if (el) el.classList.toggle('show');
         }
 
-        // Close dropdowns on outside click
         document.addEventListener('click', function (e) {
-        if (!e.target.closest('.dropdown') && !e.target.closest('.sidebar-user')) {
-        document.querySelectorAll('.dropdown-menu').forEach(menu => {
-        menu.style.display = 'none';
-        menu.classList.remove('show');
+        if (!e.target.closest('[onclick^="toggleDropdown"]') && !e.target.closest('.dropdown-menu')) {
+        document.querySelectorAll('.dropdown-menu.show').forEach(function (el) {
+        el.classList.remove('show');
         });
         }
         });
 
-        // Mobile sidebar toggle
         function toggleSidebar() {
         document.getElementById('appSidebar').classList.toggle('open');
         }
 
-        // Modern Toast Notification
         function showToast(message, type = 'success') {
         const container = document.getElementById('toastContainer');
         const toast = document.createElement('div');
@@ -464,31 +428,6 @@
         setTimeout(() => { toast.remove(); }, 300);
         }, 3000);
         }
-
-        // TopBar Global Search Wire-up
-        document.addEventListener('DOMContentLoaded', function () {
-        const searchInput = document.getElementById('topbarSearch');
-        if (searchInput) {
-        searchInput.addEventListener('input', function (e) {
-        const query = e.target.value.toLowerCase().trim();
-        const tableRows = document.querySelectorAll('table tbody tr');
-        if (tableRows.length > 0) {
-        tableRows.forEach(row => {
-        const text = row.textContent.toLowerCase();
-        row.style.display = text.includes(query) ? '' : 'none';
-        });
-        } else {
-        const cards = document.querySelectorAll('.job-card, .quote-card, .data-card');
-        if (cards.length > 0) {
-        cards.forEach(card => {
-        const text = card.textContent.toLowerCase();
-        card.style.display = text.includes(query) ? '' : 'none';
-        });
-        }
-        }
-        });
-        }
-        });
     </script>
 
     @await RenderSectionAsync("Scripts", required: false)

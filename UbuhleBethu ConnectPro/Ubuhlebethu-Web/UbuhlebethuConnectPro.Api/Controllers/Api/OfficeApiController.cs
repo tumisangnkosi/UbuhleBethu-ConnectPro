@@ -1,21 +1,21 @@
-using System;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Threading.Tasks;
-using Ganss.Xss;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using UbuhlebethuConnectPro.Core.Models;
-using UbuhlebethuConnectPro.Core.Repositories;
 using UbuhlebethuConnectPro.Core.Services;
-using UbuhlebethuConnectPro.Core.Services.AI;
+using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.WebApp.Services.AI;
+using System.Threading.Tasks;
+using System;
+using System.Linq;
+using Ganss.Xss;
+using UbuhlebethuConnectPro.WebApp.Repositories;
 
-namespace UbuhlebethuConnectPro.Api.Controllers.Api
+namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
 {
     [ApiController]
     [IgnoreAntiforgeryToken]
-    [Route("api/v1/office")]
+    [Route("api/office")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public class OfficeApiController : ControllerBase
     {
@@ -60,8 +60,8 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             public string Feedback { get; set; } = string.Empty;
         }
 
-        // POST: api/v1/office/send-to-manager/{id}
-        [HttpPost("send-to-manager/{id:guid}")]
+        // POST: api/office/send-to-manager/{id}
+        [HttpPost("send-to-manager/{id}")]
         public async Task<IActionResult> SendToManager(Guid id, [FromBody] SendToManagerRequest? request)
         {
             var username = User.Identity?.Name ?? "office";
@@ -69,21 +69,20 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             return Ok(new { message = "Quotation sent to manager for review." });
         }
 
-        // POST: api/v1/office/send-feedback/{id}
-        [HttpPost("send-feedback/{id:guid}")]
+        // POST: api/office/send-feedback/{id}
+        [HttpPost("send-feedback/{id}")]
         public async Task<IActionResult> SendFeedback(Guid id, [FromBody] SendFeedbackRequest? request)
         {
             var username = User.Identity?.Name ?? "office";
-            var invoice = await _quoteService.QsFinalizeAndSendFeedbackAsync(id, request?.Feedback ?? string.Empty, username);
+            var invoice = await _quoteService.QsFinalizeAndSendFeedbackAsync(id, request?.Feedback ?? "", username);
             return Ok(invoice);
         }
 
-        // GET: api/v1/office/pending-quotes
+        // GET: api/office/pending-quotes
         [HttpGet("pending-quotes")]
         public async Task<IActionResult> GetPendingQuotes()
         {
-            // Includes ManagerApproved and Rejected so QS & Office can action them
-            var pending = await _quoteRepo.GetByStatusesAsync(new[] { "Submitted", "Draft", "ManagerApproved", "Rejected" });
+            var pending = await _quoteRepo.GetByStatusesAsync(new[] { "Submitted", "Draft" });
             var quoteDtos = pending.Select(q => new QuoteDto
             {
                 Id = q.Id,
@@ -104,13 +103,14 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             return Ok(quoteDtos);
         }
 
-        // GET: api/v1/office/preview/{id}
-        [HttpGet("preview/{id:guid}")]
+        // GET: api/office/preview/{id}
+        [HttpGet("preview/{id}")]
         public async Task<IActionResult> PreviewQuote(Guid id)
         {
             var quote = await _quoteRepo.GetByIdAsync(id);
             if (quote == null) return NotFound();
 
+            // Allow Office and Admin roles to view any quote
             if (!User.IsInRole("Admin") && !User.IsInRole("Office") && !string.Equals(quote.CreatedBy, User.Identity?.Name, StringComparison.OrdinalIgnoreCase))
             {
                 return Forbid();
@@ -137,13 +137,14 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             return Ok(quoteDto);
         }
 
-        // POST: api/v1/office/generate-draft/{id}
-        [HttpPost("generate-draft/{id:guid}")]
+        // POST: api/office/generate-draft/{id}
+        [HttpPost("generate-draft/{id}")]
         public async Task<IActionResult> GenerateDraftEstimate(Guid id)
         {
             var quote = await _quoteRepo.GetByIdAsync(id);
             if (quote == null) return NotFound();
 
+            // Only Office and Admin can generate drafts
             if (!User.IsInRole("Office") && !User.IsInRole("Admin"))
             {
                 return Forbid();
@@ -176,13 +177,14 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             return Ok(quoteDto);
         }
 
-        // POST: api/v1/office/approve/{id}
-        [HttpPost("approve/{id:guid}")]
+        // POST: api/office/approve/{id}
+        [HttpPost("approve/{id}")]
         public async Task<IActionResult> ApproveQuote(Guid id)
         {
             var quote = await _quoteRepo.GetByIdAsync(id);
             if (quote == null) return NotFound();
 
+            // Only Office and Admin can approve quotes
             if (!User.IsInRole("Office") && !User.IsInRole("Admin"))
             {
                 return Forbid();
@@ -191,6 +193,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             var username = User.Identity?.Name ?? "";
             var invoice = await _quoteService.ApproveQuoteAtomicAsync(id, username);
 
+            // Return the updated quote
             var updatedQuote = await _quoteRepo.GetByIdAsync(id);
             var quoteDto = new QuoteDto
             {
@@ -213,19 +216,20 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             return Ok(quoteDto);
         }
 
-        // POST: api/v1/office/send-invoice/{id}
-        [HttpPost("send-invoice/{id:guid}")]
+        // POST: api/office/send-invoice/{id}
+        [HttpPost("send-invoice/{id}")]
         public async Task<IActionResult> SendInvoice(Guid id)
         {
             var quote = await _quoteRepo.GetByIdAsync(id);
             if (quote == null) return NotFound();
 
+            // Only Office and Admin can send invoices
             if (!User.IsInRole("Office") && !User.IsInRole("Admin"))
             {
                 return Forbid();
             }
 
-            return Ok("Invoice generated and sent to client.");
+            return Ok("Invoice generated and sent to client (prototype).");
         }
     }
 }

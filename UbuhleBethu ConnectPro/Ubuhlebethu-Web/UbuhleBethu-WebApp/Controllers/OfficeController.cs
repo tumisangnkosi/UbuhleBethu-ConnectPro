@@ -1,9 +1,9 @@
-using System;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UbuhlebethuConnectPro.WebApp.ApiClient;
+using System.Threading.Tasks;
+using System;
+using System.Linq;
 
 namespace UbuhlebethuConnectPro.WebApp.Controllers
 {
@@ -34,15 +34,8 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SendToManager(Guid id, decimal? estimatedBudget)
         {
-            try
-            {
-                await _apiClient.SendToManagerAsync(id, estimatedBudget);
-                TempData["SuccessMessage"] = "Quotation sent to Manager for sign-off. Client and Management notified.";
-            }
-            catch (Exception ex)
-            {
-                TempData["ErrorMessage"] = "Failed to send to manager: " + ex.Message;
-            }
+            await _apiClient.SendToManagerAsync(id, estimatedBudget);
+            TempData["SuccessMessage"] = "Quotation sent to Manager for sign-off. Client notified.";
             return RedirectToAction("Details", "Quotation", new { id });
         }
 
@@ -50,15 +43,8 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SendFeedback(Guid id, string feedback)
         {
-            try
-            {
-                await _apiClient.SendFeedbackAsync(id, feedback);
-                TempData["SuccessMessage"] = "Invoice generated according to estimate and delivered to client.";
-            }
-            catch (Exception ex)
-            {
-                TempData["ErrorMessage"] = "Failed to finalize invoice: " + ex.Message;
-            }
+            await _apiClient.SendFeedbackAsync(id, feedback);
+            TempData["SuccessMessage"] = "Feedback sent and invoice generated.";
             return RedirectToAction("Details", "Quotation", new { id });
         }
 
