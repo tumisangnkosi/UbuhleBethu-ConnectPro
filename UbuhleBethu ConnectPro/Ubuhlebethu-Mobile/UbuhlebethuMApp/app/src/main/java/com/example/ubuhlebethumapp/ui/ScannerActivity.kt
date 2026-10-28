@@ -23,7 +23,7 @@ import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-class ScannerActivity : AppCompatActivity() {
+class ScannerActivity : com.example.ubuhlebethumapp.BaseActivity() {
     private lateinit var cameraExecutor: ExecutorService
     private lateinit var previewView: PreviewView
 
@@ -33,6 +33,14 @@ class ScannerActivity : AppCompatActivity() {
 
         previewView = findViewById(R.id.previewView)
         cameraExecutor = Executors.newSingleThreadExecutor()
+
+        findViewById<android.widget.Button>(R.id.btnScannerBack)?.setOnClickListener {
+            finish()
+        }
+
+        findViewById<android.widget.Button>(R.id.btnScannerCancel)?.setOnClickListener {
+            finish()
+        }
 
         if (allPermissionsGranted()) {
             startCamera()

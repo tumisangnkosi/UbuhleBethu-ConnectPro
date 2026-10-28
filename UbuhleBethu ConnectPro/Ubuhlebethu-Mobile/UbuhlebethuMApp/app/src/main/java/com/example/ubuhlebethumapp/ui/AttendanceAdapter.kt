@@ -1,6 +1,5 @@
 package com.example.ubuhlebethumapp.ui
 
-import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -35,11 +34,11 @@ class AttendanceAdapter(private var list: List<AttendanceRecord>) :
         holder.date.text = item.date ?: ""
 
         if (item.isPresent) {
-            holder.statusBadge.text = "Present"
-            holder.statusBadge.setBackgroundColor(Color.parseColor("#4CAF50"))
+            holder.statusBadge.text = "✓ Present"
+            holder.statusBadge.setBackgroundResource(R.drawable.bg_badge_low)
         } else {
-            holder.statusBadge.text = "Absent"
-            holder.statusBadge.setBackgroundColor(Color.parseColor("#F44336"))
+            holder.statusBadge.text = "✕ Absent"
+            holder.statusBadge.setBackgroundResource(R.drawable.bg_badge_high)
         }
     }
 

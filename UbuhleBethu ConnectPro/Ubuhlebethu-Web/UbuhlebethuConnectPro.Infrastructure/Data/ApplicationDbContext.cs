@@ -2,6 +2,7 @@ using System.Linq;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using UbuhlebethuConnectPro.Core.Models;
+using UbuhlebethuConnectPro.WebApp.Models;
 
 namespace UbuhlebethuConnectPro.WebApp.Data
 {
@@ -21,6 +22,8 @@ namespace UbuhlebethuConnectPro.WebApp.Data
         public DbSet<MaterialTask> MaterialTasks { get; set; }
         public DbSet<SiteReport> SiteReports { get; set; }
         public DbSet<AttendanceRecord> AttendanceRecords { get; set; }
+        public DbSet<ExpenseRecord> ExpenseRecords { get; set; }
+        public DbSet<AssignedWorkTask> AssignedWorkTasks { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

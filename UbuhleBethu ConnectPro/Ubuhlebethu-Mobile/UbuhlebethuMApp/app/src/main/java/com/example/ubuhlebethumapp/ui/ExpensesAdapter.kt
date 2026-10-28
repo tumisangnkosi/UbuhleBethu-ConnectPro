@@ -36,7 +36,12 @@ class ExpensesAdapter(
         val item = list[position]
         holder.title.text = "${item.managerName ?: "Manager"} — ${item.itemDescription ?: ""}"
         val statusStr = item.status ?: "PENDING"
-        holder.amount.text = "R ${String.format(java.util.Locale.getDefault(), "%.2f", item.amount)}  [$statusStr]"
+        val statusMarker = when (statusStr.uppercase()) {
+            "APPROVED" -> "[✓ APPROVED]"
+            "REJECTED" -> "[✕ REJECTED]"
+            else -> "[⏳ PENDING]"
+        }
+        holder.amount.text = "R ${String.format(java.util.Locale.getDefault(), "%.2f", item.amount)}  $statusMarker"
 
         when (statusStr.uppercase()) {
             "APPROVED" -> {
@@ -46,17 +51,17 @@ class ExpensesAdapter(
             "REJECTED" -> {
                 holder.approveBtn.visibility = View.GONE
                 holder.rejectBtn.visibility = View.VISIBLE
-                holder.rejectBtn.text = "REJECTED"
+                holder.rejectBtn.text = "✕ REJECTED"
                 holder.rejectBtn.isEnabled = false
             }
             else -> {
                 holder.approveBtn.visibility = View.VISIBLE
                 holder.approveBtn.isEnabled = true
-                holder.approveBtn.text = "APPROVE"
+                holder.approveBtn.text = "✓ APPROVE"
 
                 holder.rejectBtn.visibility = View.VISIBLE
                 holder.rejectBtn.isEnabled = true
-                holder.rejectBtn.text = "REJECT"
+                holder.rejectBtn.text = "✕ REJECT"
 
                 holder.approveBtn.setOnClickListener {
                     val currentPos = holder.adapterPosition

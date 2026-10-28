@@ -18,9 +18,9 @@ class AlertsAdapter(
     class AlertViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val ivIcon: ImageView = itemView.findViewById(R.id.ivAlertIcon)
         val tvTitle: TextView = itemView.findViewById(R.id.tvAlertTitle)
-        val tvDescription: TextView = itemView.findViewById(R.id.tvAlertDescription)
-        val tvTimestamp: TextView = itemView.findViewById(R.id.tvTimestamp)
-        val tvPriority: TextView = itemView.findViewById(R.id.tvPriorityBadge) // Fixed ID to match XML
+        val tvDescription: TextView = itemView.findViewById(R.id.tvAlertMessage)
+        val tvTimestamp: TextView = itemView.findViewById(R.id.tvAlertTime)
+        val tvPriority: TextView = itemView.findViewById(R.id.tvAlertBadge)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AlertViewHolder {

@@ -8,12 +8,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UbuhlebethuConnectPro.Core.Models;
-using UbuhlebethuConnectPro.Core.Services;
-using System.Threading.Tasks;
-using System;
-using System.Linq;
-using Ganss.Xss;
 using UbuhlebethuConnectPro.Core.Repositories;
+using UbuhlebethuConnectPro.Core.Services;
 
 namespace UbuhlebethuConnectPro.Api.Controllers.Api
 {

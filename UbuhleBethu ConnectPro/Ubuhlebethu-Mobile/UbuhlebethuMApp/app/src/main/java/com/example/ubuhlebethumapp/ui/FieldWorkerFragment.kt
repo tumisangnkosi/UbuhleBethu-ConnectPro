@@ -277,6 +277,11 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
             }
         }
 
+        view.findViewById<android.widget.ImageButton>(R.id.btnSettingsFieldWorker)?.setOnClickListener {
+            val settingsSheet = SettingsBottomSheetDialogFragment()
+            settingsSheet.show(childFragmentManager, SettingsBottomSheetDialogFragment.TAG)
+        }
+
         view.findViewById<Button>(R.id.btnLogoutFieldWorker).setOnClickListener {
             (requireActivity() as MainActivity).performLogout()
         }
@@ -504,19 +509,23 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
                 if (!isAdded || view == null || !::spProjectSelect.isInitialized || !::tvProjectLoadStatus.isInitialized) return@launch
                 if (projects.isEmpty()) {
                     tvProjectLoadStatus.text = "No active projects."
-                    spProjectSelect.adapter = ArrayAdapter(
+                    val emptyAdapter = ArrayAdapter(
                         ctx,
-                        android.R.layout.simple_spinner_dropdown_item,
+                        R.layout.item_spinner,
                         listOf("No projects available")
                     )
+                    emptyAdapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
+                    spProjectSelect.adapter = emptyAdapter
                 } else {
                     tvProjectLoadStatus.text = "Select a project"
                     val titles = projects.map { it.title }
-                    spProjectSelect.adapter = ArrayAdapter(
+                    val projectAdapter = ArrayAdapter(
                         ctx,
-                        android.R.layout.simple_spinner_dropdown_item,
+                        R.layout.item_spinner,
                         titles
                     )
+                    projectAdapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
+                    spProjectSelect.adapter = projectAdapter
 
                     val restoredIndex = projects.indexOfFirst { it.id == previousSelectedId }
                     if (restoredIndex != -1) {

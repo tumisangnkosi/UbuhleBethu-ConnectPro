@@ -8,7 +8,7 @@
     android:orientation="vertical"
     android:gravity="center"
     android:padding="24dp"
-    android:background="#F8F9FA">
+    android:background="@color/colorBackground">
 
     <ImageView
         android:layout_width="120dp"
@@ -21,7 +21,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Ubuhlebethu ConnectPro"
-        android:textColor="@color/ubuhlebethu_red"
+        android:textColor="@color/colorPrimary"
         android:textSize="24sp"
         android:textStyle="bold"
         android:layout_marginTop="12dp" />
@@ -30,7 +30,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Mobile Staff Portal"
-        android:textColor="#718096"
+        android:textColor="@color/colorTextTertiary"
         android:textSize="14sp"
         android:layout_marginBottom="32dp" />
 
@@ -38,13 +38,18 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:hint="Username"
-        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+        app:boxBackgroundColor="@color/colorInputBackground"
+        app:boxStrokeColor="@color/colorInputBorder"
+        app:boxStrokeErrorColor="@color/colorInputBorderError"
+        android:textColorHint="@color/colorInputHint">
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/etEmail"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:inputType="text"
-            android:imeOptions="actionNext" />
+            android:imeOptions="actionNext"
+            android:textColor="@color/colorInputText" />
     </com.google.android.material.textfield.TextInputLayout>
 
     <com.google.android.material.textfield.TextInputLayout
@@ -53,13 +58,18 @@
         android:layout_marginTop="12dp"
         android:hint="Password"
         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-        app:passwordToggleEnabled="true">
+        app:passwordToggleEnabled="true"
+        app:boxBackgroundColor="@color/colorInputBackground"
+        app:boxStrokeColor="@color/colorInputBorder"
+        app:boxStrokeErrorColor="@color/colorInputBorderError"
+        android:textColorHint="@color/colorInputHint">
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/etPassword"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:inputType="textPassword"
-            android:imeOptions="actionDone" />
+            android:imeOptions="actionDone"
+            android:textColor="@color/colorInputText" />
     </com.google.android.material.textfield.TextInputLayout>
 
     <!-- Loading indicator shown during login -->
@@ -76,7 +86,8 @@
         android:layout_width="match_parent"
         android:layout_height="54dp"
         android:text="LOG IN TO MOBILE PORTAL"
-        android:backgroundTint="@color/ubuhlebethu_red"
+        android:backgroundTint="@color/colorButtonPrimaryBackground"
+        android:textColor="@color/colorButtonPrimaryText"
         android:layout_marginTop="24dp"
         app:cornerRadius="8dp" />
 
@@ -88,8 +99,8 @@
         android:layout_height="54dp"
         android:layout_marginTop="12dp"
         android:text="LOGIN WITH FACE ID / FINGERPRINT"
-        android:textColor="@color/ubuhlebethu_red"
-        app:strokeColor="@color/ubuhlebethu_red"
+        android:textColor="@color/colorButtonSecondaryText"
+        app:strokeColor="@color/colorButtonOutlineStroke"
         app:strokeWidth="2dp"
         app:cornerRadius="8dp" />
 
@@ -99,7 +110,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:textColor="#E53E3E"
+        android:textColor="@color/colorError"
         android:textSize="14sp"
         android:visibility="gone" />
 

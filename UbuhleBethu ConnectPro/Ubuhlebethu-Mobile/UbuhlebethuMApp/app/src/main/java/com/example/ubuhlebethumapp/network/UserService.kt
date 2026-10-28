@@ -5,6 +5,9 @@ import retrofit2.http.GET
 interface UserService {
     @GET("api/v1/users/workers")
     suspend fun getWorkers(): List<UserDto>
+
+    @GET("api/v1/users")
+    suspend fun getUsers(): List<UserDto>
 }
 
 data class UserDto(

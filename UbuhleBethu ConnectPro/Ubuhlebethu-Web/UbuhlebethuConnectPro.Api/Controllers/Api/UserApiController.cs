@@ -49,9 +49,61 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             public IList<string> AvailableRoles { get; set; } = new List<string>();
         }
 
+        // GET: api/v1/users/workers
+        [HttpGet("workers")]
+        [Authorize]
+        public async Task<ActionResult<IEnumerable<UserDto>>> GetWorkers()
+        {
+            var users = await _userManager.Users.ToListAsync();
+            var workerDtos = new List<UserDto>();
+            foreach (var user in users)
+            {
+                var roles = await _userManager.GetRolesAsync(user);
+                if (roles.Any(r => r.Equals("FieldWorker", StringComparison.OrdinalIgnoreCase) ||
+                                   r.Equals("Field Worker", StringComparison.OrdinalIgnoreCase) ||
+                                   r.Equals("Worker", StringComparison.OrdinalIgnoreCase) ||
+                                   r.Equals("MobileWorker", StringComparison.OrdinalIgnoreCase)))
+                {
+                    workerDtos.Add(new UserDto
+                    {
+                        Id = user.Id,
+                        UserName = user.UserName ?? string.Empty,
+                        Email = user.Email ?? string.Empty,
+                        Roles = roles.ToList(),
+                        IsLockedOut = user.LockoutEnd.HasValue && user.LockoutEnd > DateTimeOffset.Now,
+                        LockoutEnd = user.LockoutEnd
+                    });
+                }
+            }
+
+            // Fallback if no specific worker role found
+            if (!workerDtos.Any())
+            {
+                foreach (var user in users)
+                {
+                    var roles = await _userManager.GetRolesAsync(user);
+                    if (!roles.Any(r => r.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
+                                       r.Equals("SystemAdmin", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        workerDtos.Add(new UserDto
+                        {
+                            Id = user.Id,
+                            UserName = user.UserName ?? string.Empty,
+                            Email = user.Email ?? string.Empty,
+                            Roles = roles.ToList(),
+                            IsLockedOut = user.LockoutEnd.HasValue && user.LockoutEnd > DateTimeOffset.Now,
+                            LockoutEnd = user.LockoutEnd
+                        });
+                    }
+                }
+            }
+
+            return Ok(workerDtos);
+        }
+
         // GET: api/users
         [HttpGet("")]
-        [Authorize(Roles = "Admin,SystemAdmin")]
+        [Authorize]
         public async Task<ActionResult<IEnumerable<UserDto>>> GetUsers([FromQuery] string? search = null, [FromQuery] string? role = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
         {
             var usersQuery = _userManager.Users.AsQueryable();

@@ -36,6 +36,7 @@ import com.example.ubuhlebethumapp.model.AttendanceRecord
 import com.example.ubuhlebethumapp.model.ExpenseItem
 import com.example.ubuhlebethumapp.model.ProjectDto
 import com.example.ubuhlebethumapp.network.ApiClient
+import com.example.ubuhlebethumapp.network.UserDto
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.material.textfield.TextInputEditText
@@ -284,6 +285,11 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             }
         }
 
+        view.findViewById<android.widget.ImageButton>(R.id.btnSettingsSiteManager)?.setOnClickListener {
+            val settingsSheet = SettingsBottomSheetDialogFragment()
+            settingsSheet.show(childFragmentManager, SettingsBottomSheetDialogFragment.TAG)
+        }
+
         view.findViewById<Button>(R.id.btnLogoutSiteManager).setOnClickListener {
             (requireActivity() as MainActivity).performLogout()
         }
@@ -448,40 +454,81 @@ class SiteManagerFragment : Fragment(), RefreshableData {
     private fun loadFieldWorkers(spinner: Spinner) {
         lifecycleScope.launch(Dispatchers.IO) {
             val ctx = context ?: return@launch
-            var workerNames = listOf<String>()
-            var fetchedNames = listOf<String>()
+            var fetchedUsers = listOf<UserDto>()
 
             try {
-                val users = ApiClient.userService(ctx).getWorkers()
-                if (users.isNotEmpty()) {
-                    fetchedNames = users.map { it.userName }
-                    workerNames = users.map { if (it.userName.isBlank()) it.email else it.userName }
+                // Tier 1: Try dedicated workers endpoint
+                fetchedUsers = try {
+                    ApiClient.userService(ctx).getWorkers()
+                } catch (_: Exception) {
+                    emptyList()
+                }
+
+                // Tier 2: Try general users endpoint if workers endpoint was empty
+                if (fetchedUsers.isEmpty()) {
+                    val allUsers = try {
+                        ApiClient.userService(ctx).getUsers()
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    if (allUsers.isNotEmpty()) {
+                        // Filter for workers or non-admins
+                        val workersOnly = allUsers.filter { u ->
+                            u.roles.any { r -> r.contains("worker", ignoreCase = true) }
+                        }
+                        fetchedUsers = if (workersOnly.isNotEmpty()) {
+                            workersOnly
+                        } else {
+                            allUsers.filter { u ->
+                                !u.roles.any { r -> r.equals("Admin", ignoreCase = true) || r.equals("SystemAdmin", ignoreCase = true) }
+                            }
+                        }
+                    }
                 }
             } catch (_: Exception) {}
 
-            if (workerNames.isEmpty()) {
-                workerNames = listOf("No field workers found")
-            }
+            var displayList: List<String>
+            var userNamesList: List<String>
 
-            val displayList = workerNames
-            val userNamesList = fetchedNames
+            if (fetchedUsers.isNotEmpty()) {
+                displayList = fetchedUsers.map { u: UserDto -> if (u.userName.isBlank()) u.email else u.userName }
+                userNamesList = fetchedUsers.map { u: UserDto -> u.userName.ifBlank { u.email } }
+            } else {
+                // Tier 3: Query local SQLite cache for previously seen workers
+                val db = AppDatabase.getDatabase(ctx)
+                val cachedTasks = db.appDao().getAllAssignedTasks()
+                val distinctWorkers = cachedTasks.map { it.assignedWorker }.filter { it.isNotBlank() && it != "Worker" && !it.contains("No field workers") }.distinct()
+
+                if (distinctWorkers.isNotEmpty()) {
+                    displayList = distinctWorkers
+                    userNamesList = distinctWorkers
+                } else {
+                    // Tier 4: Seeded system workers
+                    val defaultWorkers = listOf("St10461617", "St10450570", "St10384345")
+                    displayList = defaultWorkers
+                    userNamesList = defaultWorkers
+                }
+            }
 
             withContext(Dispatchers.Main) {
                 if (!isAdded || view == null) return@withContext
-                val adapter = ArrayAdapter(
+                val adapter = ArrayAdapter<String>(
                     ctx,
-                    android.R.layout.simple_spinner_item,
+                    R.layout.item_spinner,
                     displayList
                 )
-                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+                adapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
                 spinner.adapter = adapter
+
+                // Set initial selection so it is never null
+                selectedWorkerId = userNamesList.firstOrNull()
 
                 spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                     override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                         selectedWorkerId = userNamesList.getOrNull(position)
                     }
                     override fun onNothingSelected(parent: AdapterView<*>?) {
-                        selectedWorkerId = null
+                        selectedWorkerId = userNamesList.firstOrNull()
                     }
                 }
             }
@@ -582,11 +629,39 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                 loadedProjects = projects
 
                 withContext(Dispatchers.Main) {
-                    if (!isAdded || view == null) return@withContext
+                    val spProjectSelect = view?.findViewById<Spinner>(R.id.spProjectSelect)
                     if (projects.isEmpty()) {
                         statusLabel.text = "No active projects found on the server."
+                        if (spProjectSelect != null) {
+                            val emptyAdapter = ArrayAdapter<String>(ctx, R.layout.item_spinner, listOf("No active projects"))
+                            emptyAdapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
+                            spProjectSelect.adapter = emptyAdapter
+                        }
                     } else {
                         statusLabel.text = "${projects.size} active project(s) loaded"
+                        if (spProjectSelect != null) {
+                            val projectNames: List<String> = projects.map { it.title }
+                            val projectAdapter = ArrayAdapter<String>(ctx, R.layout.item_spinner, projectNames)
+                            projectAdapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
+                            spProjectSelect.adapter = projectAdapter
+
+                            val currentIndex = projects.indexOfFirst { it.id == selectedProjectId }
+                            if (currentIndex >= 0) {
+                                spProjectSelect.setSelection(currentIndex, false)
+                            }
+
+                            spProjectSelect.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                                    if (position in projects.indices) {
+                                        selectedProjectId = projects[position].id
+                                        filterExpensesBySelectedProject()
+                                        loadAttendanceForDate(selectedAttendanceDate)
+                                    }
+                                }
+                                override fun onNothingSelected(parent: AdapterView<*>?) {}
+                            }
+                        }
+
                         if (selectedProjectId == null && projects.isNotEmpty()) {
                             selectedProjectId = projects[0].id
                             filterExpensesBySelectedProject()

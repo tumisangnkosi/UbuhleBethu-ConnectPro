@@ -5,7 +5,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F8F9FA"
+    android:background="@color/colorBackground"
     android:padding="16dp"
     android:clipToPadding="false">
 
@@ -14,7 +14,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Header Bar with Logo and Logout -->
+        <!-- Header Bar with Logo, Settings, and Logout -->
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -22,7 +22,7 @@
             android:layout_marginBottom="16dp">
 
             <ImageView
-                android:id="@+id/imgHeaderLogo"
+                android:id="@+id/imgHeaderLogoWorker"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
                 android:layout_alignParentStart="true"
@@ -33,23 +33,40 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_toEndOf="@id/imgHeaderLogo"
+                android:layout_toEndOf="@id/imgHeaderLogoWorker"
                 android:layout_centerVertical="true"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="8dp"
                 android:text="👷 Field Worker Portal"
                 android:textColor="@color/ubuhlebethu_red"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
-            <Button
-                android:id="@+id/btnLogoutFieldWorker"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true"
-                android:text="LOG OUT"
-                android:textColor="#F44336"
-                app:strokeColor="#F44336" />
+                android:layout_centerVertical="true"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/btnSettingsFieldWorker"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_settings_gear"
+                    android:contentDescription="Settings"
+                    app:tint="@color/colorTextPrimary" />
+
+                <Button
+                    android:id="@+id/btnLogoutFieldWorker"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="LOG OUT"
+                    android:textColor="@color/ubuhlebethu_red"
+                    app:strokeColor="@color/ubuhlebethu_red" />
+            </LinearLayout>
         </RelativeLayout>
 
         <!-- Card: Worker Shift Time Log -->
@@ -57,8 +74,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            app:cardCornerRadius="10dp"
-            app:cardElevation="3dp">
+            app:cardCornerRadius="12dp"
+            app:cardElevation="2dp"
+            app:cardBackgroundColor="@color/colorCardBackground"
+            app:strokeColor="@color/colorCardStroke"
+            app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -70,20 +90,26 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="⏱️ Shift &amp; Attendance Check-In"
+                    android:textColor="@color/colorTextPrimary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="10dp"
                     android:hint="Your Full Name"
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    app:boxBackgroundColor="@color/colorInputBackground"
+                    app:boxStrokeColor="@color/colorInputBorder"
+                    app:boxStrokeErrorColor="@color/colorInputBorderError"
+                    android:textColorHint="@color/colorInputHint">
+
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etWorkerNameInput"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="" />
+                        android:textColor="@color/colorInputText" />
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <TextView
@@ -92,7 +118,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:text="Loading projects..."
-                    android:textColor="#4A5568"
+                    android:textColor="@color/colorTextSecondary"
                     android:textSize="13sp" />
 
                 <Spinner
@@ -107,7 +133,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="Status: Not Checked In"
-                    android:textColor="#4A5568"
+                    android:textColor="@color/colorTextSecondary"
                     android:textSize="13sp" />
 
                 <LinearLayout
@@ -122,16 +148,20 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
-                        android:backgroundTint="#4CAF50"
-                        android:text="START JOB" />
+                        android:backgroundTint="@color/colorSuccess"
+                        android:textColor="@android:color/white"
+                        android:text="START JOB"
+                        app:cornerRadius="8dp" />
 
                     <Button
                         android:id="@+id/btnFinishShift"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:backgroundTint="#F44336"
-                        android:text="FINISH JOB" />
+                        android:backgroundTint="@color/colorError"
+                        android:textColor="@android:color/white"
+                        android:text="FINISH JOB"
+                        app:cornerRadius="8dp" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -141,8 +171,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            app:cardCornerRadius="10dp"
-            app:cardElevation="3dp">
+            app:cardCornerRadius="12dp"
+            app:cardElevation="2dp"
+            app:cardBackgroundColor="@color/colorCardBackground"
+            app:strokeColor="@color/colorCardStroke"
+            app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -154,6 +187,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="📦 Scan Materials &amp; Active Tasks"
+                    android:textColor="@color/colorTextPrimary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
@@ -162,16 +196,19 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:backgroundTint="#0D6EFD"
-                    android:text="📷 Scan Site Materials / Barcode" />
+                    android:backgroundTint="@color/colorButtonPrimaryBackground"
+                    android:textColor="@color/colorButtonPrimaryText"
+                    android:text="📷 Scan Site Materials / Barcode"
+                    app:cornerRadius="8dp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:text="Assigned Work Tasks:"
-                    android:textColor="#1A365D"
-                    android:textStyle="bold" />
+                    android:textColor="@color/colorTextPrimary"
+                    android:textStyle="bold"
+                    android:textSize="14sp" />
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvActiveTasks"
@@ -189,8 +226,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            app:cardCornerRadius="10dp"
-            app:cardElevation="3dp">
+            app:cardCornerRadius="12dp"
+            app:cardElevation="2dp"
+            app:cardBackgroundColor="@color/colorCardBackground"
+            app:strokeColor="@color/colorCardStroke"
+            app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -202,6 +242,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="📝 Log Work, Upload Photo &amp; Tag GPS"
+                    android:textColor="@color/colorTextPrimary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
@@ -209,14 +250,20 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:hint="Work Log Description">
+                    android:hint="Work Log Description"
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    app:boxBackgroundColor="@color/colorInputBackground"
+                    app:boxStrokeColor="@color/colorInputBorder"
+                    app:boxStrokeErrorColor="@color/colorInputBorderError"
+                    android:textColorHint="@color/colorInputHint">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etWorkLogDesc"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:inputType="textMultiLine"
-                        android:minLines="2" />
+                        android:minLines="2"
+                        android:textColor="@color/colorInputText" />
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <LinearLayout
@@ -232,7 +279,10 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginEnd="4dp"
-                        android:text="📷 Photo" />
+                        android:textColor="@color/colorTextPrimary"
+                        app:strokeColor="@color/colorOutline"
+                        android:text="📷 Photo"
+                        app:cornerRadius="8dp" />
 
                     <Button
                         android:id="@+id/btnTagGPS"
@@ -241,25 +291,30 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginStart="4dp"
-                        android:text="📍 Tag GPS" />
+                        android:textColor="@color/colorTextPrimary"
+                        app:strokeColor="@color/colorOutline"
+                        android:text="📍 Tag GPS"
+                        app:cornerRadius="8dp" />
                 </LinearLayout>
 
                 <TextView
                     android:id="@+id/tvGpsStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="6dp"
                     android:text="GPS: Not Tagged"
                     android:textSize="12sp"
-                    android:textColor="#6C757D" />
+                    android:textColor="@color/colorTextSecondary" />
 
                 <Button
                     android:id="@+id/btnSubmitWorkLog"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:backgroundTint="#38A169"
-                    android:text="🚀 Submit Work Log" />
+                    android:backgroundTint="@color/colorSuccess"
+                    android:textColor="@android:color/white"
+                    android:text="🚀 Submit Work Log"
+                    app:cornerRadius="8dp" />
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -270,8 +325,8 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
             android:text="My Submitted Attendance Record"
-            android:textColor="#1A365D"
-            android:textSize="14sp"
+            android:textColor="@color/colorTextPrimary"
+            android:textSize="15sp"
             android:textStyle="bold" />
 
         <androidx.recyclerview.widget.RecyclerView
