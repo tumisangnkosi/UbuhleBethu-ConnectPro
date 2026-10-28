@@ -4,9 +4,10 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.Core.Models.DTOs;
 using UbuhlebethuConnectPro.WebApp.ApiClient;
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.WebApp.Models.DTOs;
 
 namespace UbuhlebethuConnectPro.WebApp.Controllers
 {
@@ -40,13 +41,13 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             {
                 return RedirectToAction("ClientPortal", "Dashboard");
             }
-            return View(new UbuhlebethuConnectPro.WebApp.Models.DTOs.RegisterViewModel());
+            return View(new RegisterViewModel());
         }
 
         [HttpPost]
         [AllowAnonymous]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Register(UbuhlebethuConnectPro.WebApp.Models.DTOs.RegisterViewModel model)
+        public async Task<IActionResult> Register(RegisterViewModel model)
         {
             if (!ModelState.IsValid)
             {

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace UbuhlebethuConnectPro.WebApp.Models
+namespace UbuhlebethuConnectPro.Core.Models
 {
     public class AuditLogsListViewModel
     {

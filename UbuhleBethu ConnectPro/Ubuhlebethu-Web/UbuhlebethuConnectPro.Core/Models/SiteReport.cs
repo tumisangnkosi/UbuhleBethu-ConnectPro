@@ -1,6 +1,6 @@
 using System;
 
-namespace UbuhlebethuConnectPro.WebApp.Models
+namespace UbuhlebethuConnectPro.Core.Models
 {
     public class SiteReport
     {

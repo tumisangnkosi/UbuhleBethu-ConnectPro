@@ -35,17 +35,33 @@ namespace UbuhlebethuConnectPro.Api.Middleware
         {
             context.Response.ContentType = "application/json";
             
-            // If it's an API request, return JSON
-            if (context.Request.Path.StartsWithSegments("/api"))
+            var statusCode = exception switch
             {
-                context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
-                var result = JsonSerializer.Serialize(new { error = "An unexpected error occurred. Please try again later." });
-                return context.Response.WriteAsync(result);
-            }
-            
-            // For MVC web app, redirect to generic error page
-            context.Response.Redirect("/Home/Error");
-            return Task.CompletedTask;
+                ArgumentException => (int)HttpStatusCode.BadRequest,
+                KeyNotFoundException => (int)HttpStatusCode.NotFound,
+                UnauthorizedAccessException => (int)HttpStatusCode.Unauthorized,
+                InvalidOperationException => (int)HttpStatusCode.BadRequest,
+                _ => (int)HttpStatusCode.InternalServerError
+            };
+
+            context.Response.StatusCode = statusCode;
+
+            var responsePayload = new
+            {
+                status = statusCode,
+                error = statusCode == (int)HttpStatusCode.InternalServerError
+                    ? "An unexpected error occurred. Please try again later."
+                    : exception.Message,
+                path = context.Request.Path.Value,
+                timestamp = DateTime.UtcNow
+            };
+
+            var result = JsonSerializer.Serialize(responsePayload, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            });
+
+            return context.Response.WriteAsync(result);
         }
     }
 }

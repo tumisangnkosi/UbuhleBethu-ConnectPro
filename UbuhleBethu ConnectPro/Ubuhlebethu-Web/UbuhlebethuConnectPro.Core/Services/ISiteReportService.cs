@@ -1,9 +1,9 @@
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.Core.Models;
 
-namespace UbuhlebethuConnectPro.WebApp.Services
+namespace UbuhlebethuConnectPro.Core.Services
 {
     public record SiteReportSubmission(Guid ProjectId, string Description, int ProgressPercent, double? Latitude, double? Longitude, string? Stage);
     public record UploadedPhoto(Stream Stream, string FileName, long Length);

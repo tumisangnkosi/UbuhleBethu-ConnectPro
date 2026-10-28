@@ -7,13 +7,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using UbuhlebethuConnectPro.Core.Models;
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.WebApp.Data;
 
-namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
+namespace UbuhlebethuConnectPro.Api.Controllers.Api
 {
     [ApiController]
     [IgnoreAntiforgeryToken]
-    [Route("api/audit")]
+    [Route("api/v1/audit")]
     [Authorize(AuthenticationSchemes = "Bearer")]
     public class AuditApiController : ControllerBase
     {

@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.WebApp.ApiClient;
-using UbuhlebethuConnectPro.WebApp.Models;
 using System.Threading.Tasks;
 using System;
 
@@ -52,6 +51,8 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         }
 
         [Authorize]
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> Details(Guid id)
         {
             var quote = await _apiClient.GetQuoteAsync(id);
@@ -67,6 +68,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
 
         [Authorize(Roles = "Client,Admin")]
         [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> Index()
         {
             var quotes = await _apiClient.GetQuotesAsync();
@@ -100,6 +102,44 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         {
             await _apiClient.SendInvoiceAsync(id);
             TempData["SuccessMessage"] = "Invoice generated and sent successfully.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        [Authorize(Roles = "Client,Office,Admin")]
+        [HttpGet]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> Payment(Guid id)
+        {
+            var quote = await _apiClient.GetQuoteAsync(id);
+            if (quote == null) return NotFound();
+            return View(quote);
+        }
+
+        [Authorize(Roles = "Client,Office,Admin")]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ProcessPayment(Guid id)
+        {
+            try
+            {
+                await _apiClient.PayQuoteAsync(id);
+                TempData["SuccessMessage"] = "Payment of outstanding balance processed successfully. Project status updated to Paid!";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = "Payment simulation failed: " + ex.Message;
+                return RedirectToAction(nameof(Payment), new { id });
+            }
+        }
+
+        [HttpPost]
+        [Authorize(Roles = "Office,Admin")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Reject(Guid id, string? reason = null)
+        {
+            await _apiClient.RejectQuoteAsync(id, reason);
+            TempData["SuccessMessage"] = "Quotation has been rejected.";
             return RedirectToAction(nameof(Details), new { id });
         }
     }

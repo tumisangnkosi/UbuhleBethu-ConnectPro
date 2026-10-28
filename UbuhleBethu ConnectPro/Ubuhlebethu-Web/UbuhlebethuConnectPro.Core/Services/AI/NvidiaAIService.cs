@@ -2,14 +2,14 @@ using Microsoft.Extensions.Logging;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
-using UbuhlebethuConnectPro.WebApp.Models;
-using UbuhlebethuConnectPro.WebApp.Options;
+using UbuhlebethuConnectPro.Core.Models;
+using UbuhlebethuConnectPro.Core.Options;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using System;
 
-namespace UbuhlebethuConnectPro.WebApp.Services.AI
+namespace UbuhlebethuConnectPro.Core.Services.AI
 {
     public class NvidiaAIService : IAIService
     {

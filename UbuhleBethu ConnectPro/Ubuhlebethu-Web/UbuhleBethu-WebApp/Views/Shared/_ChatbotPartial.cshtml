@@ -1,37 +1,57 @@
 <div id="chatbot-container" style="position: fixed; right: 24px; bottom: 24px; z-index: 9999;">
 
     <!-- Floating Action Button -->
-    <button type="button" id="chatbot-fab" class="btn shadow-lg" 
-            style="width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; background-color: var(--color-primary, #C5221F); border: none; border-radius: 50% !important; transition: transform 0.2s; padding: 0; color: white;" 
-            onclick="toggleChat()" 
-            onmouseover="this.style.transform='scale(1.1)'" 
+    <button type="button" id="chatbot-fab" class="btn shadow-lg"
+            style="width: 58px; height: 58px; display: flex; align-items: center; justify-content: center; background-color: var(--color-primary, #C5221F); border: none; border-radius: 50% !important; transition: transform 0.2s; padding: 0; color: white; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.25);"
+            onclick="toggleChat()"
+            onmouseover="this.style.transform='scale(1.08)'"
             onmouseout="this.style.transform='scale(1)'">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 28px; height: 28px;">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 26px; height: 26px;">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
         </svg>
     </button>
 
-    <!-- Chat Card -->
-    <div id="chatbot-card" class="card shadow" style="width: 340px; border-radius: 12px; overflow: hidden; border: none; position: absolute; bottom: 70px; right: 0; display: none;">
-        <div class="card-header text-white d-flex justify-content-between align-items-center" style="background-color: var(--color-primary, #C5221F); border-bottom: none;">
-            <div style="font-weight: 600; display: flex; align-items: center; gap: 8px;">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 20px; height: 20px;">
+    <!-- Chat Card Modal (Properly Pinned to Bottom-Right Screen) -->
+    <div id="chatbot-card" class="card shadow-lg"
+         style="width: 360px; max-width: calc(100vw - 32px); height: 510px; max-height: calc(100vh - 100px); border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; position: fixed; bottom: 24px; right: 24px; display: none; flex-direction: column; background: #ffffff; z-index: 10000; box-shadow: 0 12px 36px rgba(0,0,0,0.22);">
+
+        <!-- Header -->
+        <div class="card-header text-white d-flex justify-content-between align-items-center"
+             style="background-color: var(--color-primary, #C5221F); border-bottom: none; padding: 12px 16px;">
+            <div style="font-weight: 600; display: flex; align-items: center; gap: 8px; font-size: 0.95rem;">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px;">
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                 </svg>
                 AI Assistant
             </div>
-            <button type="button" class="btn btn-sm text-white" style="background: none; border: none; font-size: 1.5rem; line-height: 1; padding: 0;" onclick="toggleChat()">&times;</button>
+            <button type="button"
+                    class="btn btn-sm text-white"
+                    style="background: none; border: none; font-size: 1.5rem; line-height: 1; padding: 0 4px; cursor: pointer; opacity: 0.9;"
+                    onclick="toggleChat()"
+                    title="Close chat">
+                &times;
+            </button>
         </div>
-        <div class="card-body">
-            <select id="chatProvider" class="form-select form-select-sm mb-2">
+
+        <!-- Body -->
+        <div class="card-body" style="padding: 12px; display: flex; flex-direction: column; flex: 1; overflow: hidden;">
+            <select id="chatProvider" class="form-select form-select-sm mb-2" style="font-size: 0.8rem; border-color: #cbd5e1;">
                 <option value="auto">Auto (Smart Failover)</option>
                 <option value="nvidia">Nvidia Nemotron 3</option>
                 <option value="groq">Groq Qwen 3.8</option>
                 <option value="gemini">Google Gemini 3.8</option>
             </select>
-            <div id="chatlog" style="height: 260px; overflow-y: auto; border: 1px solid #eee; border-radius: 6px; padding: 12px; background: #fafafa; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px;"></div>
+
+            <div id="chatlog" style="flex: 1; min-height: 180px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #f8fafc; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px;">
+                <div class="text-start small">
+                    <span style="background-color:#ffffff; color:#333; padding:8px 12px; border-radius:12px 12px 12px 0; display:inline-block; max-width:90%; border:1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
+                        Hello! How can I assist you with quotes, jobs, or specifications?
+                    </span>
+                </div>
+            </div>
+
             <div class="input-group">
-                <input id="chatInput" class="form-control form-control-sm" placeholder="Ask a question..." onkeypress="handleEnter(event)" />
+                <input id="chatInput" class="form-control form-control-sm" placeholder="Ask a question..." onkeypress="handleEnter(event)" style="font-size: 0.85rem;" />
                 <button type="button" class="btn btn-sm btn-primary" style="background-color: var(--color-primary, #C5221F); border-color: var(--color-primary, #C5221F);" onclick="sendChat()">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -47,14 +67,12 @@
     function toggleChat() {
         var fab = document.getElementById('chatbot-fab');
         var card = document.getElementById('chatbot-card');
-        
+
         if (card.style.display === 'none' || card.style.display === '') {
-            // Open chat
-            card.style.display = 'block';
+            card.style.display = 'flex';
             fab.style.display = 'none';
-            document.getElementById('chatInput').focus();
+            setTimeout(() => { document.getElementById('chatInput').focus(); }, 100);
         } else {
-            // Close chat
             card.style.display = 'none';
             fab.style.display = 'flex';
         }
@@ -68,17 +86,18 @@
         var input = document.getElementById('chatInput');
         var log = document.getElementById('chatlog');
         var provider = document.getElementById('chatProvider').value;
-        if(!input.value.trim()) return;
-        
+        if (!input.value.trim()) return;
+
         var question = input.value.trim();
-        
-        var userMsg = document.createElement('div'); 
-        userMsg.className = 'text-end small'; 
-        userMsg.innerHTML = '<span style="background-color:var(--color-primary, #C5221F);color:white;padding:6px 10px;border-radius:12px 12px 0 12px;display:inline-block;max-width:85%;text-align:left;">' + question + '</span>';
+
+        var userMsg = document.createElement('div');
+        userMsg.className = 'text-end small';
+        userMsg.innerHTML = '<span style="background-color:var(--color-primary, #C5221F); color:white; padding:6px 12px; border-radius:12px 12px 0 12px; display:inline-block; max-width:85%; text-align:left;">' + question + '</span>';
         log.appendChild(userMsg);
-        
-        input.value=''; log.scrollTop = log.scrollHeight;
-        
+
+        input.value = '';
+        log.scrollTop = log.scrollHeight;
+
         try {
             var response = await fetch('/api/chatbot/ask', {
                 method: 'POST',
@@ -86,18 +105,18 @@
                 body: JSON.stringify({ Question: question, Provider: provider })
             });
             var data = await response.json();
-            var botMsg = document.createElement('div'); 
-            botMsg.className = 'text-start small'; 
-            
-            var answerText = data.answer || data.Answer;
+            var botMsg = document.createElement('div');
+            botMsg.className = 'text-start small';
+
+            var answerText = data.answer || data.Answer || 'Response received.';
             var offlineTag = (data.fallback || data.Fallback) ? ' <span class="text-danger" style="font-weight:bold;font-size:0.7em;">[Offline Mode]</span>' : '';
-            
-            botMsg.innerHTML = '<span style="background-color:#e9ecef;color:#333;padding:6px 10px;border-radius:12px 12px 12px 0;display:inline-block;max-width:90%;">' + answerText + offlineTag + '</span>';
+
+            botMsg.innerHTML = '<span style="background-color:#ffffff; color:#333; padding:8px 12px; border-radius:12px 12px 12px 0; display:inline-block; max-width:90%; border:1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">' + answerText + offlineTag + '</span>';
             log.appendChild(botMsg);
         } catch (e) {
-            var botMsg = document.createElement('div'); 
-            botMsg.className = 'text-start small text-danger'; 
-            botMsg.innerHTML = '<span style="background-color:#ffeeba;padding:6px 10px;border-radius:12px 12px 12px 0;display:inline-block;">Connection error.</span>';
+            var botMsg = document.createElement('div');
+            botMsg.className = 'text-start small text-danger';
+            botMsg.innerHTML = '<span style="background-color:#ffeeba; padding:6px 10px; border-radius:12px 12px 12px 0; display:inline-block;">Connection error.</span>';
             log.appendChild(botMsg);
         }
         log.scrollTop = log.scrollHeight;

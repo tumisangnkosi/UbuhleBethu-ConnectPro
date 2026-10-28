@@ -15,30 +15,9 @@ namespace UbuhlebethuConnectPro.WebApp.Models.DTOs
         public string Password { get; set; } = string.Empty;
     }
 
-    public class InvoiceViewModel
-    {
-        public Guid Id { get; set; }
-        public decimal Amount { get; set; }
-        public DateTime CreatedAt { get; set; }
-        public Guid QuoteRequestId { get; set; }
-        public bool IsPaid { get; set; }
-        
-        // Quote Info
-        public string QuoteProjectDescription { get; set; } = string.Empty;
-        public string QuoteClientName { get; set; } = string.Empty;
-        public string QuoteReference { get; set; } = string.Empty;
-        public string QuoteSiteLocation { get; set; } = string.Empty;
-        public string QuoteProjectType { get; set; } = string.Empty;
-    }
+    public class InvoiceViewModel : UbuhlebethuConnectPro.Core.Models.DTOs.InvoiceViewModel {}
 
-    public class ManagerDashboardViewModel
-    {
-        public int TotalProjects { get; set; }
-        public decimal TotalValue { get; set; }
-        public decimal TotalInvoiced { get; set; }
-        public decimal TotalPaid { get; set; }
-        public System.Collections.Generic.List<InvoiceViewModel> RecentInvoices { get; set; } = new();
-    }
+    public class ManagerDashboardViewModel : UbuhlebethuConnectPro.Core.Models.DTOs.ManagerDashboardViewModel {}
 
     public class ChatRequest
     {

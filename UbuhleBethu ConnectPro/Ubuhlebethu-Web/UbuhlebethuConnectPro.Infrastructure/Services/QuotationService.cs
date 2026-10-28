@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using UbuhlebethuConnectPro.Core.Models;
+using UbuhlebethuConnectPro.Core.Repositories;
 using UbuhlebethuConnectPro.Core.Services;
-using UbuhlebethuConnectPro.WebApp.Models;
-using UbuhlebethuConnectPro.WebApp.Repositories;
 
 namespace UbuhlebethuConnectPro.Infrastructure.Services
 {
@@ -14,6 +14,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
         private readonly IInvoiceFactory _invoiceFactory;
         private readonly IProjectRepository _projectRepo;
         private readonly List<INotificationObserver> _observers = new List<INotificationObserver>();
+        private readonly QuotationStateMachine _stateMachine;
 
         public QuotationService(IQuotationRepository quoteRepo, IInvoiceRepository invoiceRepo, IInvoiceFactory invoiceFactory, IProjectRepository projectRepo)
         {
@@ -21,6 +22,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
             _invoiceRepo = invoiceRepo;
             _invoiceFactory = invoiceFactory;
             _projectRepo = projectRepo;
+            _stateMachine = new QuotationStateMachine();
         }
 
         public void AttachObserver(INotificationObserver observer)

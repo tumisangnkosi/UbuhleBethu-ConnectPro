@@ -10,7 +10,7 @@ namespace UbuhlebethuConnectPro.Api.Data
             var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();
             var userManager = serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
-            string[] roles = { "Admin", "Office", "SiteManager", "FieldWorker", "Manager", "Executive", "Client", "MobileWorker" };
+            string[] roles = { "Admin", "Office", "SiteManager", "FieldWorker", "Manager", "Executive", "Client", "MobileWorker", "Management" };
 
             foreach (var role in roles)
             {
@@ -18,6 +18,19 @@ namespace UbuhlebethuConnectPro.Api.Data
                 {
                     await roleManager.CreateAsync(new IdentityRole(role));
                 }
+            }
+
+            // Demo accounts use well-known passwords, so they are only created in Development,
+            // or elsewhere when Seed:DemoUsers is true AND Seed:DemoPassword is set to a private password.
+            var cfg = serviceProvider.GetRequiredService<IConfiguration>();
+            var env = serviceProvider.GetRequiredService<IHostEnvironment>();
+            var demoPassword = cfg["Seed:DemoPassword"];
+            bool seedDemo = cfg.GetValue<bool?>("Seed:DemoUsers") ?? env.IsDevelopment();
+            if (!seedDemo) return;
+            if (!env.IsDevelopment() && string.IsNullOrWhiteSpace(demoPassword))
+            {
+                Console.WriteLine("Demo users were not created: set Seed__DemoPassword to create them outside Development.");
+                return;
             }
 
             var users = new (string username, string email, string password, string role)[]
@@ -28,15 +41,21 @@ namespace UbuhlebethuConnectPro.Api.Data
                 ("St10461617", "St10461617@myemeris.edu.za", "St10461617", "FieldWorker"),
                 ("St10377354", "St10377354@myemeris.edu.za", "St10377354", "Manager"),
                 ("St10452632", "St10452632@myemeris.edu.za", "St10452632", "Client"),
-                ("admin", "admin@connectpro.local", "admin123", "Admin"),
-                ("office", "office@connectpro.local", "office123", "Office"),
-                ("client", "client@connectpro.local", "client123", "Client"),
-                ("manager", "manager@connectpro.local", "manager123", "Management"),
+                ("admin", "admin@connectpro.local", "Admin123!", "Admin"),
+                ("office", "office@connectpro.local", "Office123!", "Office"),
+                ("client", "client@connectpro.local", "Client123!", "Client"),
+                ("manager", "manager@connectpro.local", "Manager123!", "Management"),
                 ("site", "site@connectpro.local", "site123", "SiteManager")
             };
 
             foreach (var u in users)
             {
+              try
+              {
+                // never fail on a role that has not been created yet
+                if (!await roleManager.RoleExistsAsync(u.role))
+                    await roleManager.CreateAsync(new IdentityRole(u.role));
+
                 var user = await userManager.FindByNameAsync(u.username);
                 if (user == null)
                 {
@@ -48,7 +67,7 @@ namespace UbuhlebethuConnectPro.Api.Data
                         IsSuperAdmin = (u.role == "Admin")
                     };
 
-                    var result = await userManager.CreateAsync(newUser, u.password);
+                    var result = await userManager.CreateAsync(newUser, string.IsNullOrWhiteSpace(demoPassword) ? u.password : demoPassword);
                     if (result.Succeeded)
                     {
                         await userManager.AddToRoleAsync(newUser, u.role);
@@ -61,6 +80,11 @@ namespace UbuhlebethuConnectPro.Api.Data
                         await userManager.AddToRoleAsync(user, u.role);
                     }
                 }
+              }
+              catch (Exception ex)
+              {
+                  Console.WriteLine($"Seeding user '{u.username}' failed: {ex.Message}");
+              }
             }
         }
     }

@@ -8,13 +8,13 @@ using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using UbuhlebethuConnectPro.WebApp.Data;
-using UbuhlebethuConnectPro.WebApp.Options;
-using UbuhlebethuConnectPro.WebApp.Repositories;
+using UbuhlebethuConnectPro.Core.Options;
+using UbuhlebethuConnectPro.Core.Repositories;
 using UbuhlebethuConnectPro.WebApp.Security;
-using UbuhlebethuConnectPro.WebApp.Services;
-using UbuhlebethuConnectPro.WebApp.Services.AI;
 using UbuhlebethuConnectPro.Core.Services;
+using UbuhlebethuConnectPro.Core.Services.AI;
 using UbuhlebethuConnectPro.Infrastructure.Services;
+using UbuhlebethuConnectPro.Api.Middleware;
 
 
 
@@ -28,6 +28,28 @@ try
 {
     Log.Information("Starting UbuhlebethuConnectPro API...");
     var builder = WebApplication.CreateBuilder(args);
+    // Optional, git-ignored file for local secrets (never commit it).
+    builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
+
+    // If nothing tells Kestrel which port to use (e.g. started without a launch profile it would pick 5000),
+    // use the port the web app expects.
+    if (string.IsNullOrWhiteSpace(builder.Configuration["urls"])
+        && string.IsNullOrWhiteSpace(builder.Configuration["HTTP_PORTS"])
+        && string.IsNullOrWhiteSpace(builder.Configuration["HTTPS_PORTS"]))
+    {
+        builder.WebHost.UseUrls("http://localhost:5025");
+    }
+
+    // Fail fast with a message that says exactly what to do (an empty value used to surface as the cryptic
+    // "The ConnectionString property has not been initialized").
+    if (string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("DefaultConnection"))
+        || string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Key"]))
+    {
+        throw new InvalidOperationException(
+            "Missing configuration: 'ConnectionStrings:DefaultConnection' and/or 'Jwt:Key' is empty. " +
+            "Create UbuhlebethuConnectPro.Api/appsettings.Local.json (it is git-ignored, so it is NOT in git) " +
+            "or set the environment variables ConnectionStrings__DefaultConnection and Jwt__Key.");
+    }
     builder.Host.UseSerilog((context, services, configuration) => configuration
         .ReadFrom.Configuration(context.Configuration)
         .ReadFrom.Services(services)
@@ -44,7 +66,27 @@ builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+        policy.WithOrigins(
+            "http://localhost:5000",
+            "https://localhost:5001",
+            "http://localhost:5025",
+            "https://localhost:7031",
+            "http://localhost:5138",
+            "https://localhost:7139",
+            "https://ubuhlebethu-connectpro.onrender.com",
+            "https://ubuhlebethuconnectpro.onrender.com"
+        )
+        .SetIsOriginAllowed(origin =>
+        {
+            if (Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+            {
+                return uri.Host == "localhost" || uri.Host.EndsWith("onrender.com", StringComparison.OrdinalIgnoreCase);
+            }
+            return false;
+        })
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials();
     });
 });
 
@@ -60,7 +102,10 @@ builder.Services.AddRateLimiter(options => {
 
 // Configure EF Core
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.")));
+{
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found."));
+    options.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
+});
 
 builder.Services.AddIdentityCore<ApplicationUser>(options => {
     options.Password.RequireNonAlphanumeric = false;
@@ -94,13 +139,13 @@ builder.Services.AddScoped<INotificationObserver, DbNotificationObserver>();
         return service;
     });
 builder.Services.AddScoped<IProjectService, ProjectService>();
-builder.Services.Configure<UbuhlebethuConnectPro.WebApp.Options.GeminiOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.WebApp.Options.GeminiOptions.Section));
-builder.Services.Configure<UbuhlebethuConnectPro.WebApp.Options.GroqOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.WebApp.Options.GroqOptions.Section));
-builder.Services.Configure<UbuhlebethuConnectPro.WebApp.Options.NvidiaOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.WebApp.Options.NvidiaOptions.Section));
-builder.Services.AddHttpClient<GeminiAIService>();
-builder.Services.AddHttpClient<GroqAIService>();
-builder.Services.AddHttpClient<NvidiaAIService>();
-builder.Services.AddScoped<IAIService, CompositeAIService>();
+builder.Services.Configure<UbuhlebethuConnectPro.Core.Options.GeminiOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.Core.Options.GeminiOptions.Section));
+builder.Services.Configure<UbuhlebethuConnectPro.Core.Options.GroqOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.Core.Options.GroqOptions.Section));
+builder.Services.Configure<UbuhlebethuConnectPro.Core.Options.NvidiaOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.Core.Options.NvidiaOptions.Section));
+builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.GeminiAIService>();
+builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.GroqAIService>();
+builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.NvidiaAIService>();
+builder.Services.AddScoped<UbuhlebethuConnectPro.Core.Services.AI.IAIService, UbuhlebethuConnectPro.Core.Services.AI.CompositeAIService>();
 
 // JWT Auth
 var jwtKey = builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("JWT Key not found in configuration.");
@@ -133,6 +178,7 @@ if (!builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 
+app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
@@ -149,21 +195,34 @@ app.UseHttpsRedirection();
 app.UseCors();
 
 app.UseRateLimiter();
-// Automatically apply EF Migrations
+// Automatically apply EF Migrations, then seed. Separate try blocks so a seeding problem is never hidden by
+// (or hides) a migration problem.
 using (var scope = app.Services.CreateScope())
 {
-    var dbContext = scope.ServiceProvider.GetRequiredService<UbuhlebethuConnectPro.WebApp.Data.ApplicationDbContext>();
     try
     {
+        var dbContext = scope.ServiceProvider.GetRequiredService<UbuhlebethuConnectPro.WebApp.Data.ApplicationDbContext>();
         dbContext.Database.Migrate();
         Log.Information("Database migrations applied successfully.");
-        await UbuhlebethuConnectPro.Api.Data.DbSeeder.SeedRolesAndUsersAsync(scope.ServiceProvider);
     }
     catch (Exception ex)
     {
         Log.Error(ex, "An error occurred while applying database migrations.");
     }
+
+    try
+    {
+        await UbuhlebethuConnectPro.Api.Data.ProjectActivityStore.EnsureTableAsync(
+            scope.ServiceProvider.GetRequiredService<UbuhlebethuConnectPro.WebApp.Data.ApplicationDbContext>());
+        await UbuhlebethuConnectPro.Api.Data.DbSeeder.SeedRolesAndUsersAsync(scope.ServiceProvider);
+    }
+    catch (Exception ex)
+    {
+        Log.Error(ex, "An error occurred while seeding roles and users.");
+    }
 }
+
+app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).AllowAnonymous();
 
     app.UseAuthentication();
 app.UseAuthorization();

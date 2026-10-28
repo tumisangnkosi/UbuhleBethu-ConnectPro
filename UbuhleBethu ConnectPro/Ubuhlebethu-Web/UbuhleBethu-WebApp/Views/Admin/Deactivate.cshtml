@@ -27,8 +27,13 @@
         </p>
     </div>
     
-    <div style="display:flex; gap:12px;">
-        <button class="btn btn-action-red" onclick="alert('User deactivated.')">Confirm Deactivate</button>
-        <a asp-action="Index" class="btn btn-secondary">Cancel</a>
-    </div>
+    <form asp-controller="Admin" asp-action="Deactivate" method="post">
+        <input type="hidden" name="id" value="@ViewBag.UserId" />
+        <label for="reason" style="font-size:0.85rem; font-weight:500;">Reason (optional)</label>
+        <textarea id="reason" name="reason" class="form-control" maxlength="500" rows="3" style="margin-bottom:16px;"></textarea>
+        <div style="display:flex; gap:12px;">
+            <button type="submit" class="btn btn-action-red">Confirm Deactivate</button>
+            <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
 </div>

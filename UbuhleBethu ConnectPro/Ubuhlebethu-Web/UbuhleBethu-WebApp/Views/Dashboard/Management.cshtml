@@ -1,11 +1,11 @@
-@model IEnumerable<UbuhlebethuConnectPro.WebApp.Models.Job>
+@model IEnumerable<UbuhlebethuConnectPro.Core.Models.Job>
 @{
     ViewData["Title"] = "Management & Finance";
-    decimal totalValue    = (decimal)(ViewBag.TotalValue ?? 0m);
-    int    totalProjects  = (int)(ViewBag.TotalProjects ?? 0);
+    decimal totalValue = (decimal)(ViewBag.TotalValue ?? 0m);
+    int totalProjects = (int)(ViewBag.TotalProjects ?? 0);
     decimal totalInvoiced = Model.Sum(j => j.InvoicedAmount);
-    decimal outstanding   = totalValue - totalInvoiced;
-    decimal avgBudget     = totalProjects > 0 ? totalValue / totalProjects : 0;
+    decimal outstanding = totalValue - totalInvoiced;
+    decimal avgBudget = totalProjects > 0 ? totalValue / totalProjects : 0;
 }
 
 <!-- Page Header -->
@@ -15,19 +15,17 @@
         <p class="page-subtitle">High-level financial reporting and project profitability overview</p>
     </div>
     <div class="page-actions">
-        <button class="btn btn-secondary btn-sm" onclick="window.print()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 9 6 2 18 2 18 9"/>
-                <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
-                <rect x="6" y="14" width="12" height="8"/>
+        <!-- AI Portfolio Insights Button for Management -->
+        <a asp-controller="Dashboard" asp-action="AIReport" class="btn btn-action-blue" style="display:inline-flex; align-items:center; gap:6px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;">
+                <path d="M12 2v20"></path>
+                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
             </svg>
+            AI Portfolio Insights
+        </a>
+        <a class="btn btn-secondary btn-sm" href="/Dashboard/DownloadCsv?module=Projects" download style="display:inline-flex; align-items:center; gap:4px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             Export
-        </button>
-        <a class="btn btn-primary btn-sm" href="/Dashboard/PlaceholderAction?message=Schedule Report functionality is under construction for final products." style="display:inline-flex; align-items:center;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-            </svg>
-            Schedule Report
         </a>
     </div>
 </div>
@@ -63,7 +61,8 @@
         <div class="table-controls">
             <div class="table-search">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
                 <input type="text" placeholder="Search..." id="mgmtSearch" oninput="mgmtFilter()" />
             </div>
@@ -136,13 +135,12 @@
 </div>
 
 @section Scripts {
-<script>
-    function mgmtFilter() {
-        var q = document.getElementById('mgmtSearch').value.toLowerCase();
-        document.querySelectorAll('#mgmtTable tbody tr').forEach(function(r) {
-            r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none';
-        });
-    }
-</script>
+    <script>
+        function mgmtFilter() {
+            var q = document.getElementById('mgmtSearch').value.toLowerCase();
+            document.querySelectorAll('#mgmtTable tbody tr').forEach(function(r) {
+                r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none';
+            });
+        }
+    </script>
 }
-

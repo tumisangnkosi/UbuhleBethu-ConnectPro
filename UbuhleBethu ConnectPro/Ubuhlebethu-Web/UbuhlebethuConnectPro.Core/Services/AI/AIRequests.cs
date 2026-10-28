@@ -1,6 +1,6 @@
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.Core.Models;
 
-namespace UbuhlebethuConnectPro.WebApp.Services.AI
+namespace UbuhlebethuConnectPro.Core.Services.AI
 {
     public enum AIRequestType { QuotationEstimate, ChatbotQuery, SearchQuery }
 

@@ -1,8 +1,8 @@
-@model IEnumerable<UbuhlebethuConnectPro.WebApp.Models.Job>
+@model IEnumerable<UbuhlebethuConnectPro.Core.Models.Job>
 
 @{
     ViewData["Title"] = "Client Portal";
-    var quotes = ViewBag.ClientQuotes as IEnumerable<UbuhlebethuConnectPro.WebApp.Models.QuoteRequest>;
+    var quotes = ViewBag.ClientQuotes as IEnumerable<UbuhlebethuConnectPro.Core.Models.QuoteRequest>;
     int activeJobs = Model.Count();
     int quoteCount = quotes?.Count() ?? 0;
 }
@@ -163,7 +163,7 @@
                             "Paid"     => "badge-success",
                             "Invoiced" => "badge-primary",
                             "Reviewed" => "badge-info",
-                            "Submitted"=> "badge-warning",
+                            "Submitted" => "badge-submitted",
                             _          => "badge-neutral"
                         };
                         <tr>

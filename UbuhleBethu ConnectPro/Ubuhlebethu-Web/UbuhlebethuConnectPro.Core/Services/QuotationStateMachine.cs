@@ -1,10 +1,24 @@
 using System;
-using UbuhlebethuConnectPro.WebApp.Models;
+using UbuhlebethuConnectPro.Core.Models;
 
 namespace UbuhlebethuConnectPro.Core.Services
 {
     public class QuotationStateMachine
     {
+        private static readonly Dictionary<string, QuotationState> _stringToEnum = new(StringComparer.OrdinalIgnoreCase)
+        {
+            { "Draft", QuotationState.Draft },
+            { "Submitted", QuotationState.Submitted },
+            { "UnderReview", QuotationState.UnderReview },
+            { "Reviewed", QuotationState.UnderReview }, // Map "Reviewed" to "UnderReview"
+            { "InternallyApproved", QuotationState.InternallyApproved },
+            { "Approved", QuotationState.Approved },
+            { "Invoiced", QuotationState.Invoiced },
+            { "Paid", QuotationState.Closed }, // Map "Paid" to "Closed"
+            { "Rejected", QuotationState.Rejected },
+            { "Closed", QuotationState.Closed }
+        };
+
         public bool CanTransition(QuotationState currentState, QuotationState nextState)
         {
             return (currentState, nextState) switch
@@ -33,7 +47,23 @@ namespace UbuhlebethuConnectPro.Core.Services
             };
         }
 
+        public bool CanTransition(string currentState, string nextState)
+        {
+            if (!_stringToEnum.TryGetValue(currentState, out var current) || !_stringToEnum.TryGetValue(nextState, out var next))
+                return false;
+            return CanTransition(current, next);
+        }
+
         public QuotationState TransitionTo(QuotationState currentState, QuotationState nextState)
+        {
+            if (!CanTransition(currentState, nextState))
+            {
+                throw new InvalidOperationException($"Invalid state transition from {currentState} to {nextState}");
+            }
+            return nextState;
+        }
+
+        public string TransitionTo(string currentState, string nextState)
         {
             if (!CanTransition(currentState, nextState))
             {

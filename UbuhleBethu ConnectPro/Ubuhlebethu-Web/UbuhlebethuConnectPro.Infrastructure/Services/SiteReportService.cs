@@ -3,10 +3,11 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Hosting;
-using UbuhlebethuConnectPro.WebApp.Models;
-using UbuhlebethuConnectPro.WebApp.Repositories;
+using UbuhlebethuConnectPro.Core.Models;
+using UbuhlebethuConnectPro.Core.Repositories;
+using UbuhlebethuConnectPro.Core.Services;
 
-namespace UbuhlebethuConnectPro.WebApp.Services
+namespace UbuhlebethuConnectPro.Infrastructure.Services
 {
     public class SiteReportService : ISiteReportService
     {

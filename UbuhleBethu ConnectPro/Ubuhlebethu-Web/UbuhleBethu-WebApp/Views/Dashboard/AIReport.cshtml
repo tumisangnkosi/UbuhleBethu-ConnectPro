@@ -1,54 +1,68 @@
+@model List<UbuhlebethuConnectPro.Core.Models.Job>
 @{
     ViewData["Title"] = "AI Insights";
+    var raw = (ViewBag.AiInsight as string) ?? string.Empty;
+    // Split into paragraphs; every paragraph is HTML-encoded by Razor (no Html.Raw => no XSS).
+    var paragraphs = raw.Replace("\r", "")
+        .Split(new[] { "\n\n" }, StringSplitOptions.RemoveEmptyEntries)
+        .Select(p => p.Trim().Replace("**", "").Replace("##", "").Trim())
+        .Where(p => p.Length > 0)
+        .ToList();
+    var jobs = Model ?? new List<UbuhlebethuConnectPro.Core.Models.Job>();
 }
 
 <div class="page-header">
     <div>
         <h1 class="page-title">AI Insights</h1>
-        <p class="page-subtitle">Machine learning analysis of project performance and financial forecasting.</p>
+        <p class="page-subtitle">AI analysis of project performance and financial forecasting.</p>
     </div>
 </div>
 
-<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
-    
-    <!-- Main Insights -->
-    <div style="display: flex; flex-direction: column; gap: 24px;">
-        <div class="data-table-wrap" style="padding: 24px;">
-            <div style="display: flex; align-items: flex-start; gap: 16px;">
-                <div style="width: 48px; height: 48px; border-radius: 8px; background: var(--color-primary); display: flex; align-items: center; justify-content: center; color: white; flex-shrink: 0;">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 24px; height: 24px;">
-                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-                    </svg>
-                </div>
-                <div>
-                    <h3 style="margin: 0 0 8px 0; color: var(--text-main); font-weight: 600;">Live AI Analysis</h3>
-                    <div style="margin: 0; color: var(--text-secondary); line-height: 1.5; font-size: 0.95rem; white-space: pre-wrap;">
-                        @Html.Raw(ViewBag.AiInsight)
-                    </div>
-                </div>
-            </div>
+<div class="ai-layout">
+    <section class="ai-card" aria-labelledby="ai-h">
+        <header class="ai-card-head">
+            <span class="ai-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+            </span>
+            <h2 id="ai-h" class="ai-card-title">Live AI Analysis</h2>
+        </header>
+
+        <div class="ai-kpis">
+            <div class="ai-kpi"><span class="ai-kpi-num">@jobs.Count</span><span class="ai-kpi-label">Projects analysed</span></div>
+            <div class="ai-kpi"><span class="ai-kpi-num">@jobs.Count(j => j.Status == "In Progress")</span><span class="ai-kpi-label">In progress</span></div>
+            <div class="ai-kpi"><span class="ai-kpi-num">@jobs.Sum(j => j.EstimatedCost).ToString("N0")</span><span class="ai-kpi-label">Total estimate (ZAR)</span></div>
         </div>
-    </div>
 
-    <!-- AI Tools -->
-    <div class="data-table-wrap" style="padding: 24px; align-self: start;">
-        <h4 style="margin-top: 0; color: var(--text-main); font-weight: 600; margin-bottom: 16px;">Generate Report</h4>
-        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 20px;">Use the predictive model to generate a custom forecast for specific regions or project types.</p>
-        
+        <div class="ai-body">
+            @if (paragraphs.Count == 0)
+            {
+                <p>No analysis is available right now. Please try again shortly.</p>
+            }
+            else
+            {
+                var labels = new[] { "Budget risk", "Revenue and status trends", "Recommendation" };
+                for (int i = 0; i < paragraphs.Count; i++)
+                {
+                    <div class="ai-para">
+                        <h3 class="ai-para-title">@(i < labels.Length ? labels[i] : "Note " + (i + 1))</h3>
+                        <p>@paragraphs[i]</p>
+                    </div>
+                }
+            }
+        </div>
+    </section>
+
+    <aside class="ai-card" aria-labelledby="ai-g">
+        <h2 id="ai-g" class="ai-card-title">Generate Report</h2>
+        <p class="ai-help">Choose a focus area and download a text report generated from the current project data.</p>
         <form method="post" asp-controller="Dashboard" asp-action="GenerateAIReport">
-            <div class="mb-3">
-                <label class="form-label" style="font-size: 0.85rem; font-weight: 500; color: var(--text-secondary);">Focus Area</label>
-                <select name="focusArea" class="form-select">
-                    <option value="Financial Risk Analysis">Financial Risk Analysis</option>
-                    <option value="Resource Allocation">Resource Allocation</option>
-                    <option value="Market Demand Forecast">Market Demand Forecast</option>
-                </select>
-            </div>
-            
-            <button type="submit" class="btn btn-primary w-100" onclick="showToast('AI Model processing... Your report will download shortly.')">
-                Run Analysis
-            </button>
+            <label class="ai-label" for="focusArea">Focus Area</label>
+            <select id="focusArea" name="focusArea" class="form-select">
+                <option value="Financial Risk Analysis">Financial Risk Analysis</option>
+                <option value="Resource Allocation">Resource Allocation</option>
+                <option value="Market Demand Forecast">Market Demand Forecast</option>
+            </select>
+            <button type="submit" class="btn btn-primary w-100" style="margin-top:16px;">Run Analysis</button>
         </form>
-    </div>
-
+    </aside>
 </div>

@@ -2,10 +2,10 @@ using Microsoft.Extensions.Logging;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
-using UbuhlebethuConnectPro.WebApp.Models;
-using UbuhlebethuConnectPro.WebApp.Options;
+using UbuhlebethuConnectPro.Core.Models;
+using UbuhlebethuConnectPro.Core.Options;
 
-namespace UbuhlebethuConnectPro.WebApp.Services.AI
+namespace UbuhlebethuConnectPro.Core.Services.AI
 {
     public record AIEstimateResult(decimal Amount, bool UsedFallback, string Source);
     public record AIChatResult(string Text, bool UsedFallback);

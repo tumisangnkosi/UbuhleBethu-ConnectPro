@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace UbuhlebethuConnectPro.WebApp.Models
+namespace UbuhlebethuConnectPro.Core.Models
 {
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public enum QuotationState

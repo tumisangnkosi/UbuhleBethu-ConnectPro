@@ -24,20 +24,18 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import com.example.ubuhlebethumapp.MainActivity
 import com.example.ubuhlebethumapp.R
 import com.example.ubuhlebethumapp.db.AppDatabase
 import com.example.ubuhlebethumapp.db.AssignedTaskEntity
 import com.example.ubuhlebethumapp.db.SiteReportEntity
 import com.example.ubuhlebethumapp.db.SyncQueueEntity
+import com.example.ubuhlebethumapp.model.AlertItem
 import com.example.ubuhlebethumapp.model.AssignedTaskDto
 import com.example.ubuhlebethumapp.model.AttendanceRecord
 import com.example.ubuhlebethumapp.model.ExpenseItem
 import com.example.ubuhlebethumapp.model.ProjectDto
 import com.example.ubuhlebethumapp.network.ApiClient
-import com.example.ubuhlebethumapp.worker.SyncWorker
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.material.textfield.TextInputEditText
@@ -58,19 +56,23 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
+@SuppressLint("SetTextI18n")
 class SiteManagerFragment : Fragment(), RefreshableData {
 
     private var loadedProjects: List<ProjectDto> = emptyList()
     private var selectedProjectId: String? = null
+    private var selectedWorkerId: String? = null
     private var currentPhotoPath: String? = null
     private var photoUri: Uri? = null
     private var currentLocation: Location? = null
     private lateinit var fusedLocationClient: FusedLocationProviderClient
 
+    private lateinit var rvAlerts: RecyclerView
     private lateinit var rvTrackTasks: RecyclerView
     private lateinit var rvAttendance: RecyclerView
     private lateinit var rvExpenses: RecyclerView
     private lateinit var tvAttendanceSelectedDate: TextView
+    private lateinit var tvProjectLoadStatus: TextView
 
     private var selectedAttendanceDate: String = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
     private var allExpensesList = mutableListOf<ExpenseItem>()
@@ -101,21 +103,26 @@ class SiteManagerFragment : Fragment(), RefreshableData {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(requireActivity())
 
-        val spProjects          = view.findViewById<Spinner>(R.id.spProjectSelect)
-        val tvProjectLoadStatus = view.findViewById<TextView>(R.id.tvProjectLoadStatus)
-        val etDescription       = view.findViewById<TextInputEditText>(R.id.etReportDescription)
-        val etProgress          = view.findViewById<TextInputEditText>(R.id.etReportProgress)
-        val btnSubmit           = view.findViewById<Button>(R.id.btnSubmitSiteReport)
+        tvProjectLoadStatus      = view.findViewById(R.id.tvProjectLoadStatus)
+        rvAlerts                 = view.findViewById(R.id.rvAlerts)
+        val etDescription        = view.findViewById<TextInputEditText>(R.id.etReportDescription)
+        val etProgress           = view.findViewById<TextInputEditText>(R.id.etReportProgress)
+        val btnSubmit            = view.findViewById<Button>(R.id.btnSubmitSiteReport)
 
-        val spWorkerSelect      = view.findViewById<Spinner>(R.id.spWorkerSelect)
-        val etAssignTaskTitle   = view.findViewById<TextInputEditText>(R.id.etAssignTaskTitle)
-        val btnAssignTask       = view.findViewById<Button>(R.id.btnAssignTask)
-        rvTrackTasks            = view.findViewById(R.id.rvManagerTrackTasks)
+        val spWorkerSelect       = view.findViewById<Spinner>(R.id.spWorkerSelect)
+        val etAssignTaskTitle    = view.findViewById<TextInputEditText>(R.id.etAssignTaskTitle)
+        val btnAssignTask        = view.findViewById<Button>(R.id.btnAssignTask)
+        rvTrackTasks             = view.findViewById(R.id.rvManagerTrackTasks)
 
-        rvAttendance            = view.findViewById(R.id.rvManagerAttendance)
-        rvExpenses              = view.findViewById(R.id.rvExpenses)
-        tvAttendanceSelectedDate = view.findViewById(R.id.tvAttendanceSelectedDate)
+        rvAttendance             = view.findViewById(R.id.rvManagerAttendance)
+        rvExpenses               = view.findViewById(R.id.rvExpenses)
+        tvAttendanceSelectedDate  = view.findViewById(R.id.tvAttendanceSelectedDate)
         val btnSelectAttendanceDate = view.findViewById<Button>(R.id.btnSelectAttendanceDate)
+
+        rvAlerts.layoutManager = LinearLayoutManager(requireContext())
+        rvAlerts.adapter = AlertsAdapter { clickedAlert ->
+            Toast.makeText(requireContext(), "Alert: ${clickedAlert.title}", Toast.LENGTH_SHORT).show()
+        }
 
         rvTrackTasks.layoutManager = LinearLayoutManager(requireContext())
         rvTrackTasks.adapter = TasksAdapter(emptyList()) {}
@@ -127,21 +134,11 @@ class SiteManagerFragment : Fragment(), RefreshableData {
 
         tvAttendanceSelectedDate.text = "Selected Date: $selectedAttendanceDate"
 
-        loadActiveProjects(spProjects, tvProjectLoadStatus)
+        loadActiveProjects(tvProjectLoadStatus)
         loadFieldWorkers(spWorkerSelect)
         loadTrackTasks()
         loadExpenses()
-
-        spProjects.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (loadedProjects.isNotEmpty() && position in loadedProjects.indices) {
-                    selectedProjectId = loadedProjects[position].id
-                    filterExpensesBySelectedProject()
-                    loadAttendanceForDate(selectedAttendanceDate)
-                }
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
+        checkAndDisplayDynamicRisks()
 
         btnSelectAttendanceDate.setOnClickListener {
             val calendar = Calendar.getInstance()
@@ -165,8 +162,8 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             val workerName = spWorkerSelect.selectedItem?.toString() ?: "Field Worker"
             val taskTitle = etAssignTaskTitle.text.toString().trim()
 
-            if (taskTitle.isEmpty()) {
-                Toast.makeText(requireContext(), "Please enter a task description", Toast.LENGTH_SHORT).show()
+            if (taskTitle.isEmpty() || workerName.contains("No field workers")) {
+                Toast.makeText(requireContext(), "Please enter a task and select a valid worker", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
@@ -189,20 +186,19 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     ApiClient.taskService(ctx).assignTask(
                         AssignedTaskDto(newTask.id, newTask.projectId, newTask.taskTitle, newTask.assignedWorker, false)
                     )
-                } catch (e: Exception) {}
+                } catch (_: Exception) {}
 
                 withContext(Dispatchers.Main) {
                     if (!isAdded) return@withContext
                     etAssignTaskTitle.setText("")
                     Toast.makeText(ctx, "Task assigned to $workerName!", Toast.LENGTH_SHORT).show()
                     loadTrackTasks()
-                    enqueueSync()
                 }
             }
         }
 
         btnSubmit.setOnClickListener {
-            submitSiteReport(spProjects, etDescription, etProgress, btnSubmit)
+            submitSiteReport(selectedProjectId, etDescription, etProgress, btnSubmit)
         }
 
         view.findViewById<Button>(R.id.btnManagerUploadPhoto).setOnClickListener {
@@ -223,10 +219,14 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     val response = ApiClient.aiService(ctx).askChatbot(
                         com.example.ubuhlebethumapp.network.ChatAskRequest("Provide a material cost breakdown and estimate for the active construction project.")
                     )
-                    val resultText = response.answer ?: response.suggestion ?: "Estimated cost: R 42,500.00"
-                    tvGemini.text = "✨ Gemini: $resultText"
-                } catch (e: Exception) {
-                    tvGemini.text = "✨ Gemini: Estimated cost is R 42,500.00 (Based on current site material requirements)"
+                    val resultText = response.answer ?: response.suggestion
+                    if (!resultText.isNullOrBlank()) {
+                        tvGemini.text = "✨ Gemini: $resultText"
+                    } else {
+                        tvGemini.text = "⚠️ AI estimate service temporarily unavailable."
+                    }
+                } catch (_: Exception) {
+                    tvGemini.text = "⚠️ AI estimate service temporarily unavailable."
                 }
             }
         }
@@ -255,7 +255,7 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                 managerName = "Site Manager",
                 itemDescription = title,
                 amount = amount,
-                status = "APPROVED", // Auto-approved since Site Manager created it
+                status = "APPROVED",
                 id = UUID.randomUUID().toString(),
                 projectId = currentProjId
             )
@@ -273,13 +273,6 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                 )
                 database.appDao().insertExpense(entity)
 
-                val syncItem = SyncQueueEntity(
-                    entityType = "EXPENSE",
-                    entityId = entity.id,
-                    operation = "POST"
-                )
-                database.appDao().insertSyncQueueItem(syncItem)
-
                 withContext(Dispatchers.Main) {
                     if (!isAdded) return@withContext
                     etExpenseTitle.setText("")
@@ -287,7 +280,6 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     Toast.makeText(ctx, "Site cost captured (Auto-Approved)!", Toast.LENGTH_SHORT).show()
                     allExpensesList.add(0, newExpense)
                     filterExpensesBySelectedProject()
-                    enqueueSync()
                 }
             }
         }
@@ -297,12 +289,39 @@ class SiteManagerFragment : Fragment(), RefreshableData {
         }
     }
 
+    private fun checkAndDisplayDynamicRisks() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val ctx = context ?: return@launch
+            val db = AppDatabase.getDatabase(ctx)
+            val allTasks = db.appDao().getAllAssignedTasks()
+            val pendingTasks = allTasks.filter { !it.isCompleted }
+
+            val alertItems = pendingTasks.map { task ->
+                AlertItem(
+                    id = task.id,
+                    title = "Task Pending",
+                    description = "${task.taskTitle}\nAssigned to: ${task.assignedWorker}",
+                    timestamp = "Action Required",
+                    priority = "High",
+                    category = "Overdue Tasks" // Matches your data class definition
+                )
+            }
+
+            withContext(Dispatchers.Main) {
+                if (!isAdded || view == null || !::rvAlerts.isInitialized) return@withContext
+                val existingAdapter = rvAlerts.adapter as? AlertsAdapter
+                existingAdapter?.submitList(alertItems)
+                rvAlerts.visibility = if (alertItems.isNotEmpty()) View.VISIBLE else View.GONE
+            }
+        }
+    }
+
     private fun loadExpenses() {
-        lifecycleScope.launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             val ctx = context ?: return@launch
             try {
                 val db = AppDatabase.getDatabase(ctx)
-                val apiExpenses = try { ApiClient.expenseService(ctx).getExpenses() } catch(e: Exception) { emptyList<ExpenseItem>() }
+                val apiExpenses = try { ApiClient.expenseService(ctx).getExpenses() } catch(_: Exception) { emptyList() }
                 val localExpenses = db.appDao().getAllExpenses()
 
                 val combined = if (apiExpenses.isNotEmpty()) {
@@ -311,9 +330,12 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     localExpenses.map { ExpenseItem(it.managerName, it.itemDescription, it.amount, it.status, it.id, it.projectId) }
                 }
 
-                allExpensesList = combined.toMutableList()
-                filterExpensesBySelectedProject()
-            } catch (e: Exception) {}
+                withContext(Dispatchers.Main) {
+                    if (!isAdded) return@withContext
+                    allExpensesList = combined.toMutableList()
+                    filterExpensesBySelectedProject()
+                }
+            } catch (_: Exception) {}
         }
     }
 
@@ -321,8 +343,8 @@ class SiteManagerFragment : Fragment(), RefreshableData {
         if (!isAdded || view == null || !::rvExpenses.isInitialized) return
 
         val filtered = if (selectedProjectId != null) {
-            allExpensesList.filter { 
-                it.projectId == selectedProjectId || it.projectId.isNullOrEmpty() 
+            allExpensesList.filter {
+                it.projectId == selectedProjectId || it.projectId.isNullOrEmpty()
             }
         } else {
             allExpensesList
@@ -345,30 +367,20 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                         item.projectId ?: ""
                     )
                     database.appDao().insertExpense(entity)
-
-                    val syncItem = SyncQueueEntity(
-                        entityType = "EXPENSE",
-                        entityId = entity.id,
-                        operation = "POST"
-                    )
-                    database.appDao().insertSyncQueueItem(syncItem)
-                    withContext(Dispatchers.Main) {
-                        enqueueSync()
-                    }
                 }
             }
         }
     }
 
     private fun loadAttendanceForDate(dateString: String) {
-        lifecycleScope.launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             val ctx = context ?: return@launch
             try {
                 val projId = selectedProjectId ?: ""
                 val attendanceRes = ApiClient.attendanceService(ctx).listForProject(projId, dateString)
                 val serverRecords = if (attendanceRes.isSuccessful) attendanceRes.body() ?: emptyList() else emptyList()
 
-                val fieldWorkers = try { ApiClient.userService(ctx).getUsers("FieldWorker") } catch (e: Exception) { emptyList() }
+                val fieldWorkers = try { ApiClient.userService(ctx).getWorkers() } catch (_: Exception) { emptyList() }
 
                 val finalAttendanceList = mutableListOf<AttendanceRecord>()
 
@@ -376,17 +388,17 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     for (worker in fieldWorkers) {
                         val record = serverRecords.find {
                             val wName = it.workerName ?: ""
-                            val uName = worker.userName ?: ""
-                            val email = worker.email ?: ""
+                            val uName = worker.userName
+                            val email = worker.email
                             (wName.isNotBlank() && uName.isNotBlank() && wName.equals(uName, ignoreCase = true)) ||
-                            (wName.isNotBlank() && email.isNotBlank() && wName.equals(email, ignoreCase = true))
+                                    (wName.isNotBlank() && email.isNotBlank() && wName.equals(email, ignoreCase = true))
                         }
                         if (record != null) {
                             finalAttendanceList.add(record)
                         } else {
                             finalAttendanceList.add(
                                 AttendanceRecord(
-                                    workerName = (worker.userName?.ifBlank { worker.email }) ?: worker.email ?: "Worker",
+                                    workerName = if (worker.userName.isBlank()) worker.email else worker.userName,
                                     date = dateString,
                                     isPresent = false
                                 )
@@ -397,67 +409,80 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     finalAttendanceList.addAll(serverRecords)
                 }
 
-                if (!isAdded || view == null || !::rvAttendance.isInitialized) return@launch
-                val existing = rvAttendance.adapter as? AttendanceAdapter
-                if (existing != null) {
-                    existing.updateList(finalAttendanceList)
-                } else {
-                    rvAttendance.adapter = AttendanceAdapter(finalAttendanceList)
+                withContext(Dispatchers.Main) {
+                    if (!isAdded || view == null || !::rvAttendance.isInitialized) return@withContext
+                    val existing = rvAttendance.adapter as? AttendanceAdapter
+                    if (existing != null) {
+                        existing.updateList(finalAttendanceList)
+                    } else {
+                        rvAttendance.adapter = AttendanceAdapter(finalAttendanceList)
+                    }
                 }
-            } catch (e: Exception) {
-                if (isAdded && ::rvAttendance.isInitialized) {
-                    (rvAttendance.adapter as? AttendanceAdapter)?.updateList(emptyList())
-                        ?: run { rvAttendance.adapter = AttendanceAdapter(emptyList()) }
+            } catch (_: Exception) {
+                withContext(Dispatchers.Main) {
+                    if (isAdded && ::rvAttendance.isInitialized) {
+                        (rvAttendance.adapter as? AttendanceAdapter)?.updateList(emptyList())
+                            ?: run { rvAttendance.adapter = AttendanceAdapter(emptyList()) }
+                    }
                 }
             }
         }
     }
 
     override fun refreshData() {
-        if (!isAdded || view == null || !::rvExpenses.isInitialized || !::rvTrackTasks.isInitialized || !::rvAttendance.isInitialized) return
+        if (!isAdded || view == null || !::rvExpenses.isInitialized || !::rvTrackTasks.isInitialized || !::rvAttendance.isInitialized || !::rvAlerts.isInitialized) return
         lifecycleScope.launch {
-            val spProjects = view?.findViewById<Spinner>(R.id.spProjectSelect)
-            val tvProjectLoadStatus = view?.findViewById<TextView>(R.id.tvProjectLoadStatus)
             val spWorkerSelect = view?.findViewById<Spinner>(R.id.spWorkerSelect)
 
-            if (spProjects != null && tvProjectLoadStatus != null) {
-                loadActiveProjects(spProjects, tvProjectLoadStatus)
-            }
+            loadActiveProjects(tvProjectLoadStatus)
             if (spWorkerSelect != null) {
                 loadFieldWorkers(spWorkerSelect)
             }
             loadTrackTasks()
             loadExpenses()
             loadAttendanceForDate(selectedAttendanceDate)
-            enqueueSync()
+            checkAndDisplayDynamicRisks()
         }
     }
 
     private fun loadFieldWorkers(spinner: Spinner) {
-        lifecycleScope.launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             val ctx = context ?: return@launch
+            var workerNames = listOf<String>()
+            var fetchedNames = listOf<String>()
+
             try {
-                val previousSelectionIndex = spinner.selectedItemPosition
-                val users = ApiClient.userService(ctx).getUsers("FieldWorker")
-                val workerNames = users.map { (it.userName?.ifBlank { it.email }) ?: it.email ?: "Worker" }
-                val displayList = if (workerNames.isNotEmpty()) workerNames else listOf("No field workers registered")
-                
-                spinner.adapter = ArrayAdapter(
+                val users = ApiClient.userService(ctx).getWorkers()
+                if (users.isNotEmpty()) {
+                    fetchedNames = users.map { it.userName }
+                    workerNames = users.map { if (it.userName.isBlank()) it.email else it.userName }
+                }
+            } catch (_: Exception) {}
+
+            if (workerNames.isEmpty()) {
+                workerNames = listOf("No field workers found")
+            }
+
+            val displayList = workerNames
+            val userNamesList = fetchedNames
+
+            withContext(Dispatchers.Main) {
+                if (!isAdded || view == null) return@withContext
+                val adapter = ArrayAdapter(
                     ctx,
-                    android.R.layout.simple_spinner_dropdown_item,
+                    android.R.layout.simple_spinner_item,
                     displayList
                 )
+                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+                spinner.adapter = adapter
 
-                if (previousSelectionIndex in displayList.indices) {
-                    spinner.setSelection(previousSelectionIndex, false)
-                }
-            } catch (e: Exception) {
-                if (isAdded && spinner.adapter == null) {
-                    spinner.adapter = ArrayAdapter(
-                        ctx,
-                        android.R.layout.simple_spinner_dropdown_item,
-                        listOf("No field workers found")
-                    )
+                spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                        selectedWorkerId = userNamesList.getOrNull(position)
+                    }
+                    override fun onNothingSelected(parent: AdapterView<*>?) {
+                        selectedWorkerId = null
+                    }
                 }
             }
         }
@@ -478,9 +503,11 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                         lifecycleScope.launch(Dispatchers.IO) {
                             val innerCtx = context ?: return@launch
                             AppDatabase.getDatabase(innerCtx).appDao().insertAssignedTask(updated)
+                            checkAndDisplayDynamicRisks()
                         }
                     }
                 }
+                checkAndDisplayDynamicRisks()
             }
         }
     }
@@ -488,17 +515,15 @@ class SiteManagerFragment : Fragment(), RefreshableData {
     private fun launchCamera() {
         try {
             val ctx = context ?: return
-            val photoFile: File? = createImageFile()
-            if (photoFile != null) {
-                val photoURI: Uri = FileProvider.getUriForFile(
-                    ctx,
-                    "${ctx.packageName}.fileprovider",
-                    photoFile
-                )
-                photoUri = photoURI
-                takePictureLauncher.launch(photoURI)
-            }
-        } catch (ex: Exception) {
+            val photoFile = createImageFile()
+            val photoURI: Uri = FileProvider.getUriForFile(
+                ctx,
+                "${ctx.packageName}.fileprovider",
+                photoFile
+            )
+            photoUri = photoURI
+            takePictureLauncher.launch(photoURI)
+        } catch (_: Exception) {
             currentPhotoPath = null
             photoUri = null
             Toast.makeText(context, "Camera unavailable on this device", Toast.LENGTH_SHORT).show()
@@ -524,7 +549,7 @@ class SiteManagerFragment : Fragment(), RefreshableData {
         fusedLocationClient.lastLocation.addOnSuccessListener { location: Location? ->
             if (location != null) {
                 currentLocation = location
-                Toast.makeText(ctx, "GPS Acquired: ${String.format(Locale.getDefault(), "%.4f", location.latitude)}, ${String.format(Locale.getDefault(), "%.4f", location.longitude)}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "GPS Acquired", Toast.LENGTH_SHORT).show()
             } else {
                 fetchFallbackLocationFromApi()
             }
@@ -538,74 +563,57 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             val ctx = context ?: return@launch
             try {
                 val response = ApiClient.locationService(ctx).getFallbackLocation()
-                val loc = Location("API").apply {
+                currentLocation = Location("API").apply {
                     latitude = response.latitude
                     longitude = response.longitude
                 }
-                currentLocation = loc
-                Toast.makeText(ctx, "GPS Acquired: ${String.format(Locale.getDefault(), "%.4f", response.latitude)}, ${String.format(Locale.getDefault(), "%.4f", response.longitude)}", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
+                Toast.makeText(ctx, "GPS Acquired via API", Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
                 Toast.makeText(ctx, "Location acquisition failed", Toast.LENGTH_SHORT).show()
             }
         }
     }
 
-    private fun loadActiveProjects(spinner: Spinner, statusLabel: TextView) {
-        lifecycleScope.launch {
+    private fun loadActiveProjects(statusLabel: TextView) {
+        lifecycleScope.launch(Dispatchers.IO) {
             val ctx = context ?: return@launch
             try {
-                val previousSelectedId = selectedProjectId
-                val previousSelectionIndex = spinner.selectedItemPosition
                 val projects = ApiClient.siteReportService(ctx).getActiveProjects()
                 loadedProjects = projects
 
-                if (!isAdded || view == null) return@launch
-                if (projects.isEmpty()) {
-                    statusLabel.text = "No active projects found on the server."
-                    spinner.adapter = ArrayAdapter(
-                        ctx,
-                        android.R.layout.simple_spinner_dropdown_item,
-                        listOf("No projects available")
-                    )
-                } else {
-                    statusLabel.text = "${projects.size} active project(s) loaded"
-                    val titles = projects.map { it.title }
-
-                    spinner.adapter = ArrayAdapter(
-                        ctx,
-                        android.R.layout.simple_spinner_dropdown_item,
-                        titles
-                    )
-
-                    val restoredIndex = projects.indexOfFirst { it.id == previousSelectedId }
-                    if (restoredIndex != -1) {
-                        spinner.setSelection(restoredIndex, false)
-                    } else if (previousSelectionIndex in projects.indices) {
-                        spinner.setSelection(previousSelectionIndex, false)
+                withContext(Dispatchers.Main) {
+                    if (!isAdded || view == null) return@withContext
+                    if (projects.isEmpty()) {
+                        statusLabel.text = "No active projects found on the server."
+                    } else {
+                        statusLabel.text = "${projects.size} active project(s) loaded"
+                        if (selectedProjectId == null && projects.isNotEmpty()) {
+                            selectedProjectId = projects[0].id
+                            filterExpensesBySelectedProject()
+                            loadAttendanceForDate(selectedAttendanceDate)
+                        }
                     }
                 }
             } catch (e: HttpException) {
-                if (isAdded) statusLabel.text = "Couldn't load projects (${e.code()})"
-            } catch (e: IOException) {
-                if (isAdded) statusLabel.text = "Server unreachable — check the API is running"
+                withContext(Dispatchers.Main) {
+                    if (isAdded) statusLabel.text = "Couldn't load projects (${e.code()})"
+                }
+            } catch (_: IOException) {
+                withContext(Dispatchers.Main) {
+                    if (isAdded) statusLabel.text = "Server unreachable"
+                }
             }
         }
     }
 
     private fun submitSiteReport(
-        spinner: Spinner,
+        projectId: String?,
         etDescription: TextInputEditText,
         etProgress: TextInputEditText,
         btnSubmit: Button
     ) {
-        if (loadedProjects.isEmpty()) {
-            Toast.makeText(requireContext(), "No project loaded to report against yet", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val selectedProject = loadedProjects.getOrNull(spinner.selectedItemPosition)
-        if (selectedProject == null) {
-            Toast.makeText(requireContext(), "Select a project first", Toast.LENGTH_SHORT).show()
+        if (projectId.isNullOrEmpty()) {
+            Toast.makeText(requireContext(), "Please select an active project card first", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -619,13 +627,13 @@ class SiteManagerFragment : Fragment(), RefreshableData {
 
         val progress = progressText.toIntOrNull()
         if (progress == null || progress !in 0..100) {
-            Toast.makeText(requireContext(), "Progress must be a number between 0 and 100", Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), "Progress must be between 0 and 100", Toast.LENGTH_SHORT).show()
             return
         }
 
         val reportEntity = SiteReportEntity(
             id = UUID.randomUUID().toString(),
-            projectId = selectedProject.id,
+            projectId = projectId,
             description = description,
             progressPercent = progress,
             photoPath = currentPhotoPath,
@@ -641,7 +649,6 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             val ctx = context ?: return@launch
             val db = AppDatabase.getDatabase(ctx)
 
-            // 1. Save locally first for offline resilience
             db.appDao().insertSiteReport(reportEntity)
             val syncItem = SyncQueueEntity(
                 entityType = "SITE_REPORT",
@@ -650,7 +657,6 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             )
             db.appDao().insertSyncQueueItem(syncItem)
 
-            // 2. Attempt immediate online upload to the API
             var onlineSuccess = false
             try {
                 val textPlain = "text/plain".toMediaTypeOrNull()
@@ -679,22 +685,18 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     photo = photoPart
                 )
 
-                // Mark synced in local database
                 db.appDao().insertSiteReport(reportEntity.copy(status = "SYNCED"))
                 db.appDao().deleteSyncQueueItemByEntityId(reportEntity.id)
                 onlineSuccess = true
-            } catch (e: Exception) {
-                // If direct network send fails, delegate to WorkManager background retry
-                enqueueSync()
-            }
+            } catch (_: Exception) {}
 
             withContext(Dispatchers.Main) {
                 if (!isAdded) return@withContext
                 btnSubmit.isEnabled = true
                 if (onlineSuccess) {
-                    Toast.makeText(ctx, "✅ Progress ($progress%) and site report submitted directly!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "✅ Site report submitted successfully!", Toast.LENGTH_SHORT).show()
                 } else {
-                    Toast.makeText(ctx, "📡 Saved offline (Network unreachable). Will sync automatically when connection restores.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, "📡 Saved offline. Will sync automatically.", Toast.LENGTH_LONG).show()
                 }
                 etDescription.setText("")
                 etProgress.setText("")
@@ -703,22 +705,9 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                 currentLocation = null
 
                 if (onlineSuccess) {
-                    val tvStatus = view?.findViewById<TextView>(R.id.tvProjectLoadStatus)
-                    if (tvStatus != null) {
-                        loadActiveProjects(spinner, tvStatus)
-                    }
+                    loadActiveProjects(tvProjectLoadStatus)
                 }
             }
         }
-    }
-
-    private fun enqueueSync() {
-        val constraints = androidx.work.Constraints.Builder()
-            .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
-            .build()
-        val workRequest = OneTimeWorkRequestBuilder<SyncWorker>()
-            .setConstraints(constraints)
-            .build()
-        WorkManager.getInstance(requireContext()).enqueue(workRequest)
     }
 }

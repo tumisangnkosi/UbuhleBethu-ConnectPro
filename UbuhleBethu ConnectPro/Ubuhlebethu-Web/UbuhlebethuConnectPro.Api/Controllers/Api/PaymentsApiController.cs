@@ -5,9 +5,9 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.WebApp.Data;
-using UbuhlebethuConnectPro.WebApp.Models;
-using UbuhlebethuConnectPro.WebApp.Repositories;
+using UbuhlebethuConnectPro.Core.Repositories;
 
 namespace UbuhlebethuConnectPro.Api.Controllers.Api
 {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.Core.Models.DTOs;
 using UbuhlebethuConnectPro.WebApp.Models.DTOs;
 
@@ -23,7 +24,9 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
 
     public class AuditLogDto
     {
-        public int Id { get; set; }
+        // Fixed: matches Core.Models.AuditLog (Guid Id) to eliminate line 188 JsonException
+        public Guid Id { get; set; }
+        public bool IsDeleted { get; set; }
         public string ActionType { get; set; } = string.Empty;
         public string PerformedBy { get; set; } = string.Empty;
         public string TargetUserId { get; set; } = string.Empty;
@@ -126,7 +129,7 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // Interface
+    // Request & Response wrappers
     // ─────────────────────────────────────────────────────────────────────────
 
     public class CreateUserRequest
@@ -158,6 +161,55 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         public string Message { get; set; } = string.Empty;
     }
 
+
+    /// <summary>A saved project item: daily log, milestone, purchase order, document or client contact.</summary>
+    public class ProjectActivityDto
+    {
+        public string Id { get; set; } = string.Empty;
+        public string ProjectId { get; set; } = string.Empty;
+        public string Kind { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string? Body { get; set; }
+        public string? Amount { get; set; }
+        public string? DueDate { get; set; }
+        public string? Status { get; set; }
+        public string? FileName { get; set; }
+        public string? ContentType { get; set; }
+        public string? CreatedBy { get; set; }
+        public string CreatedAt { get; set; } = string.Empty;
+    }
+
+    public class ProjectActivityRequest
+    {
+        public string Kind { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string? Body { get; set; }
+        public string? Amount { get; set; }
+        public string? DueDate { get; set; }
+        public string? Status { get; set; }
+        public string? FileName { get; set; }
+        public string? ContentType { get; set; }
+        public string? ContentBase64 { get; set; }
+    }
+
+    public class ProjectFileDto
+    {
+        public string ProjectId { get; set; } = string.Empty;
+        public string FileName { get; set; } = string.Empty;
+        public string ContentType { get; set; } = "application/octet-stream";
+        public string ContentBase64 { get; set; } = string.Empty;
+    }
+
+    /// <summary>Raised when the API rejects a request with a readable message.</summary>
+    public class ApiRejectedException : Exception
+    {
+        public ApiRejectedException(string message) : base(message) { }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Interface Definition
+    // ─────────────────────────────────────────────────────────────────────────
+
     public interface IConnectProApiClient
     {
         Task<LoginResponse?> LoginAsync(LoginRequest request);
@@ -171,6 +223,8 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task<QuoteDto> GenerateDraftEstimateAsync(Guid id);
         Task<QuoteDto> ApproveQuoteAsync(Guid id);
         Task<string> SendInvoiceAsync(Guid id);
+        Task PayQuoteAsync(Guid id);
+        Task RejectQuoteAsync(Guid id, string? reason = null);
         Task<List<UserDto>> GetUsersAsync(string? search = null, string? role = null, int page = 1, int pageSize = 20);
         Task<UserDto> GetUserAsync(string id);
         Task<UserDto> CreateUserAsync(CreateUserRequest request);
@@ -184,13 +238,18 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task<FileContentResult> ExportAuditLogsAsync(string? q = null);
         Task<InvoiceDto> GetInvoice(Guid id);
         Task<FileContentResult> GetInvoiceHtml(Guid id);
-        Task<ManagerDashboardViewModel> GetDashboardStats();
+        Task<UbuhlebethuConnectPro.Core.Models.DTOs.ManagerDashboardViewModel> GetDashboardStats();
 
-        // New methods for Pure Frontend
+        // Methods for frontend dashboard & roles
         Task<List<string>> GetUserRolesAsync(string id);
         Task UpdateUserRolesAsync(string id, UpdateUserRolesRequest request);
-        Task<List<UbuhlebethuConnectPro.WebApp.Models.Job>> GetJobsAsync();
-        Task<List<UbuhlebethuConnectPro.WebApp.Models.QuoteRequest>> GetClientQuotesAsync(string username, DateTime? from, DateTime? to, string? status);
+        Task<List<Job>> GetJobsAsync();
+        Task<Job> UpdateJobAsync(Job job);
+        Task<List<ProjectActivityDto>> GetJobActivitiesAsync(Guid jobId);
+        Task<ProjectActivityDto> AddJobActivityAsync(Guid jobId, ProjectActivityRequest request);
+        Task<ProjectFileDto?> GetJobFileAsync(string activityId);
+        Task SetJobActivityStatusAsync(Guid jobId, string activityId, string status);
+        Task<List<QuoteRequest>> GetClientQuotesAsync(string username, DateTime? from, DateTime? to, string? status);
         Task<List<NotificationDto>> GetUnreadNotificationsAsync(string username);
         Task MarkNotificationReadAsync(Guid id);
 

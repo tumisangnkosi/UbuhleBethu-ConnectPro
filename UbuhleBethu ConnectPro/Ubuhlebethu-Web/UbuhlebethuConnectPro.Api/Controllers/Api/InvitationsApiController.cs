@@ -30,6 +30,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers
         }
 
         [HttpPost("invite")]
+        [HttpPost("/api/v1/admin/assign-user")]
         public async Task<IActionResult> InviteUser([FromBody] InviteRequest req)
         {
             var user = await _userManager.FindByEmailAsync(req.Email);

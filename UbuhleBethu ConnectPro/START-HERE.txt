@@ -1,0 +1,15 @@
+1) Close Visual Studio debugging, then kill any old API still running. In Command Prompt:
+       taskkill /IM UbuhlebethuConnectPro.Api.exe /F
+2) Open Ubuhlebethu-Web\UbuhlebethuConnectPro.slnx in Visual Studio and press F5
+   (starts the API first, then the website).
+3) Check the API:   http://localhost:5025/health   ->  {"status":"healthy"}
+4) Website:         https://localhost:7139
+   Logins (password = username): St10384345 Office | St10456109 Admin | St10377354 Manager | St10452632 Client
+You do NOT need to add or update migrations.
+
+FIRST-TIME SETUP AFTER THIS UPDATE (secrets are no longer stored in appsettings.json)
+   Copy Ubuhlebethu-Web\UbuhlebethuConnectPro.Api\appsettings.Local.example.json to appsettings.Local.json
+   in the same folder and fill in your database connection string, Jwt Key (32+ characters) and AI keys.
+   Do the same for the WebApp folder if you want AI keys there. These files are git-ignored. Never commit them.
+   Any key or password that was ever committed to GitHub must be treated as leaked: rotate it
+   (Neon database password, JWT key, Gemini, Groq, Nvidia, Backblaze keys).

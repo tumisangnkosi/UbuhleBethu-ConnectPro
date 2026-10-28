@@ -2,24 +2,23 @@ package com.example.ubuhlebethumapp
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.example.ubuhlebethumapp.model.UserRole
+import com.example.ubuhlebethumapp.network.ApiClient
+import com.example.ubuhlebethumapp.network.NetworkMonitor
+import com.example.ubuhlebethumapp.network.TokenStore
+import com.example.ubuhlebethumapp.ui.FieldWorkerFragment
+import com.example.ubuhlebethumapp.ui.RefreshableData
+import com.example.ubuhlebethumapp.ui.SiteManagerFragment
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import com.example.ubuhlebethumapp.model.UserRole
-import com.example.ubuhlebethumapp.network.ApiClient
-import com.example.ubuhlebethumapp.network.TokenStore
-import com.example.ubuhlebethumapp.ui.FieldWorkerFragment
-import com.example.ubuhlebethumapp.ui.SiteManagerFragment
-
-import android.widget.Toast
-import com.example.ubuhlebethumapp.network.NetworkMonitor
-import com.example.ubuhlebethumapp.ui.RefreshableData
+import kotlin.time.Duration.Companion.seconds
 
 class MainActivity : AppCompatActivity() {
 
@@ -42,7 +41,7 @@ class MainActivity : AppCompatActivity() {
         val roleName = intent.getStringExtra("USER_ROLE")
             ?: TokenStore.getRole(this)
 
-        // If there's no role at all (cleared session), send back to login.
+        // If there's no role at all (cleared session), send back to log in.
         if (roleName == null) {
             TokenStore.clearTokens(this)
             startActivity(Intent(this, LoginActivity::class.java).apply {
@@ -54,7 +53,7 @@ class MainActivity : AppCompatActivity() {
 
         val userRole = try {
             UserRole.valueOf(roleName)
-        } catch (e: IllegalArgumentException) {
+        } catch (_: IllegalArgumentException) {
             // Unrecognised role name stored — log out for safety
             TokenStore.clearTokens(this)
             startActivity(Intent(this, LoginActivity::class.java).apply {
@@ -74,7 +73,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (isActive) {
-                    delay(10000) // Every 10 seconds
+                    delay(10.seconds)
                     if (NetworkMonitor.isConnected.value) {
                         val currentFragment = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
                         if (currentFragment is RefreshableData) {
@@ -93,7 +92,7 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
-    /** Clears the JWT + persisted role and returns to login. Call from any fragment's logout button. */
+    /** Clears the JWT + persisted role and returns to log in. Call from any fragment's logout button. */
     fun performLogout() {
         NetworkMonitor.stopMonitoring()
         TokenStore.clearTokens(this)

@@ -1,4 +1,4 @@
-@model IEnumerable<UbuhlebethuConnectPro.WebApp.Models.QuoteRequest>
+@model IEnumerable<UbuhlebethuConnectPro.Core.Models.QuoteRequest>
 @{ ViewData["Title"] = "Pending Quotes — Office Review"; }
 
 @if (TempData["SuccessMessage"] != null)
@@ -59,7 +59,7 @@
                     <td>
                         @if (quote.Status == "Submitted")
                         {
-                            <span class="badge badge-warning">@quote.Status</span>
+                            <span class="badge badge-submitted">@quote.Status</span>
                         }
                         else if (quote.Status == "Reviewed")
                         {

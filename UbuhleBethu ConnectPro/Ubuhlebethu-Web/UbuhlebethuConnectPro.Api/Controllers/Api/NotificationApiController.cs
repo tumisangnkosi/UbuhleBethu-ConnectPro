@@ -5,20 +5,22 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UbuhlebethuConnectPro.Core.Models;
+using UbuhlebethuConnectPro.WebApp.Data;
+using UbuhlebethuConnectPro.Core.Repositories;
 using Microsoft.EntityFrameworkCore;
 
-namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
+namespace UbuhlebethuConnectPro.Api.Controllers.Api
 {
     [ApiController]
     [IgnoreAntiforgeryToken]
-    [Route("api/notifications")]
+    [Route("api/v1/notifications")]
     [Authorize(AuthenticationSchemes = "Bearer")]
     public class NotificationApiController : ControllerBase
     {
         private readonly UbuhlebethuConnectPro.WebApp.Data.ApplicationDbContext _dbContext;
-        private readonly UbuhlebethuConnectPro.WebApp.Repositories.INotificationRepository _notifRepo;
+        private readonly UbuhlebethuConnectPro.Core.Repositories.INotificationRepository _notifRepo;
 
-        public NotificationApiController(UbuhlebethuConnectPro.WebApp.Data.ApplicationDbContext dbContext, UbuhlebethuConnectPro.WebApp.Repositories.INotificationRepository notifRepo)
+        public NotificationApiController(UbuhlebethuConnectPro.WebApp.Data.ApplicationDbContext dbContext, UbuhlebethuConnectPro.Core.Repositories.INotificationRepository notifRepo)
         {
             _dbContext = dbContext;
             _notifRepo = notifRepo;

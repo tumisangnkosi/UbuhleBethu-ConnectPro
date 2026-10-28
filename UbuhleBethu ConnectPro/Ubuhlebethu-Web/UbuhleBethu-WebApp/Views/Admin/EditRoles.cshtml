@@ -9,7 +9,7 @@
         <p class="page-subtitle">Manage user access and permissions</p>
     </div>
     <div class="page-actions">
-        <button class="btn btn-secondary" onclick="alert('Exporting user log...')">Export Log</button>
+        <a class="btn btn-secondary" asp-controller="Admin" asp-action="ExportAuditLogs" asp-route-q="@Model.UserName">Export Log</a>
         <button class="btn btn-action-red" data-bs-toggle="modal" data-bs-target="#deactivateModal">Deactivate</button>
     </div>
 </div>
