@@ -2,8 +2,39 @@
 
 @{
     ViewData["Title"] = "Office & QS Dashboard";
-    int total = Model.Count();
+    int total = Model?.Count() ?? 0;
 }
+
+<style>
+    #jobsTable.compact td, #jobsTable.compact th { padding-top: 4px !important; padding-bottom: 4px !important; font-size: 0.8rem; }
+    .modal-backdrop-custom {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background: rgba(15, 23, 42, 0.65);
+        z-index: 10500;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+        .modal-backdrop-custom.show {
+            display: flex !important;
+        }
+
+    .custom-modal-card {
+        background: #ffffff;
+        border-radius: 12px;
+        box-shadow: 0 20px 30px rgba(0, 0, 0, 0.3);
+        width: 100%;
+        max-width: 520px;
+        max-height: 85vh;
+        overflow-y: auto;
+    }
+</style>
 
 <!-- Page Header -->
 <div class="page-header">
@@ -12,25 +43,22 @@
         <p class="page-subtitle">Active construction projects — Office &amp; Quantity Surveyor view</p>
     </div>
     <div class="page-actions">
-        <a asp-controller="Dashboard" asp-action="AIReport" class="btn btn-action-blue">
+        <!-- Working AI Draft Estimate Action Button -->
+        <button type="button" class="btn btn-action-blue" onclick="openAiDraftModal()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;margin-right:6px;">
                 <path d="M12 2v20"></path>
                 <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
             </svg>
             AI Draft Estimate
-        </a>
-        <a class="btn btn-secondary" href="/Dashboard/ExportPlaceholder?feature=Dashboard_Export" style="display:inline-flex; align-items:center;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 9 6 2 18 2 18 9" />
-                <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
-                <rect x="6" y="14" width="12" height="8" />
-            </svg>
+        </button>
+        <a class="btn btn-secondary" href="/Dashboard/DownloadCsv?module=Projects" download style="display:inline-flex; align-items:center;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             Export
         </a>
     </div>
 </div>
 
-<!-- Data Table -->
+<!-- Data Table Wrap -->
 <div class="data-table-wrap">
     <div class="data-table-header">
         <div style="display:flex; align-items:center; gap:10px;">
@@ -48,7 +76,7 @@
                 <input type="text" placeholder="Search jobs..." id="jobSearch" oninput="filterTable()" />
             </div>
             <div class="dropdown">
-                <button class="btn btn-secondary btn-sm" onclick="toggleDropdown('settingsDrop')">
+                <button class="btn btn-secondary btn-sm" onclick="toggleDropdownMenu(event, 'settingsDrop')">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="12" cy="12" r="3" />
                         <path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14" />
@@ -58,13 +86,12 @@
                         <polyline points="6 9 12 15 18 9" />
                     </svg>
                 </button>
-                <div class="dropdown-menu" id="settingsDrop">
+                <div class="dropdown-menu" id="settingsDrop" style="display:none; position:absolute; right:0; top:calc(100% + 6px); background:#fff; border:1px solid #e2e8f0; border-radius:8px; box-shadow:0 10px 25px rgba(0,0,0,0.12); z-index:9999;">
                     <div class="dropdown-header">Display Options</div>
-                    <a class="dropdown-item" href="/Dashboard/PlaceholderAction?message=This setting is a prototype and is not yet implemented.">Show All Columns</a>
-                    <a class="dropdown-item" href="/Dashboard/PlaceholderAction?message=This setting is a prototype and is not yet implemented.">Compact View</a>
+                    <a class="dropdown-item" href="javascript:void(0)" onclick="clearJobSearch()">Clear Search</a>
+                    <a class="dropdown-item" href="javascript:void(0)" onclick="toggleCompact()">Compact View</a>
                     <div class="dropdown-divider"></div>
-                    <a class="dropdown-item" href="/Dashboard/PlaceholderAction?message=Export functionality from this screen is under construction.">Export as CSV</a>
-                    <a class="dropdown-item" href="/Dashboard/PlaceholderAction?message=This setting is a prototype and is not yet implemented.">Print Report</a>
+                    <a class="dropdown-item" href="/Dashboard/DownloadCsv?module=Projects" download>Export as CSV</a>
                 </div>
             </div>
         </div>
@@ -85,59 +112,114 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach (var item in Model)
+                @if (Model != null && Model.Any())
                 {
-                    string progColor = item.Progress >= 70 ? "success" : item.Progress >= 40 ? "warning" : "primary";
-                    string varColor = item.Variance <= 10 ? "success" : item.Variance <= 20 ? "warning" : "danger";
-                    decimal invoicedPct = item.EstimatedCost > 0 ? Math.Min(item.InvoicedAmount / item.EstimatedCost * 100, 100) : 0;
-                    string invColor = invoicedPct >= 70 ? "success" : invoicedPct >= 40 ? "warning" : "muted";
+                    @foreach (var item in Model)
+                    {
+                        string progColor = item.Progress >= 70 ? "success" : item.Progress >= 40 ? "warning" : "primary";
+                        string varColor = item.Variance <= 10 ? "success" : item.Variance <= 20 ? "warning" : "danger";
+                        decimal invoicedPct = item.EstimatedCost > 0 ? Math.Min(item.InvoicedAmount / item.EstimatedCost * 100, 100) : 0;
+                        string invColor = invoicedPct >= 70 ? "success" : invoicedPct >= 40 ? "warning" : "muted";
 
+                        <tr>
+                            <td>
+                                <div class="td-primary">@item.Description</div>
+                                <div class="small text-muted">@item.JobNumber</div>
+                            </td>
+                            <td>
+                                <span class="badge badge-neutral">@item.BuildingType</span>
+                            </td>
+                            <td style="min-width:130px;">
+                                <div class="progress-bar-wrap">
+                                    <div class="progress-track">
+                                        <div class="progress-fill @progColor" style="width:@(item.Progress)%;"></div>
+                                    </div>
+                                    <span class="progress-pct">@item.Progress%</span>
+                                </div>
+                            </td>
+                            <td style="min-width:130px;">
+                                <div class="progress-bar-wrap">
+                                    <div class="progress-track">
+                                        <div class="progress-fill @varColor" style="width:@(Math.Min(item.Variance, 100))%;"></div>
+                                    </div>
+                                    <span class="progress-pct @(item.Variance > 20 ? "text-danger" : "")">@item.Variance%</span>
+                                </div>
+                            </td>
+                            <td style="min-width:130px;">
+                                <div class="progress-bar-wrap">
+                                    <div class="progress-track">
+                                        <div class="progress-fill @invColor" style="width:@((int)invoicedPct)%;"></div>
+                                    </div>
+                                    <span class="progress-pct">@((int)invoicedPct)%</span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="fw-600">R</span> @item.EstimatedCost.ToString("N0")
+                            </td>
+                            <td>@item.ClientName</td>
+                            <td>
+                                <a asp-controller="Dashboard" asp-action="Details" asp-route-id="@item.Id"
+                                   class="btn btn-secondary btn-sm">
+                                    View
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
                     <tr>
-                        <td>
-                            <div class="td-primary">@item.Description</div>
-                            <div class="small text-muted">@item.JobNumber</div>
-                        </td>
-                        <td>
-                            <span class="badge badge-neutral">@item.BuildingType</span>
-                        </td>
-                        <td style="min-width:130px;">
-                            <div class="progress-bar-wrap">
-                                <div class="progress-track">
-                                    <div class="progress-fill @progColor" style="width:@(item.Progress)%;"></div>
-                                </div>
-                                <span class="progress-pct">@item.Progress%</span>
-                            </div>
-                        </td>
-                        <td style="min-width:130px;">
-                            <div class="progress-bar-wrap">
-                                <div class="progress-track">
-                                    <div class="progress-fill @varColor" style="width:@(Math.Min(item.Variance, 100))%;"></div>
-                                </div>
-                                <span class="progress-pct @(item.Variance > 20 ? "text-danger" : "")">@item.Variance%</span>
-                            </div>
-                        </td>
-                        <td style="min-width:130px;">
-                            <div class="progress-bar-wrap">
-                                <div class="progress-track">
-                                    <div class="progress-fill @invColor" style="width:@((int)invoicedPct)%;"></div>
-                                </div>
-                                <span class="progress-pct">@((int)invoicedPct)%</span>
-                            </div>
-                        </td>
-                        <td>
-                            <span class="fw-600">R</span> @item.EstimatedCost.ToString("N0")
-                        </td>
-                        <td>@item.ClientName</td>
-                        <td>
-                            <a asp-controller="Dashboard" asp-action="Details" asp-route-id="@item.Id"
-                               class="btn btn-secondary btn-sm">
-                                View
-                            </a>
+                        <td colspan="8" class="text-center py-4 text-muted">
+                            No active jobs found.
                         </td>
                     </tr>
                 }
             </tbody>
         </table>
+    </div>
+</div>
+
+<!-- Modal: Select Job or Quote for AI Estimation -->
+<div class="modal-backdrop-custom" id="aiDraftModal" onclick="closeAiModalOnOutside(event)">
+    <div class="custom-modal-card">
+        <div class="d-flex justify-content-between align-items-center p-3 text-white" style="background:#0284c7;">
+            <div style="font-weight:700; font-size:0.95rem; display:flex; align-items:center; gap:8px;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;">
+                    <path d="M12 2v20"></path>
+                    <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                </svg>
+                AI Quantity Survey Estimation
+            </div>
+            <button type="button" class="btn text-white p-0 fs-5" onclick="closeAiModal()">&times;</button>
+        </div>
+        <div class="p-3">
+            <p class="text-muted small mb-3">Choose how you would like to run automated project cost estimation:</p>
+            <div class="d-flex flex-column gap-2">
+                <a asp-action="PendingQuotes" class="btn btn-outline-primary text-start p-3 d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-bold">Draft Estimate on Pending Quotation &rsaquo;</div>
+                        <div class="text-muted small">Select an incoming client request to generate BOQ & pricing</div>
+                    </div>
+                </a>
+                <div class="border rounded p-3 bg-light">
+                    <div class="fw-bold small mb-2 text-dark">Estimate Active Job in Progress:</div>
+                    <select id="selectActiveJob" class="form-select form-select-sm mb-2">
+                        @if (Model != null)
+                        {
+                            @foreach (var j in Model)
+                            {
+                                <option value="@j.Id">@j.JobNumber — @j.Description (@j.ClientName)</option>
+                            }
+                        }
+                    </select>
+                    <button type="button" id="runEstimateBtn" class="btn btn-sm btn-primary w-100" style="background:#0284c7; border-color:#0284c7;" onclick="runEstimateOnSelectedJob()">
+                        Run AI Estimation
+                    </button>
+                    <div id="aiEstimateResult" role="status" aria-live="polite" style="display:none; margin-top:12px; font-size:0.85rem; line-height:1.55; white-space:pre-wrap;"></div>
+                    <a id="aiEstimateOpen" href="#" class="btn btn-sm btn-outline-secondary w-100" style="display:none; margin-top:10px;">Open this job</a>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -150,6 +232,45 @@
                 var text = row.textContent.toLowerCase();
                 row.style.display = text.includes(query) ? '' : 'none';
             });
+        }
+
+        function openAiDraftModal() {
+            document.getElementById('aiDraftModal').classList.add('show');
+        }
+
+        function closeAiModal() {
+            document.getElementById('aiDraftModal').classList.remove('show');
+        }
+
+        function closeAiModalOnOutside(e) {
+            if (e.target.id === 'aiDraftModal') {
+                closeAiModal();
+            }
+        }
+
+        function runEstimateOnSelectedJob() {
+            const jobId = document.getElementById('selectActiveJob').value;
+            if (!jobId) { showToast('There are no jobs to estimate yet.', 'error'); return; }
+            const btn = document.getElementById('runEstimateBtn');
+            const out = document.getElementById('aiEstimateResult');
+            const open = document.getElementById('aiEstimateOpen');
+            btn.disabled = true; btn.textContent = 'Estimating...';
+            out.style.display = 'block'; out.textContent = 'Working out the estimate...';
+            fetch('/Dashboard/JobEstimate?id=' + encodeURIComponent(jobId), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                .then(r => r.json().then(j => { if (!r.ok || !j.ok) throw new Error(j.error || 'The estimate could not be produced.'); return j; }))
+                .then(j => { out.textContent = j.text; open.href = '/Dashboard/Details/' + jobId; open.style.display = 'block'; })
+                .catch(e => { out.textContent = e.message; open.style.display = 'none'; })
+                .finally(() => { btn.disabled = false; btn.textContent = 'Run AI Estimation'; });
+        }
+
+        function clearJobSearch() {
+            document.getElementById('jobSearch').value = '';
+            filterTable();
+        }
+
+        function toggleCompact() {
+            const on = document.getElementById('jobsTable').classList.toggle('compact');
+            showToast(on ? 'Compact view on.' : 'Compact view off.', 'info');
         }
     </script>
 }
