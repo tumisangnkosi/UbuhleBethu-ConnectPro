@@ -7,9 +7,9 @@ using Ganss.Xss;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using UbuhlebethuConnectPro.Core.Models;
+using UbuhlebethuConnectPro.Core.Repositories;
 using UbuhlebethuConnectPro.Core.Services;
-using UbuhlebethuConnectPro.WebApp.Models;
-using UbuhlebethuConnectPro.WebApp.Repositories;
 
 namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
 {

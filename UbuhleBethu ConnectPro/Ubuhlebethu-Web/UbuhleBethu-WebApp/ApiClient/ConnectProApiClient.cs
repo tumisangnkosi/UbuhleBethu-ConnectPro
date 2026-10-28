@@ -467,29 +467,5 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             var response = await _httpClient.PostAsJsonAsync($"api/v1/office/send-feedback/{id}", new { Feedback = feedback });
             response.EnsureSuccessStatusCode();
         }
-
-        public async Task SendToManagerAsync(Guid id, decimal? estimatedBudget)
-        {
-            var response = await _httpClient.PostAsJsonAsync($"api/office/send-to-manager/{id}", new { EstimatedBudget = estimatedBudget });
-            response.EnsureSuccessStatusCode();
-        }
-
-        public async Task ManagerAcceptQuoteAsync(Guid id)
-        {
-            var response = await _httpClient.PostAsJsonAsync($"api/manager/accept-quote/{id}", new { });
-            response.EnsureSuccessStatusCode();
-        }
-
-        public async Task ManagerRejectQuoteAsync(Guid id, string reason)
-        {
-            var response = await _httpClient.PostAsJsonAsync($"api/manager/reject-quote/{id}", new { Reason = reason });
-            response.EnsureSuccessStatusCode();
-        }
-
-        public async Task SendFeedbackAsync(Guid id, string feedback)
-        {
-            var response = await _httpClient.PostAsJsonAsync($"api/office/send-feedback/{id}", new { Feedback = feedback });
-            response.EnsureSuccessStatusCode();
-        }
     }
 }

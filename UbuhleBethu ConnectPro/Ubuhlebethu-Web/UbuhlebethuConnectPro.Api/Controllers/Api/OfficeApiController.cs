@@ -2,14 +2,14 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using UbuhlebethuConnectPro.Core.Repositories;
+using UbuhlebethuConnectPro.Core.Services.AI;
 using UbuhlebethuConnectPro.Core.Services;
-using UbuhlebethuConnectPro.WebApp.Models;
-using UbuhlebethuConnectPro.WebApp.Services.AI;
+using UbuhlebethuConnectPro.Core.Models;
 using System.Threading.Tasks;
 using System;
 using System.Linq;
 using Ganss.Xss;
-using UbuhlebethuConnectPro.WebApp.Repositories;
 
 namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
 {
