@@ -24,7 +24,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
     [ApiController]
     [IgnoreAntiforgeryToken]
     [Route("api/v1")]
-    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "FieldWorker,MobileWorker,Manager,SiteManager,Admin,SystemAdmin,Management")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Client,FieldWorker,MobileWorker,Manager,SiteManager,Admin,SystemAdmin,Management")]
     public class SiteReportsApiController : ControllerBase
     {
         private readonly ISiteReportService _service;
@@ -34,6 +34,23 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         public SiteReportsApiController(ISiteReportService service, ISiteReportRepository reports, IProjectRepository projects)
         {
             _service = service; _reports = reports; _projects = projects;
+        }
+
+        [HttpGet("sitereports/project/{projectId:guid}")]
+        public async Task<IActionResult> ProjectReports(Guid projectId, CancellationToken ct)
+        {
+            var project = await _projects.GetByIdAsync(projectId, ct);
+            if (project == null) return NotFound();
+            if (User.IsInRole("Client") && !string.Equals(project.ClientUserName, User.Identity?.Name, StringComparison.OrdinalIgnoreCase))
+                return Forbid();
+
+            var reports = await _reports.GetByProjectAsync(projectId, 50, ct);
+            return Ok(reports.Where(r => !r.IsDeleted).Select(r => new
+            {
+                r.Id, r.ProjectId, r.ReportedBy, r.Description, r.ProgressPercent,
+                constructionStage = r.ConstructionStage, r.PhotoPath, r.Latitude, r.Longitude,
+                r.LoggedAt, r.Status
+            }));
         }
 
         [HttpGet("projects")]

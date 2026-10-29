@@ -25,7 +25,7 @@
                 <td class="td-primary">@q.ClientName<br /><small class="text-muted">@(string.IsNullOrWhiteSpace(q.Company) ? q.Email : q.Company)</small></td>
                 <td>@(string.IsNullOrWhiteSpace(q.ReferenceProject) ? q.ProjectType : q.ReferenceProject)</td>
                 <td>@q.RequestDate.ToLocalTime().ToString("dd MMM yyyy")</td>
-                <td>@(q.EstimatedBudget > 0 ? "R " + q.EstimatedBudget.ToString("N0") : "—")</td>
+                <td>@(q.EstimatedBudget > 0 ? "ZAR " + q.EstimatedBudget.ToString("N0") : "—")</td>
                 <td>@(q.HasDocument ? "📎" : "—")</td>
                 <td><span class="badge @Badge(q.Status)">@q.Status</span></td>
                 <td><a class="btn btn-sm btn-secondary" asp-controller="Office" asp-action="PreviewQuote" asp-route-id="@q.Id">Open</a></td>

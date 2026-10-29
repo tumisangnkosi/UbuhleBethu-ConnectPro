@@ -41,11 +41,11 @@
         </div>
         <div class="metric-item">
             <div class="metric-item-label">Total Budget</div>
-            <div class="metric-item-value">R @Model.Sum(j => j.EstimatedCost).ToString("N0")</div>
+            <div class="metric-item-value">ZAR @Model.Sum(j => j.EstimatedCost).ToString("N0")</div>
         </div>
         <div class="metric-item">
             <div class="metric-item-label">Invoiced to Date</div>
-            <div class="metric-item-value">R @Model.Sum(j => j.InvoicedAmount).ToString("N0")</div>
+            <div class="metric-item-value">ZAR @Model.Sum(j => j.InvoicedAmount).ToString("N0")</div>
         </div>
     }
 </div>
@@ -81,11 +81,11 @@
                     <div style="display:flex; gap:32px; flex-shrink:0; flex-wrap:wrap;">
                         <div>
                             <div style="font-size:0.65rem; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted); margin-bottom:4px;">Budget</div>
-                            <div style="font-size:0.85rem; font-weight:700; color:var(--text-primary);">R @job.EstimatedCost.ToString("N0")</div>
+                            <div style="font-size:0.85rem; font-weight:700; color:var(--text-primary);">ZAR @job.EstimatedCost.ToString("N0")</div>
                         </div>
                         <div>
                             <div style="font-size:0.65rem; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; color:var(--text-muted); margin-bottom:4px;">Invoiced</div>
-                            <div style="font-size:0.85rem; font-weight:700; color:var(--color-success);">R @job.InvoicedAmount.ToString("N0")</div>
+                            <div style="font-size:0.85rem; font-weight:700; color:var(--color-success);">ZAR @job.InvoicedAmount.ToString("N0")</div>
                         </div>
                         <div>
                             <a asp-controller="Dashboard" asp-action="Details" asp-route-id="@job.Id"
@@ -174,7 +174,7 @@
                             <td>@q.RequestDate.ToLocalTime().ToString("dd MMM yyyy")</td>
                             <td>@q.ProjectType</td>
                             <td><span class="badge @statusBadge">@q.Status</span></td>
-                            <td>R @q.EstimatedBudget.ToString("N0")</td>
+                            <td>ZAR @q.EstimatedBudget.ToString("N0")</td>
                             <td>
                                 <a asp-controller="Quotation" asp-action="Details" asp-route-id="@q.Id"
                                    class="btn btn-secondary btn-sm">View</a>

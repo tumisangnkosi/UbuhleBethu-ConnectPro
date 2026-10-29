@@ -1,0 +1,19 @@
+@model IReadOnlyList<UbuhlebethuConnectPro.WebApp.ApiClient.SupportTicketDto>
+@{ ViewData["Title"] = "Support Tickets"; }
+
+<div class="page-header">
+    <div><h1 class="page-title">Support Tickets</h1><p class="page-subtitle">Track questions and requests sent to the ConnectPro team.</p></div>
+    <a asp-action="Create" class="btn btn-primary">New ticket</a>
+</div>
+<div class="data-table-wrap">
+    <table class="data-table">
+        <thead><tr><th>Subject</th><th>Submitted</th><th>Status</th><th>Response</th></tr></thead>
+        <tbody>
+        @if (!Model.Any()) { <tr><td colspan="4" class="text-muted">No support tickets yet.</td></tr> }
+        @foreach (var ticket in Model)
+        {
+            <tr><td><strong>@ticket.Subject</strong><br /><span class="small text-muted">@ticket.Description</span></td><td>@ticket.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</td><td><span class="badge badge-info">@ticket.Status</span></td><td>@(string.IsNullOrWhiteSpace(ticket.Response) ? "Awaiting response" : ticket.Response)</td></tr>
+        }
+        </tbody>
+    </table>
+</div>

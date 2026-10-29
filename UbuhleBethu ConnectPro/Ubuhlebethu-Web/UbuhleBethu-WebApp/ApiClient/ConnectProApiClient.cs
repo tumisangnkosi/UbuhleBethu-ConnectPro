@@ -407,6 +407,35 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             await ThrowIfRejectedAsync(response);
         }
 
+        public async Task<List<SiteReportDto>> GetSiteReportsAsync(Guid projectId)
+        {
+            var response = await _httpClient.GetAsync($"api/v1/sitereports/project/{projectId}");
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadFromJsonAsync<List<SiteReportDto>>(_jsonOptions)) ?? new List<SiteReportDto>();
+        }
+
+        public async Task<List<AttendanceDto>> GetAttendanceAsync(Guid projectId, DateTime? date = null)
+        {
+            var day = (date ?? DateTime.Today).ToString("yyyy-MM-dd");
+            var response = await _httpClient.GetAsync($"api/v1/attendance?projectId={projectId}&date={day}");
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadFromJsonAsync<List<AttendanceDto>>(_jsonOptions)) ?? new List<AttendanceDto>();
+        }
+
+        public async Task<List<SupportTicketDto>> GetSupportTicketsAsync()
+        {
+            var response = await _httpClient.GetAsync("api/v1/support/tickets");
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadFromJsonAsync<List<SupportTicketDto>>(_jsonOptions)) ?? new List<SupportTicketDto>();
+        }
+
+        public async Task<SupportTicketDto> CreateSupportTicketAsync(string subject, string description)
+        {
+            var response = await _httpClient.PostAsJsonAsync("api/v1/support/tickets", new { subject, description });
+            await ThrowIfRejectedAsync(response);
+            return (await response.Content.ReadFromJsonAsync<SupportTicketDto>(_jsonOptions))!;
+        }
+
         private static async Task ThrowIfRejectedAsync(HttpResponseMessage response)
         {
             if (response.IsSuccessStatusCode) return;

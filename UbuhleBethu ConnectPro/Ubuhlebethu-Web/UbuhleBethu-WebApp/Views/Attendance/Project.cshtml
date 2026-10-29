@@ -1,0 +1,36 @@
+@model IReadOnlyList<UbuhlebethuConnectPro.WebApp.ApiClient.AttendanceDto>
+@{
+    ViewData["Title"] = "Attendance";
+    var date = (DateTime)(ViewBag.Date ?? DateTime.Today);
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Site Attendance</h1>
+        <p class="page-subtitle">Worker check-in and check-out records</p>
+    </div>
+    <form method="get" asp-action="Project" class="d-flex gap-2">
+        <input type="hidden" name="id" value="@ViewBag.ProjectId" />
+        <input type="date" name="date" value="@date.ToString("yyyy-MM-dd")" class="form-control" />
+        <button class="btn btn-primary" type="submit">View</button>
+    </form>
+</div>
+
+<div class="data-table-wrap">
+    <table class="data-table">
+        <thead><tr><th>Worker</th><th>Date</th><th>Check-in</th><th>Check-out</th><th>Daily rate</th></tr></thead>
+        <tbody>
+        @if (!Model.Any())
+        {
+            <tr><td colspan="5" class="text-muted">No attendance records for this date.</td></tr>
+        }
+        else
+        {
+            foreach (var record in Model)
+            {
+                <tr><td>@record.WorkerName</td><td>@record.Date</td><td>@record.CheckInTime</td><td>@record.CheckOutTime</td><td>ZAR @record.DailyRate.ToString("N2")</td></tr>
+            }
+        }
+        </tbody>
+    </table>
+</div>

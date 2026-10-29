@@ -7,6 +7,16 @@ using UbuhlebethuConnectPro.WebApp.ApiClient;
 
 namespace UbuhlebethuConnectPro.WebApp.Controllers
 {
+    public class AIEstimateInput
+    {
+        public string ProjectType { get; set; } = "RDP/Social Housing";
+        public decimal SiteArea { get; set; }
+        public int NumberOfUnits { get; set; }
+        public string QualityGrade { get; set; } = "Standard";
+        public string Province { get; set; } = "Gauteng";
+        public decimal? EstimatedAmount { get; set; }
+    }
+
     [Authorize(Roles = "Office,Admin")]
     public class OfficeController : Controller
     {
@@ -44,6 +54,39 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
                 TempData["ErrorMessage"] = "Failed to send to manager: " + ex.Message;
             }
             return RedirectToAction("Details", "Quotation", new { id });
+        }
+
+        [HttpGet]
+        public IActionResult AIDraftEstimate() => View(new AIEstimateInput());
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult CalculateEstimate(AIEstimateInput input)
+        {
+            if (input.SiteArea <= 0)
+                ModelState.AddModelError(nameof(input.SiteArea), "Enter a site area greater than zero.");
+            if (input.NumberOfUnits < 0)
+                ModelState.AddModelError(nameof(input.NumberOfUnits), "Units cannot be negative.");
+
+            if (!ModelState.IsValid) return View("AIDraftEstimate", input);
+
+            var rate = input.ProjectType switch
+            {
+                "Civil Infrastructure" => 8200m,
+                "School/Clinic" => 10500m,
+                "Commercial" => 14500m,
+                _ => 6800m
+            };
+            var qualityMultiplier = input.QualityGrade switch
+            {
+                "Medium" => 1.15m,
+                "Premium" => 1.35m,
+                _ => 1m
+            };
+            var provinceMultiplier = input.Province is "Western Cape" or "KwaZulu-Natal" ? 1.08m : 1m;
+            var unitAllowance = input.ProjectType == "RDP/Social Housing" ? input.NumberOfUnits * 42000m : 0m;
+            input.EstimatedAmount = Math.Round((input.SiteArea * rate + unitAllowance) * qualityMultiplier * provinceMultiplier, 2);
+            return View("AIDraftEstimate", input);
         }
 
         [HttpPost]

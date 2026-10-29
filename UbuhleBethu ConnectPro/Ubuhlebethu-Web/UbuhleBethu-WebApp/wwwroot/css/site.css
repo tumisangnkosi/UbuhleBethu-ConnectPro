@@ -56,6 +56,7 @@
     --radius-lg: 10px;
     /* ── Typography ── */
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-size-base: 1rem;
 }
 
 /* ----------------------------------------------------------------
@@ -66,14 +67,14 @@
 }
 
 html {
-    font-size: 14px;
+    font-size: 16px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
 
 body {
     font-family: var(--font-sans);
-    font-size: 0.875rem;
+    font-size: var(--font-size-base);
     color: var(--text-primary);
     background: var(--color-content-bg);
     margin: 0;
@@ -1661,3 +1662,7 @@ body.login-page {
 /* ── Quote status badges: larger, high-contrast, no red/yellow clash ─────── */
 .badge-submitted{background:#1e40af;color:#fff;font-size:.85rem;font-weight:700;padding:6px 14px;border-radius:999px;letter-spacing:.02em;line-height:1.2;display:inline-block;white-space:nowrap}
 .badge-submitted::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#93c5fd;margin-right:7px}
+
+/* Keep metadata readable at the larger base scale. */
+.small, small, .form-text, .text-muted { font-size: 0.875rem; }
+.badge, .table-controls, .table-search input { font-size: 0.875rem; }

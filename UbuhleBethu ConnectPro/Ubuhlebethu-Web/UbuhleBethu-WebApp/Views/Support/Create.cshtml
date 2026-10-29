@@ -1,0 +1,13 @@
+@{ ViewData["Title"] = "New Support Ticket"; }
+<div class="page-header"><div><h1 class="page-title">New Support Ticket</h1><p class="page-subtitle">Tell the support team what you need help with.</p></div></div>
+<div class="card" style="max-width:720px;"><div class="card-body">
+    <form method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+        <label class="form-label" for="subject">Subject</label>
+        <input id="subject" name="subject" class="form-control" maxlength="160" required />
+        <label class="form-label mt-3" for="description">Description</label>
+        <textarea id="description" name="description" class="form-control" rows="7" maxlength="4000" required></textarea>
+        <div class="mt-3"><button class="btn btn-primary" type="submit">Submit ticket</button> <a asp-action="Index" class="btn btn-secondary">Cancel</a></div>
+    </form>
+</div></div>

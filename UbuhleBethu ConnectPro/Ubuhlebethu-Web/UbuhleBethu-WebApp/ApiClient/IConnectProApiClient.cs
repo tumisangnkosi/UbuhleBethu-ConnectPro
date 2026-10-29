@@ -22,6 +22,42 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         public DateTimeOffset? LockoutEnd { get; set; }
     }
 
+    public class SupportTicketDto
+    {
+        public Guid Id { get; set; }
+        public string CreatedBy { get; set; } = string.Empty;
+        public string Subject { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public string? Response { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime? UpdatedAt { get; set; }
+    }
+
+    public class AttendanceDto
+    {
+        public int Id { get; set; }
+        public string WorkerName { get; set; } = string.Empty;
+        public string Date { get; set; } = string.Empty;
+        public bool IsPresent { get; set; }
+        public double DailyRate { get; set; }
+        public string CheckInTime { get; set; } = string.Empty;
+        public string CheckOutTime { get; set; } = string.Empty;
+    }
+
+    public class SiteReportDto
+    {
+        public Guid Id { get; set; }
+        public Guid ProjectId { get; set; }
+        public string ReportedBy { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public int ProgressPercent { get; set; }
+        public string ConstructionStage { get; set; } = string.Empty;
+        public string? PhotoPath { get; set; }
+        public DateTime LoggedAt { get; set; }
+        public string Status { get; set; } = string.Empty;
+    }
+
     public class AuditLogDto
     {
         // Fixed: matches Core.Models.AuditLog (Guid Id) to eliminate line 188 JsonException
@@ -249,6 +285,10 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task<ProjectActivityDto> AddJobActivityAsync(Guid jobId, ProjectActivityRequest request);
         Task<ProjectFileDto?> GetJobFileAsync(string activityId);
         Task SetJobActivityStatusAsync(Guid jobId, string activityId, string status);
+        Task<List<SiteReportDto>> GetSiteReportsAsync(Guid projectId);
+        Task<List<AttendanceDto>> GetAttendanceAsync(Guid projectId, DateTime? date = null);
+        Task<List<SupportTicketDto>> GetSupportTicketsAsync();
+        Task<SupportTicketDto> CreateSupportTicketAsync(string subject, string description);
         Task<List<QuoteRequest>> GetClientQuotesAsync(string username, DateTime? from, DateTime? to, string? status);
         Task<List<NotificationDto>> GetUnreadNotificationsAsync(string username);
         Task MarkNotificationReadAsync(Guid id);

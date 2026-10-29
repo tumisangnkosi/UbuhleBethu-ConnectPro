@@ -202,6 +202,8 @@
     <button type="button" class="tab-nav-link" onclick="activateTab(event, 'schedule')">Schedule</button>
     <button type="button" class="tab-nav-link" onclick="activateTab(event, 'purchase-orders')">Purchase Orders</button>
     <button type="button" class="tab-nav-link" onclick="activateTab(event, 'documents')">Documents</button>
+    <a class="tab-nav-link" asp-controller="SiteReports" asp-action="Project" asp-route-id="@Model.Id">Site Reports &amp; Photos</a>
+    <a class="tab-nav-link" asp-controller="Attendance" asp-action="Project" asp-route-id="@Model.Id">Attendance</a>
 </div>
 
 <div class="tab-content" id="myTabContent">

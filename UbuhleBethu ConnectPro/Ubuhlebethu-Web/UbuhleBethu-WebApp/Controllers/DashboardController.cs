@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.Core.Services.AI;
 using UbuhlebethuConnectPro.WebApp.ApiClient;
@@ -11,11 +12,13 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
     {
         private readonly IConnectProApiClient _apiClient;
         private readonly IAIService _aiService;
+        private readonly ILogger<DashboardController> _logger;
 
-        public DashboardController(IConnectProApiClient apiClient, IAIService aiService)
+        public DashboardController(IConnectProApiClient apiClient, IAIService aiService, ILogger<DashboardController> logger)
         {
             _apiClient = apiClient;
             _aiService = aiService;
+            _logger = logger;
         }
 
         private async Task<List<Job>> GetJobsAsync()
@@ -260,6 +263,8 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             try
             {
                 var insight = await _aiService.AskAsync(prompt, summary, fallback);
+            if (insight.UsedFallback)
+                _logger.LogWarning("AI executive report used fallback text. Focus: {FocusArea}", "overview");
                 return Json(new { ok = true, text = (insight.Text ?? fallback).Replace("**", "").Replace("##", "").Trim() });
             }
             catch (Exception)
@@ -378,6 +383,8 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             var fallback = "The AI model predicts a stable budget across most projects. However, continuous monitoring is advised for projects in the early stages.\n\nRevenue trends show consistent growth with the majority of projects moving smoothly through the pipeline.";
             
             var insight = await _aiService.AskAsync(prompt, summary, fallback);
+            if (insight.UsedFallback)
+                _logger.LogWarning("AI executive report used fallback text. Focus: overview");
             
             ViewBag.AiInsight = insight.Text;
             return View(jobs);
@@ -393,6 +400,8 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             var fallback = $"AI analysis for {focusArea} completed. Current projects are progressing as expected with no immediate major risks identified based on the available data.";
             
             var insight = await _aiService.AskAsync(prompt, summary, fallback);
+            if (insight.UsedFallback)
+                _logger.LogWarning("AI executive report used fallback text. Focus: {FocusArea}", focusArea);
             
             byte[] fileBytes = System.Text.Encoding.UTF8.GetBytes($"AI INSIGHT REPORT: {focusArea.ToUpper()}\nGenerated: {DateTime.Now:F}\n\n{insight.Text}");
             return File(fileBytes, "text/plain", $"AI_Report_{focusArea.Replace(" ", "_")}_{DateTime.Now:yyyyMMdd}.txt");

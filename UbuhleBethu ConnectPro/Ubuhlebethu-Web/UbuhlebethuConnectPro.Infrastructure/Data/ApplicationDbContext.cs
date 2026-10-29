@@ -24,6 +24,7 @@ namespace UbuhlebethuConnectPro.WebApp.Data
         public DbSet<MaterialTask> MaterialTasks { get; set; }
         public DbSet<SiteReport> SiteReports { get; set; }
         public DbSet<AttendanceRecord> AttendanceRecords { get; set; }
+        public DbSet<SupportTicket> SupportTickets { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -40,6 +41,11 @@ namespace UbuhlebethuConnectPro.WebApp.Data
             builder.Entity<ApplicationUser>(b => {
                 b.HasQueryFilter(e => !e.IsDeleted);
                 b.HasIndex(e => e.IsDeleted);
+            });
+
+            builder.Entity<SupportTicket>(b => {
+                b.HasIndex(e => e.CreatedBy);
+                b.HasIndex(e => e.Status);
             });
 
             builder.Entity<QuoteRequest>(b => {

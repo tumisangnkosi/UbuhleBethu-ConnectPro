@@ -42,5 +42,14 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             var result = await _apiClient.GetInvoiceHtml(id);
             return result;
         }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Office,Admin,Manager,Management,Executive")]
+        public async Task<IActionResult> Send(Guid id)
+        {
+            TempData["SuccessMessage"] = await _apiClient.SendInvoiceAsync(id);
+            return RedirectToAction(nameof(Preview), new { id });
+        }
     }
 }
