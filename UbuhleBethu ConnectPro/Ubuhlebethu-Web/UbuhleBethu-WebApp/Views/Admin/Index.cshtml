@@ -32,7 +32,7 @@
                     </svg>
                     <input type="text" name="search" value="@ViewBag.Search" placeholder="Search username or email..." />
                 </div>
-                <select name="role" class="form-select form-select-sm" style="width:auto; min-width: 140px; border: 1px solid var(--border-color); border-radius: 4px; padding: 6px 12px; font-size: 0.85rem;">
+                <select name="role" class="form-select" style="width:auto; min-width:190px; border:2px solid #9b1c1c; border-radius:6px; padding:9px 14px; font-size:1rem; font-weight:600; color:#111; background-color:#fff;">
                     <option value="">All Roles</option>
                     @foreach(var r in (List<string>)ViewBag.AvailableRoles)
                     {
@@ -47,14 +47,14 @@
                     }
                 </select>
                 <button class="btn btn-primary" style="padding: 6px 16px; font-size: 0.85rem;">Filter</button>
-                <a asp-action="ExportUsers" class="btn btn-outline-secondary" style="padding: 6px 16px; font-size: 0.85rem;">Export CSV</a>
+                <button type="button" class="btn btn-outline-secondary" style="padding: 9px 20px; font-size: 1rem;" onclick="exportTableToPdf('usersTable', 'System Users', 'system-users')">Download PDF</button>
                 <a asp-action="CreateUser" class="btn btn-success" style="padding: 6px 16px; font-size: 0.85rem;">Add User</a>
             </form>
         </div>
     </div>
 
     <div class="table-responsive">
-        <table class="table" style="width: 100%; text-align: left; border-collapse: collapse;">
+        <table id="usersTable" class="table" style="width: 100%; text-align: left; border-collapse: collapse;">
             <thead>
                 <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-secondary); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px;">
                     <th style="padding: 16px 20px; font-weight: 600;">User</th>
@@ -69,7 +69,7 @@
                 <tr style="border-bottom: 1px solid var(--border-color); transition: background 0.2s ease;">
                     <td style="padding: 16px 20px; color: var(--text-main); font-weight: 500;">
                         <div style="display:flex; align-items:center; gap:12px;">
-                            <div style="width:32px; height:32px; border-radius:50%; background:var(--bg-accent); display:flex; align-items:center; justify-content:center; color:var(--text-main); font-size:0.75rem; font-weight:600;">
+                                <div data-no-export style="width:32px; height:32px; border-radius:50%; background:var(--bg-accent); display:flex; align-items:center; justify-content:center; color:var(--text-main); font-size:0.75rem; font-weight:600;">
                                 @(u.UserName.Substring(0, Math.Min(2, u.UserName.Length)).ToUpper())
                             </div>
                             @u.UserName
@@ -93,3 +93,9 @@
         </table>
     </div>
 </div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script src="~/js/export-pdf.js"></script>
+}

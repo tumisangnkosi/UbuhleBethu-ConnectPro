@@ -30,7 +30,7 @@
         border-radius: 12px;
         box-shadow: 0 20px 30px rgba(0, 0, 0, 0.3);
         width: 100%;
-        max-width: 520px;
+        max-width: 760px;
         max-height: 85vh;
         overflow-y: auto;
     }
@@ -91,7 +91,10 @@
                     <a class="dropdown-item" href="javascript:void(0)" onclick="clearJobSearch()">Clear Search</a>
                     <a class="dropdown-item" href="javascript:void(0)" onclick="toggleCompact()">Compact View</a>
                     <div class="dropdown-divider"></div>
-                    <a class="dropdown-item" href="/Dashboard/DownloadCsv?module=Projects" download>Export as CSV</a>
+                    <a class="btn btn-secondary" href="/Dashboard/DownloadCsv?module=Projects" download style="display:inline-flex; align-items:center;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+                        Download
+                    </a>
                 </div>
             </div>
         </div>
@@ -203,7 +206,7 @@
                 </a>
                 <div class="border rounded p-3 bg-light">
                     <div class="fw-bold small mb-2 text-dark">Estimate Active Job in Progress:</div>
-                    <select id="selectActiveJob" class="form-select form-select-sm mb-2">
+                    <select id="selectActiveJob" class="form-select mb-2" style="font-size:1rem; padding:10px 12px; border:2px solid #0284c7;">
                         @if (Model != null)
                         {
                             @foreach (var j in Model)
@@ -215,7 +218,7 @@
                     <button type="button" id="runEstimateBtn" class="btn btn-sm btn-primary w-100" style="background:#0284c7; border-color:#0284c7;" onclick="runEstimateOnSelectedJob()">
                         Run AI Estimation
                     </button>
-                    <div id="aiEstimateResult" role="status" aria-live="polite" style="display:none; margin-top:12px; font-size:0.85rem; line-height:1.55; white-space:pre-wrap;"></div>
+                    <div id="aiEstimateResult" role="status" aria-live="polite" style="display:none; margin-top:12px; font-size:1rem; line-height:1.55; white-space:pre-wrap;"></div>
                     <a id="aiEstimateOpen" href="#" class="btn btn-sm btn-outline-secondary w-100" style="display:none; margin-top:10px;">Open this job</a>
                 </div>
             </div>

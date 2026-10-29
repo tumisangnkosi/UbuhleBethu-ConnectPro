@@ -425,7 +425,23 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
 
         public async Task<List<QuoteRequest>> GetClientQuotesAsync(string username, DateTime? from, DateTime? to, string? status)
         {
-            var url = $"api/v1/quotes/client/{username}?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&status={status}";
+            var query = new List<string>();
+
+            if (from.HasValue)
+                query.Add($"from={from.Value:yyyy-MM-dd}");
+
+            if (to.HasValue)
+                query.Add($"to={to.Value:yyyy-MM-dd}");
+
+            if (!string.IsNullOrWhiteSpace(status))
+                query.Add($"status={Uri.EscapeDataString(status)}");
+
+            // QuotesApiController is routed as "api/quotes", not "api/v1/quotes".
+            var url = $"api/v1/quotes/client/{Uri.EscapeDataString(username)}";
+
+            if (query.Count > 0)
+                url += "?" + string.Join("&", query);
+
             var response = await _httpClient.GetAsync(url);
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<List<QuoteRequest>>(_jsonOptions)) ?? new List<QuoteRequest>();

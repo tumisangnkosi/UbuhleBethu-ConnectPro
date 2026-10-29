@@ -30,7 +30,12 @@ namespace UbuhlebethuConnectPro.Core.Repositories
             var query = _db.QuoteRequests.AsNoTracking().Where(q => q.CreatedBy == username);
             if (from.HasValue) query = query.Where(q => q.RequestDate >= from.Value);
             if (to.HasValue) query = query.Where(q => q.RequestDate < to.Value.Date.AddDays(1));
-            if (!string.IsNullOrWhiteSpace(status)) query = query.Where(q => q.Status == status);
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                var alt = status == "Under Review" ? "UnderReview" : status;
+                query = query.Where(q => q.Status == status || q.Status == alt);
+            }
+
             return query.OrderByDescending(q => q.RequestDate).ToListAsync(ct);
         }
 

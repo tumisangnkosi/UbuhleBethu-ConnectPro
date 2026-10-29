@@ -19,6 +19,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
 {
     [ApiController]
     [IgnoreAntiforgeryToken]
+    [Route("api/quotes")]
     [Route("api/v1/quotes")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public class QuotesApiController : ControllerBase
