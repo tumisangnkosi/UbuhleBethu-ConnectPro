@@ -25,5 +25,24 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
                 return BadRequest(new { error = ex.Message });
             }
         }
+
+        // All rates for one base currency in a single call (the pages convert amounts on screen with this).
+        [HttpGet]
+        public async Task<IActionResult> Rates(string baseCode = "ZAR", CancellationToken ct = default)
+        {
+            try
+            {
+                return Json(await _currency.GetRatesAsync(baseCode, ct));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
+        }
+
+        // The list of supported currencies for dropdowns.
+        [HttpGet]
+        public IActionResult List() =>
+            Json(_currency.Currencies.Select(c => new { code = c.Key, name = c.Value }));
     }
 }

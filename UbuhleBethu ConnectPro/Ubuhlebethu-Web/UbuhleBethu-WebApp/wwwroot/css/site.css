@@ -67,7 +67,7 @@
 }
 
 html {
-    font-size: 16px;
+    font-size: 17px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
@@ -1666,3 +1666,120 @@ body.login-page {
 /* Keep metadata readable at the larger base scale. */
 .small, small, .form-text, .text-muted { font-size: 0.875rem; }
 .badge, .table-controls, .table-search input { font-size: 0.875rem; }
+
+/* ============================================================
+   MODAL LAYOUT FIX (Bootstrap CSS is not loaded in this app)
+   Details-page modals (.app-modal-dialog) + QS dashboard AI modal (.custom-modal-card)
+   ============================================================ */
+.app-modal-dialog, .custom-modal-card {
+    font-size: 1rem;
+    color: #1f2937;
+}
+
+.app-modal-dialog {
+    max-width: 680px !important;
+}
+
+.custom-modal-card {
+    max-width: 760px !important;
+}
+
+.app-modal-dialog .modal-head h5 {
+    font-size: 1.15rem;
+}
+
+.app-modal-dialog .p-3, .custom-modal-card .p-3 {
+    padding: 20px 24px;
+}
+
+.custom-modal-card .p-0 {
+    padding: 0;
+}
+
+.app-modal-dialog .gap-2, .custom-modal-card .gap-2 {
+    gap: 12px;
+}
+
+.app-modal-dialog .flex-column, .custom-modal-card .flex-column {
+    flex-direction: column;
+}
+
+.app-modal-dialog .justify-content-end, .custom-modal-card .justify-content-end {
+    justify-content: flex-end;
+}
+
+.app-modal-dialog .bg-light, .custom-modal-card .bg-light {
+    background: #f8fafc;
+}
+
+.app-modal-dialog .border-top {
+    border-top: 1px solid #e2e8f0;
+}
+
+.custom-modal-card .border {
+    border: 1px solid #e2e8f0;
+}
+
+.custom-modal-card .rounded {
+    border-radius: 8px;
+}
+
+.custom-modal-card .text-start {
+    text-align: left;
+}
+
+.custom-modal-card .fw-bold {
+    font-weight: 700;
+}
+
+.custom-modal-card .text-white {
+    color: #ffffff;
+}
+
+.custom-modal-card .fs-5 {
+    font-size: 1.5rem;
+}
+
+.custom-modal-card .btn.text-white {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    cursor: pointer;
+}
+
+.app-modal-dialog .form-label, .custom-modal-card .form-label {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.app-modal-dialog .form-control, .app-modal-dialog .form-select,
+.custom-modal-card .form-control, .custom-modal-card .form-select {
+    padding: 11px 14px;
+    font-size: 1rem;
+    border: 1.5px solid #94a3b8;
+    border-radius: 6px;
+}
+
+.app-modal-dialog textarea.form-control {
+    min-height: 130px;
+}
+
+.app-modal-dialog .btn-sm, .custom-modal-card .btn-sm {
+    padding: 9px 20px;
+    font-size: 1rem;
+}
+
+.custom-modal-card .btn-outline-primary {
+    display: flex;
+    border: 1.5px solid #0284c7;
+    color: #0369a1;
+    background: #ffffff;
+    border-radius: 8px;
+    text-decoration: none;
+    padding: 14px 16px;
+}
+
+    .custom-modal-card .btn-outline-primary:hover {
+        background: #e0f2fe;
+    }

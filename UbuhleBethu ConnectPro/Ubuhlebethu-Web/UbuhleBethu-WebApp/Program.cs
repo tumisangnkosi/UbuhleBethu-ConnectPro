@@ -7,6 +7,14 @@ using UbuhlebethuConnectPro.Core.Options;
 using UbuhlebethuConnectPro.Core.Services.AI;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
+// Show money as "R 1,234.56" everywhere ("C" formats)
+var randCulture = (System.Globalization.CultureInfo)new System.Globalization.CultureInfo("en-US").Clone();
+randCulture.NumberFormat.CurrencySymbol = "R";
+randCulture.NumberFormat.CurrencyPositivePattern = 2;   // R 1,234.56
+randCulture.NumberFormat.CurrencyNegativePattern = 9;   // -R 1,234.56
+System.Globalization.CultureInfo.DefaultThreadCurrentCulture = randCulture;
+System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = randCulture;
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Serilog bootstrap logger (before host is built)
 // ─────────────────────────────────────────────────────────────────────────────
