@@ -117,15 +117,10 @@
                                 <div>
                                     <label class="form-label" style="font-size:0.7rem;">Your Currency</label>
                                     <select id="foreignCurrency" class="form-select form-select-sm" style="font-size:0.78rem;">
-                                        <option value="USD">USD ($) - US Dollar</option>
-                                        <option value="EUR">EUR (€) - Euro</option>
-                                        <option value="GBP">GBP (£) - British Pound</option>
-                                        <option value="BWP">BWP (P) - Botswana Pula</option>
-                                        <option value="NAD">NAD (N$) - Namibian Dollar</option>
-                                        <option value="ZMW">ZMW (K) - Zambian Kwacha</option>
-                                        <option value="MZN">MZN (MT) - Mozambican Metical</option>
-                                        <option value="AED">AED (د.إ) - UAE Dirham</option>
-                                        <option value="AUD">AUD (A$) - Australian Dollar</option>
+                                        @foreach (var currency in (IReadOnlyDictionary<string, string>)ViewData["Currencies"]!)
+                                        {
+                                            <option value="@currency.Key">@currency.Key - @currency.Value</option>
+                                        }
                                     </select>
                                 </div>
                                 <div>
@@ -230,42 +225,41 @@
 </div>
 
 <script>
-    // Approximate live South African Rand (ZAR) conversion rates
-    const zarRates = {
-        USD: 18.25,
-        EUR: 19.80,
-        GBP: 23.20,
-        BWP: 1.34,
-        NAD: 1.00,  // Pegged 1:1
-        ZMW: 0.68,
-        MZN: 0.28,
-        AED: 4.97,
-        AUD: 11.90
-    };
-
     function toggleCurrencyModal() {
         const box = document.getElementById('currencyBox');
         box.style.display = box.style.display === 'none' ? 'block' : 'none';
     }
 
-    function applyCurrencyConversion() {
+    async function applyCurrencyConversion() {
         const curr = document.getElementById('foreignCurrency').value;
         const amount = parseFloat(document.getElementById('foreignAmount').value);
-        const rate = zarRates[curr] || 1;
 
         if (isNaN(amount) || amount <= 0) {
             alert('Please enter a valid amount in your local currency.');
             return;
         }
 
-        const calculatedZar = (amount * rate).toFixed(2);
-        document.getElementById('estimatedBudgetZar').value = calculatedZar;
-
         const notice = document.getElementById('currencyNotice');
-        notice.innerText = `Converted from ${curr} ${amount.toLocaleString()} at rate ~${rate} ZAR/unit. Target set to R ${parseFloat(calculatedZar).toLocaleString()}.`;
-        notice.style.color = '#16a34a';
+        notice.innerText = 'Getting the latest exchange rate...';
+        notice.style.color = 'var(--text-muted)';
 
-        // Hide converter box after applying
-        document.getElementById('currencyBox').style.display = 'none';
+        try {
+            const query = new URLSearchParams({ amount: amount.toString(), from: curr, to: 'ZAR' });
+            const response = await fetch('@Url.Action("Convert", "Currency")?' + query.toString(), {
+                headers: { 'Accept': 'application/json' }
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'The exchange-rate service is unavailable.');
+
+            const calculatedZar = Number(result.converted).toFixed(2);
+            const rate = Number(result.rate);
+            document.getElementById('estimatedBudgetZar').value = calculatedZar;
+            notice.innerText = `Converted from ${curr} ${amount.toLocaleString()} at rate ${rate.toFixed(4)} ZAR/unit. Target set to R ${Number(calculatedZar).toLocaleString()}.` + (result.isLive ? '' : ' (approximate rate)');
+            notice.style.color = result.isLive ? '#16a34a' : '#b45309';
+            document.getElementById('currencyBox').style.display = 'none';
+        } catch (error) {
+            notice.innerText = error.message || 'Unable to convert currency. Please try again.';
+            notice.style.color = '#b91c1c';
+        }
     }
 </script>

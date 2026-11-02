@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 
 namespace UbuhlebethuConnectPro.WebApp.Services
 {
@@ -15,7 +16,7 @@ namespace UbuhlebethuConnectPro.WebApp.Services
     }
 
     /// <summary>
-    /// Converts between any world currency using the free open.er-api.com feed (no API key needed).
+    /// Converts between any world currency using Freecurrencyapi when configured.
     /// Rates are cached for 6 hours. If the feed is unreachable, built-in approximate rates
     /// (ZAR per 1 unit) are used for the main currencies and the result is flagged as not live.
     /// </summary>
@@ -24,24 +25,49 @@ namespace UbuhlebethuConnectPro.WebApp.Services
         private static readonly TimeSpan CacheFor = TimeSpan.FromHours(6);
         private readonly HttpClient _http;
         private readonly ILogger<CurrencyService> _log;
+        private readonly string _apiKey;
         private static readonly ConcurrentDictionary<string, (DateTime At, Dictionary<string, decimal> Rates)> Cache = new();
 
         // Shown first in every dropdown.
         private static readonly Dictionary<string, string> PopularNames = new()
         {
             ["ZAR"] = "South African Rand",
-            ["USD"] = "US Dollar",
             ["EUR"] = "Euro",
+            ["USD"] = "US Dollar",
+            ["JPY"] = "Japanese Yen",
+            ["BGN"] = "Bulgarian Lev",
+            ["CZK"] = "Czech Republic Koruna",
+            ["DKK"] = "Danish Krone",
             ["GBP"] = "British Pound",
+            ["HUF"] = "Hungarian Forint",
+            ["PLN"] = "Polish Zloty",
+            ["RON"] = "Romanian Leu",
+            ["SEK"] = "Swedish Krona",
+            ["CHF"] = "Swiss Franc",
+            ["ISK"] = "Icelandic Króna",
+            ["NOK"] = "Norwegian Krone",
+            ["HRK"] = "Croatian Kuna",
+            ["RUB"] = "Russian Ruble",
+            ["TRY"] = "Turkish Lira",
+            ["AUD"] = "Australian Dollar",
+            ["BRL"] = "Brazilian Real",
+            ["CAD"] = "Canadian Dollar",
+            ["CNY"] = "Chinese Yuan",
+            ["HKD"] = "Hong Kong Dollar",
+            ["IDR"] = "Indonesian Rupiah",
+            ["ILS"] = "Israeli New Sheqel",
+            ["INR"] = "Indian Rupee",
+            ["KRW"] = "South Korean Won",
+            ["MXN"] = "Mexican Peso",
+            ["MYR"] = "Malaysian Ringgit",
+            ["NZD"] = "New Zealand Dollar",
+            ["PHP"] = "Philippine Peso",
+            ["SGD"] = "Singapore Dollar",
+            ["THB"] = "Thai Baht",
             ["BWP"] = "Botswana Pula",
             ["NAD"] = "Namibian Dollar",
             ["MZN"] = "Mozambican Metical",
             ["ZMW"] = "Zambian Kwacha",
-            ["AUD"] = "Australian Dollar",
-            ["CAD"] = "Canadian Dollar",
-            ["CNY"] = "Chinese Yuan",
-            ["INR"] = "Indian Rupee",
-            ["JPY"] = "Japanese Yen",
             ["AED"] = "UAE Dirham"
         };
 
@@ -66,11 +92,12 @@ namespace UbuhlebethuConnectPro.WebApp.Services
             ["AED"] = 4.9m
         };
 
-        public CurrencyService(HttpClient http, ILogger<CurrencyService> log)
+        public CurrencyService(HttpClient http, ILogger<CurrencyService> log, IConfiguration configuration)
         {
             _http = http;
             _http.Timeout = TimeSpan.FromSeconds(5);
             _log = log;
+            _apiKey = configuration["Currency:ApiKey"] ?? "";
         }
 
         private static Dictionary<string, string> BuildCurrencies()
@@ -125,13 +152,19 @@ namespace UbuhlebethuConnectPro.WebApp.Services
                 return (hit.Rates, hit.At, true);
             try
             {
-                using var resp = await _http.GetAsync($"https://open.er-api.com/v6/latest/{baseCode}", ct);
+                if (string.IsNullOrWhiteSpace(_apiKey))
+                    throw new InvalidOperationException("Currency API key is not configured.");
+
+                var endpoint = $"https://api.freecurrencyapi.com/v1/latest?apikey={Uri.EscapeDataString(_apiKey)}&base_currency={Uri.EscapeDataString(baseCode)}";
+                using var resp = await _http.GetAsync(endpoint, ct);
                 resp.EnsureSuccessStatusCode();
                 using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-                if (doc.RootElement.GetProperty("result").GetString() != "success") throw new InvalidOperationException("Rate feed returned an error.");
                 var rates = new Dictionary<string, decimal>();
-                foreach (var p in doc.RootElement.GetProperty("rates").EnumerateObject())
-                    if (Currencies.ContainsKey(p.Name)) rates[p.Name] = p.Value.GetDecimal();
+                foreach (var p in doc.RootElement.GetProperty("data").EnumerateObject())
+                {
+                    var code = p.Name.ToUpperInvariant();
+                    if (Currencies.ContainsKey(code)) rates[code] = p.Value.GetDecimal();
+                }
                 Cache[baseCode] = (DateTime.UtcNow, rates);
                 return (rates, DateTime.UtcNow, true);
             }

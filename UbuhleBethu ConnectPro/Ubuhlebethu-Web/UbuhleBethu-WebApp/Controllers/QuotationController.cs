@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.WebApp.ApiClient;
+using UbuhlebethuConnectPro.WebApp.Services;
 using System.Threading.Tasks;
 using System;
 
@@ -10,16 +11,19 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
     public class QuotationController : Controller
     {
         private readonly IConnectProApiClient _apiClient;
+        private readonly ICurrencyService _currencyService;
 
-        public QuotationController(IConnectProApiClient apiClient)
+        public QuotationController(IConnectProApiClient apiClient, ICurrencyService currencyService)
         {
             _apiClient = apiClient;
+            _currencyService = currencyService;
         }
 
         [Authorize(Roles = "Client,Admin")]
         [HttpGet]
         public IActionResult Create()
         {
+            ViewData["Currencies"] = _currencyService.Currencies;
             return View();
         }
 
@@ -47,6 +51,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
                 var returnedQuote = await _apiClient.CreateQuoteAsync(quoteDto);
                 TempData["SuccessMessage"] = "Quotation request submitted successfully! Ref: " + returnedQuote.Reference;
             }
+            ViewData["Currencies"] = _currencyService.Currencies;
             return View(request);
         }
 
