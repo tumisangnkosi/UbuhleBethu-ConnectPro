@@ -96,7 +96,10 @@ object TokenStore {
 
     fun getUserId(context: Context): String? {
         val token = getToken(context) ?: return null
+        return getUserIdFromToken(token)
+    }
 
+    fun getUserIdFromToken(token: String): String? {
         return try {
             val payload = token.split(".").getOrNull(1)
                 ?: return null
@@ -113,7 +116,6 @@ object TokenStore {
             )
 
             json.optString("sub").takeIf { it.isNotBlank() }
-
         } catch (e: Exception) {
             null
         }

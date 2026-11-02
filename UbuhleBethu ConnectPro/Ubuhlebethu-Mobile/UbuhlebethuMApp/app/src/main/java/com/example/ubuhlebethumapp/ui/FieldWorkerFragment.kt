@@ -417,7 +417,6 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
             loadActiveProjects()
             loadAssignedTasks()
             refreshList()
-            enqueueSync()
         }
     }
 
@@ -494,39 +493,44 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
         }
     }
 
+
     private fun submitWorkLog() {
-        val desc = etWorkLogDesc.text.toString().trim()
-        if (desc.isEmpty()) {
-            Toast.makeText(requireContext(), "Please enter a work log description", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val btnSubmit = view?.findViewById<Button>(R.id.btnSubmitWorkLog)
-        btnSubmit?.isEnabled = false
-
-
-        val userId = TokenStore.getUserId(requireContext())
+        val ctx = requireContext().applicationContext
+        val userId = TokenStore.getUserId(ctx)
 
         if (userId.isNullOrBlank()) {
             Toast.makeText(
-                requireContext(),
+                ctx,
                 "Please sign in again before saving a work log",
                 Toast.LENGTH_SHORT
             ).show()
             return
         }
 
-        val projectId = selectedProjectId
+        val desc = etWorkLogDesc.text.toString().trim()
+        if (desc.isBlank()) {
+            Toast.makeText(
+                ctx,
+                "Please enter a work log description",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
 
+        val projectId = selectedProjectId
         if (projectId.isNullOrBlank()) {
             Toast.makeText(
-                requireContext(),
+                ctx,
                 "Please select a project",
                 Toast.LENGTH_SHORT
             ).show()
             return
         }
 
+        val btnSubmit =
+            view?.findViewById<Button>(R.id.btnSubmitWorkLog)
+
+        btnSubmit?.isEnabled = false
 
         val reportEntity = SiteReportEntity(
             id = UUID.randomUUID().toString(),
@@ -540,83 +544,59 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
             ownerUserId = userId
         )
 
-
-        val capturedPhotoPath = currentPhotoPath
-        val capturedLocation = currentLocation
-
-        lifecycleScope.launch(Dispatchers.IO) {
-            val ctx = context ?: return@launch
-            val db = AppDatabase.getDatabase(ctx)
-
-            // 1. Save locally first for offline safety
-            db.appDao().insertSiteReport(reportEntity)
-            val syncItem = SyncQueueEntity(
-                entityType = "SITE_REPORT",
-                entityId = reportEntity.id,
-                operation = "POST",
-                ownerUserId = userId
-            )
-            db.appDao().insertSyncQueueItem(syncItem)
-
-            // 2. Attempt immediate online upload
-            var onlineSuccess = false
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val textPlain = "text/plain".toMediaTypeOrNull()
-                val optionalFields = HashMap<String, RequestBody>()
-                capturedLocation?.latitude?.let {
-                    optionalFields["Latitude"] = it.toString().toRequestBody(textPlain)
-                }
-                capturedLocation?.longitude?.let {
-                    optionalFields["Longitude"] = it.toString().toRequestBody(textPlain)
-                }
+                withContext(Dispatchers.IO) {
+                    val dao = AppDatabase.getDatabase(ctx).appDao()
 
-                var photoPart: MultipartBody.Part? = null
-                if (!capturedPhotoPath.isNullOrEmpty()) {
-                    val file = File(capturedPhotoPath)
-                    if (file.exists()) {
-                        val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
-                        photoPart = MultipartBody.Part.createFormData("Photo", file.name, requestFile)
-                    }
+                    dao.insertSiteReport(reportEntity)
+
+                    dao.insertSyncQueueItem(
+                        SyncQueueEntity(
+                            entityType = "SITE_REPORT",
+                            entityId = reportEntity.id,
+                            operation = "POST",
+                            ownerUserId = userId
+                        )
+                    )
                 }
 
-                ApiClient.siteReportService(ctx).submitSiteReport(
-                    projectId = reportEntity.projectId.toRequestBody(textPlain),
-                    description = reportEntity.description.toRequestBody(textPlain),
-                    progressPercent = reportEntity.progressPercent.toString().toRequestBody(textPlain),
-                    optionalFields = optionalFields,
-                    photo = photoPart,
-                    clientReportId = reportEntity.id.toRequestBody(textPlain)
-                )
+                enqueueSync(ctx)
 
-                db.appDao().insertSiteReport(reportEntity.copy(status = "SYNCED"))
-                db.appDao().deleteSyncQueueItemByEntityId(reportEntity.id)
-                onlineSuccess = true
-            } catch (e: Exception) {
-                android.util.Log.e(
-                    "OFFLINE_SYNC",
-                    "Immediate work-log upload failed",
-                    e
-                )
+                if (!isAdded) return@launch
 
-                enqueueSync(ctx.applicationContext)
-            }
+                Toast.makeText(
+                    ctx,
+                    "Work log saved. It will sync when a connection is available.",
+                    Toast.LENGTH_LONG
+                ).show()
 
-            withContext(Dispatchers.Main) {
-                if (!isAdded) return@withContext
-                btnSubmit?.isEnabled = true
-                if (onlineSuccess) {
-                    Toast.makeText(ctx, "✅ Work log submitted directly to server!", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(ctx, "📡 Saved offline (Network unreachable). Will sync automatically when connection restores.", Toast.LENGTH_LONG).show()
-                }
                 etWorkLogDesc.setText("")
                 currentPhotoPath = null
                 photoUri = null
                 currentLocation = null
                 tvGpsStatus.text = "GPS: Not Tagged"
+
+            } catch (e: Exception) {
+                android.util.Log.e(
+                    "OFFLINE_SYNC",
+                    "Failed to save work log locally",
+                    e
+                )
+
+                if (isAdded) {
+                    Toast.makeText(
+                        ctx,
+                        "Unable to save work log. Please try again.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } finally {
+                btnSubmit?.isEnabled = true
             }
         }
     }
+
 
     private fun loadActiveProjects() {
         lifecycleScope.launch {

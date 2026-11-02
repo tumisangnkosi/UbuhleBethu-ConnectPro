@@ -120,8 +120,24 @@ namespace UbuhlebethuConnectPro.Core.Repositories
         private readonly ApplicationDbContext _db;
         public SiteReportRepository(ApplicationDbContext db) => _db = db;
 
-        public Task<SiteReport?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
-            _db.SiteReports.FirstOrDefaultAsync(s => s.Id == id, ct);
+        public async Task<SiteReport?> GetExistingReportForRetryAsync(
+    Guid reportId,
+    CancellationToken ct = default)
+        {
+            return await _db.SiteReports
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    report => report.Id == reportId,
+                    ct
+                );
+        }
+
+        public Task<SiteReport?> GetByIdAsync(Guid id,CancellationToken ct = default) =>
+         _db.SiteReports
+         .IgnoreQueryFilters()
+         .AsNoTracking()
+         .FirstOrDefaultAsync(s => s.Id == id, ct);
 
         public Task<List<SiteReport>> GetByProjectAsync(Guid projectId, int take = 50, CancellationToken ct = default) =>
             _db.SiteReports.AsNoTracking().Where(s => s.ProjectId == projectId).OrderByDescending(s => s.LoggedAt).Take(take).ToListAsync(ct);

@@ -41,10 +41,12 @@ namespace UbuhlebethuConnectPro.Core.Repositories
     public interface ISiteReportRepository
     {
         Task<SiteReport?> GetByIdAsync(Guid id, CancellationToken ct = default);
+        Task<SiteReport?> GetExistingReportForRetryAsync(Guid reportId, CancellationToken ct = default);
         Task<List<SiteReport>> GetByProjectAsync(Guid projectId, int take = 50, CancellationToken ct = default);
         Task<List<SiteReport>> GetByUserAsync(string username, int take = 50, CancellationToken ct = default);
         Task AddAsync(SiteReport report, CancellationToken ct = default);
         Task SaveChangesAsync(CancellationToken ct = default);
+
     }
 
     public interface IExpenseRepository

@@ -20,7 +20,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
 
     [ApiController]
     [IgnoreAntiforgeryToken]
-    [Route("api/v1/expenses")]
+    [Route("api/v1/expenses-legacy")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public class ExpenseApiController : ControllerBase
     {

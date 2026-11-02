@@ -6,6 +6,9 @@ using Microsoft.AspNetCore.Hosting;
 using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.Core.Repositories;
 using UbuhlebethuConnectPro.Core.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace UbuhlebethuConnectPro.Infrastructure.Services
 {
@@ -14,12 +17,15 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
         private readonly ISiteReportRepository _reports;
         private readonly IProjectRepository _projects;
         private readonly IWebHostEnvironment _env;
+        private readonly IServiceScopeFactory _scopeFactory;
 
-        public SiteReportService(ISiteReportRepository reports, IProjectRepository projects, IWebHostEnvironment env)
+
+        public SiteReportService(ISiteReportRepository reports, IProjectRepository projects, IWebHostEnvironment env, IServiceScopeFactory scopeFactory)
         {
             _reports = reports;
             _projects = projects;
             _env = env;
+            _scopeFactory = scopeFactory;
         }
 
         public async Task<SiteReport> CreateAsync(SiteReportSubmission submission,string reportedBy,UploadedPhoto? photo,CancellationToken ct = default,Guid? clientReportId = null)
@@ -43,6 +49,13 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
 
                 if (existing != null)
                 {
+                    if (existing.IsDeleted)
+                    {
+                        throw new ValidationFailedException(
+                            "This report ID belongs to a deleted report and cannot be reused."
+                        );
+                    }
+
                     // Reject IDs previously used by another user or for another report.
                     if (!string.Equals(
                             existing.ReportedBy,
@@ -96,13 +109,72 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
                 Status = "Submitted"
             };
 
+
+
             project.ProgressPercent = submission.ProgressPercent;
 
             await _reports.AddAsync(report, ct);
-            await _reports.SaveChangesAsync(ct);
-            await _projects.SaveChangesAsync(ct);
+
+            try
+            {
+                await _reports.SaveChangesAsync(ct);
+                await _projects.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex) when (
+                clientReportId.HasValue &&
+                ex.InnerException is PostgresException pg &&
+                pg.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                // Use a fresh scope so the failed insert is not
+                // still tracked in the context used for this lookup.
+                using var scope = _scopeFactory.CreateScope();
+
+                var retryRepository = scope.ServiceProvider
+                    .GetRequiredService<ISiteReportRepository>();
+
+                var existing = await retryRepository.GetByIdAsync(
+                    clientReportId.Value,
+                    ct
+                );
+
+                // If no matching report exists, this was not a
+                // recoverable duplicate of this submission.
+                if (existing == null)
+                {
+                    throw;
+                }
+
+                if (existing.IsDeleted)
+                {
+                    throw new ValidationFailedException(
+                        "This report ID belongs to a deleted report."
+                    );
+                }
+
+                if (!string.Equals(
+                        existing.ReportedBy,
+                        reportedBy,
+                        StringComparison.OrdinalIgnoreCase) ||
+                    existing.ProjectId != submission.ProjectId ||
+                    existing.Description != submission.Description ||
+                    existing.ProgressPercent != submission.ProgressPercent ||
+                    existing.Latitude != submission.Latitude ||
+                    existing.Longitude != submission.Longitude ||
+                    existing.ConstructionStage != (submission.Stage ?? "General"))
+                {
+                    throw new ValidationFailedException(
+                        "This report ID belongs to a different submission."
+                    );
+                }
+
+                // A matching report was already saved.
+                // Return it rather than inserting another record.
+                return existing;
+            }
 
             return report;
+
+
         }
     }
 }
