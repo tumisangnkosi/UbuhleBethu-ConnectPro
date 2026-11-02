@@ -188,11 +188,7 @@ if (requestAuthHeader != null &&
 
 
                                 return@Authenticator response.request.newBuilder()
-<<<<<<< Updated upstream
-                                    .header("Authorization", "Bearer $currentToken")
-=======
                                     .header("Authorization", "Bearer ${refreshed.token}")
->>>>>>> Stashed changes
                                     .build()
                             }
 
