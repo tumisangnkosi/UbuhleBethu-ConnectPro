@@ -55,7 +55,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Admin,SystemAdmin,Manager,Management")]
+        [Authorize(Roles = "Manager,Management")]
         public async Task<IActionResult> DeleteProjects([FromForm] List<Guid> projectIds, [FromForm] string? reason)
         {
             if (projectIds == null || !projectIds.Any())

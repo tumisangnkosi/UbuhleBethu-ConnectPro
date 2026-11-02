@@ -6,10 +6,10 @@ using UbuhlebethuConnectPro.WebApp.ApiClient;
 namespace UbuhlebethuConnectPro.WebApp.Controllers
 {
     /// <summary>
-    /// Dedicated project-management tab used by Admin and Management/Manager to
+    /// Dedicated project-management tab used strictly by Management/Manager to
     /// review every project (current and past) and delete one, several, or all of them.
     /// </summary>
-    [Authorize(Roles = "Admin,SystemAdmin,Manager,Management")]
+    [Authorize(Roles = "Manager,Management")]
     public class ProjectManagementController : Controller
     {
         private static readonly string[] PastStatuses = { "completed", "closed", "archived", "cancelled", "canceled", "handed over", "finished" };

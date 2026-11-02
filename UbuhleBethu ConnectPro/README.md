@@ -40,9 +40,8 @@ Open `Ubuhlebethu-Mobile/UbuhlebethuMApp` in **Android Studio**, sync Gradle, an
 ## Default Seeded Accounts
 
 | Role | Username / Email | Password | Primary Interface |
-| :--- | :--- | :--- | :--- |
-| **System Admin** | `admin` | `St10461617` | `/Admin/Index` & `/ProjectManagement` |
-| **Manager** | `manager` | `St10461617` | `/Dashboard/Management` & `/Manager/ReviewQuotes` |
+| **System Admin** | `admin` | `St10461617` | `/Admin/Index` (User & Role Management, Audit Logs) |
+| **Manager** | `manager` | `St10461617` | `/Dashboard/Management`, `/Manager/ReviewQuotes`, & `/ProjectManagement` |
 | **Office / QS** | `office` | `St10461617` | `/Dashboard/Index` |
 | **Client** | `client` | `St10461617` | `/Dashboard/ClientPortal` |
 | **Site Manager** | `site` | `St10461617` | `/Dashboard/Index` |

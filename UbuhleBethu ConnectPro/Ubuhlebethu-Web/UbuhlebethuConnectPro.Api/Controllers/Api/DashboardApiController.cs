@@ -142,7 +142,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         }
 
         [HttpPost("jobs/delete")]
-        [Authorize(Roles = "Admin,SystemAdmin,Manager,Management")]
+        [Authorize(Roles = "Manager,Management")]
         public async Task<IActionResult> DeleteProjects([FromBody] DeleteProjectsRequest request)
         {
             if (request?.ProjectIds == null || !request.ProjectIds.Any())
@@ -159,7 +159,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 return NotFound(new { error = "No matching projects found." });
             }
 
-            var currentAdmin = User.Identity?.Name ?? "System";
+            var currentManager = User.Identity?.Name ?? "System";
 
             foreach (var p in projects)
             {
@@ -182,9 +182,9 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             _dbContext.AuditLogs.Add(new AuditLog
             {
                 ActionType = "DeleteProjects",
-                PerformedBy = currentAdmin,
+                PerformedBy = currentManager,
                 TargetUserId = string.Empty,
-                Reason = string.IsNullOrWhiteSpace(request?.Reason) ? "Administrative project deletion" : request.Reason,
+                Reason = string.IsNullOrWhiteSpace(request?.Reason) ? "Manager project deletion" : request.Reason,
                 Details = $"Deleted {projects.Count} project(s): {string.Join(", ", projects.Select(p => p.Title + " [" + p.QuoteReference + "]"))}.",
                 Timestamp = DateTime.UtcNow
             });
@@ -195,7 +195,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         }
 
         [HttpDelete("jobs/{id}")]
-        [Authorize(Roles = "Admin,SystemAdmin,Manager,Management")]
+        [Authorize(Roles = "Manager,Management")]
         public async Task<IActionResult> DeleteSingleJob(string id)
         {
             if (!Guid.TryParse(id, out var projectGuid))
@@ -206,12 +206,12 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             return await DeleteProjects(new DeleteProjectsRequest
             {
                 ProjectIds = new List<Guid> { projectGuid },
-                Reason = "Single project deletion by administrator"
+                Reason = "Single project deletion by manager"
             });
         }
 
         [HttpPost("jobs/{id}/delete")]
-        [Authorize(Roles = "Admin,SystemAdmin,Manager,Management")]
+        [Authorize(Roles = "Manager,Management")]
         public async Task<IActionResult> PostDeleteSingleJob(string id)
         {
             return await DeleteSingleJob(id);

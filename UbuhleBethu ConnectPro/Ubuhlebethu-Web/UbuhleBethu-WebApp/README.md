@@ -62,8 +62,8 @@ The web platform defines six primary user roles:
 
 | Role Name | Portal URL | Target Responsibilities |
 | :--- | :--- | :--- |
-| **`Admin`** / **`SystemAdmin`** | `/Admin/Index` | Full system control: create users, combined "Edit User & Edit Roles", account deactivation/reactivation, permanent hard delete with audit reason, password reset with forced change on next login, full audit logs, and project management tab. |
-| **`Manager`** / **`Management`** | `/Dashboard/Management` | Executive operations: dedicated **Review Quotes** workflow with KPI cards, avatar pills, and line-item approval, dedicated **Project Management** tab (single & master select-all project deletion), portfolio financial insights, AI strategic reporting. |
+| **`Admin`** / **`SystemAdmin`** | `/Admin/Index` | Full identity and security administration: create users, combined "Edit User & Edit Roles", account deactivation/reactivation, permanent hard delete with audit reason, password reset with forced change on next login, and audit log inspection. *(Project deletion and project management tab are reserved solely for Managers).* |
+| **`Manager`** / **`Management`** | `/Dashboard/Management` | Executive operations: dedicated **Review Quotes** workflow with KPI cards, avatar pills, and line-item approval, exclusive **Project Management** tab (single & master select-all project deletion for current and past projects), portfolio financial insights, AI strategic reporting. |
 | **`Executive`** | `/Dashboard/Executive` | Read-only executive dashboard: macro-level corporate performance, portfolio health, order book values. |
 | **`Office`** | `/Dashboard/Index` | Quantity Surveying & Administration: reviewing client quote requests, generating line-item estimates, issuing quotes, generating 1:1 synchronized invoices upon approval, tracking material usage and expenses. |
 | **`Client`** | `/Dashboard/ClientPortal` | Customer self-service: submitting new quote requests, reviewing proposed quotes, digital signature and acceptance, tracking project progress %, inspecting invoices and payment receipts, live multi-currency conversion. |
@@ -100,7 +100,7 @@ The web platform defines six primary user roles:
 
 ### 3. Dedicated Project Management & Deletion (`ProjectManagementController`)
 - **URL**: `/ProjectManagement`
-- **Access**: Restricted to `Admin`, `SystemAdmin`, `Manager`, and `Management`.
+- **Access**: Strictly restricted to **`Manager`** and **`Management`** roles.
 - **Key Capabilities**:
   - **View Current & Past Projects**: Segregates projects into Current (in progress) and Past (completed, closed, archived, 100% progress).
   - **Master Select-All Checkbox**: Header checkbox selects all currently visible projects.
@@ -135,8 +135,8 @@ The backend API provides 21 REST controllers exposed with JWT Bearer authenticat
 | `/api/v1/auth/login` | POST | Authenticates credentials and returns JWT Bearer token | Anonymous |
 | `/api/v1/auth/change-password` | POST | Enforces mandatory password change | Authenticated |
 | `/api/v1/dashboard/jobs` | GET | Returns all active construction projects | Authenticated |
-| `/api/v1/dashboard/jobs/delete`| POST | Bulk deletion of selected projects with audit logging | Admin, Manager |
-| `/api/v1/dashboard/jobs/{id}` | DELETE | Deletes a single project | Admin, Manager |
+| `/api/v1/dashboard/jobs/delete`| POST | Bulk deletion of selected projects with audit logging | Manager, Management |
+| `/api/v1/dashboard/jobs/{id}` | DELETE | Deletes a single project | Manager, Management |
 | `/api/v1/users/{id}/delete` | POST | Administrative permanent hard delete of a user | Admin, SystemAdmin |
 | `/api/v1/quotes` | GET/POST| Manages quotation requests and line-item estimates | Office, Client, Manager |
 | `/api/v1/invoices` | GET/POST| Manages invoices and payment tracking | Office, Client, Manager |

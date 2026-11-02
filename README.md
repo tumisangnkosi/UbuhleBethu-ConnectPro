@@ -152,8 +152,8 @@ The system enforces strict Role-Based Access Control (RBAC) backed by ASP.NET Co
 
 | Role Name | Description | Key Capabilities |
 | :--- | :--- | :--- |
-| **`Admin`** / **`SystemAdmin`** | System & Security Administrator | Full user management (create, combined Edit User & Roles, deactivate, permanent hard delete with reason), password reset with forced change, full audit log inspection/export, dedicated Project Management tab (delete one or all projects), Swagger endpoint access. |
-| **`Manager`** / **`Management`** | Project & Operational Management | Dedicated Manager Review Quotes workflow (KPI cards, avatar pills, inline line-item breakdown, sign-off), dedicated Project Management tab (delete one or all current/past projects), portfolio finance tracking, AI strategic insights. |
+| **`Admin`** / **`SystemAdmin`** | System & Security Administrator | Full user management (create, combined Edit User & Roles, account deactivation/reactivation, permanent hard delete with audit reason), password reset with forced first-login change, full audit log inspection/export, Swagger endpoint access. *(Project deletion and project lifecycle management are strictly reserved for Managers).* |
+| **`Manager`** / **`Management`** | Project & Operational Management | Exclusive access to dedicated Project Management tab (single & master select-all project deletion for current and past projects), dedicated Manager Review Quotes workflow (KPI cards, avatar pills, inline line-item breakdown, sign-off), portfolio finance tracking, AI strategic insights. |
 | **`Executive`** | Executive Leadership | Read-only executive dashboard access, company-wide revenue & progress KPIs, portfolio risk assessments. |
 | **`Office`** | Quantity Surveyor / Office Administrator | Quotation queue processing, AI drafting of estimates, quotation approval & issuing, 1:1 synchronized invoice generation, material tracking, and job updates. |
 | **`Client`** | External Customer / Property Owner | Client portal access, quote request submission, digital quote sign-off/acceptance, invoice inspection, payment receipt downloads, live ZAR/USD/EUR currency conversions. |
@@ -172,7 +172,7 @@ The system enforces strict Role-Based Access Control (RBAC) backed by ASP.NET Co
 5. **Invoice Synchronization**: Upon approval and signature, an official invoice is generated whose **amount strictly matches the approved quotation** (1:1 financial integrity).
 
 ### 2. Project Management & Cascade Deletion
-- **Dedicated Tab (`/ProjectManagement`)**: Accessible strictly to `Admin`, `SystemAdmin`, `Manager`, and `Management`.
+- **Dedicated Tab (`/ProjectManagement`)**: Accessible strictly to **`Manager`** and **`Management`** roles. (Administrators manage user identity, security, and audit logs; project lifecycle and deletion authority is strictly held by Operations Management).
 - **Status Segmentation**: Filter between **All**, **Current**, and **Past** projects (based on completion status or 100% progress).
 - **Master Select-All & Bulk Delete**: Select all visible projects with one click or choose individual items; a prominent "Delete Selected (N)" action activates.
 - **Single-Item Delete**: Dedicated row-level delete buttons with instant confirmation modals.
