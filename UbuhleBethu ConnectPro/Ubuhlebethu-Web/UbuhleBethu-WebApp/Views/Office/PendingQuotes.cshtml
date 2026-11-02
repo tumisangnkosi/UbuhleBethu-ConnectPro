@@ -61,13 +61,21 @@
                         {
                             <span class="badge badge-submitted">@quote.Status</span>
                         }
-                        else if (quote.Status == "Reviewed")
+                        else if (quote.Status == "Under Review")
                         {
-                            <span class="badge badge-info">@quote.Status</span>
+                            <span class="badge badge-warning">@quote.Status</span>
                         }
-                        else if (quote.Status == "Invoiced")
+                        else if (quote.Status == "ManagerApproved")
+                        {
+                            <span class="badge badge-info">Signed Off</span>
+                        }
+                        else if (quote.Status == "Approved" || quote.Status == "Invoiced")
                         {
                             <span class="badge badge-success">@quote.Status</span>
+                        }
+                        else if (quote.Status == "Rejected")
+                        {
+                            <span class="badge badge-danger">@quote.Status</span>
                         }
                         else
                         {
@@ -76,10 +84,11 @@
                     </td>
                     <td>
                         <a href="/Office/PreviewQuote/@quote.Id" class="btn btn-action-blue btn-sm">Review</a>
-                        @if (quote.Status == "Reviewed")
+                        @if (quote.Status == "ManagerApproved")
                         {
                             <form method="post" action="/Office/SendInvoice/@quote.Id" style="display:inline;">
-                                <button type="submit" class="btn btn-action-green btn-sm">Generate Invoice</button>
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-action-green btn-sm" title="Generate invoice for approved quote (R @quote.EstimatedBudget.ToString("N2"))">Generate Invoice</button>
                             </form>
                         }
                     </td>

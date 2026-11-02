@@ -4,9 +4,9 @@
     ViewData["Title"] = $"Invoice #{Model.Id}";
     
     decimal vatRate = 0.15m;
-    decimal subtotal = Model.Amount;
-    decimal vat = Math.Round(subtotal * vatRate, 2);
-    decimal total = subtotal + vat;
+    decimal total = Model.Amount;
+    decimal subtotal = Math.Round(total / (1m + vatRate), 2);
+    decimal vat = total - subtotal;
 }
 
 <!-- Actions bar -->

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,6 +9,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers
 {
     [ApiController]
     [Route("api/manager")]
+    [Route("api/v1/manager")]
     [Authorize]
     public class ManagerApiController : ControllerBase
     {

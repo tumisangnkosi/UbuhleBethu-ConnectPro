@@ -72,13 +72,31 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
             await NotifyAllAsync("manager", $"Quotation {quote.Reference} has been sent by {senderUsername} for your review.", quote.Reference ?? "");
         }
 
-        // 2. Manager accepts quotation
+        // 2. Manager accepts quotation (signs off)
         public async Task ManagerApproveQuoteAsync(Guid quoteId, string managerUsername)
         {
             var quote = await _quoteRepo.GetByIdAsync(quoteId);
             if (quote == null) throw new KeyNotFoundException("Quote not found");
 
             quote.Status = "ManagerApproved";
+
+            // Prepare or update invoice so invoice amount is the same as the approved quotation
+            if (quote.InvoiceId.HasValue)
+            {
+                var existingInvoice = await _invoiceRepo.GetByIdAsync(quote.InvoiceId.Value);
+                if (existingInvoice != null)
+                {
+                    existingInvoice.Amount = quote.EstimatedBudget;
+                }
+            }
+            else
+            {
+                var invoice = _invoiceFactory.CreateFromQuote(quote);
+                invoice.Amount = quote.EstimatedBudget;
+                await _invoiceRepo.AddAsync(invoice);
+                quote.InvoiceId = invoice.Id;
+            }
+
             await _quoteRepo.SaveChangesAsync();
 
             await NotifyAllAsync("office", $"Quotation {quote.Reference} was accepted by {managerUsername}. Ready for final feedback and invoice.", quote.Reference ?? "");
@@ -112,9 +130,30 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
 
                 quote.Status = "Approved";
 
-                var invoice = _invoiceFactory.CreateFromQuote(quote);
-                await _invoiceRepo.AddAsync(invoice);
-                quote.InvoiceId = invoice.Id;
+                Invoice invoice;
+                if (quote.InvoiceId.HasValue)
+                {
+                    var existingInvoice = await _invoiceRepo.GetByIdAsync(quote.InvoiceId.Value);
+                    if (existingInvoice != null)
+                    {
+                        existingInvoice.Amount = quote.EstimatedBudget;
+                        invoice = existingInvoice;
+                    }
+                    else
+                    {
+                        invoice = _invoiceFactory.CreateFromQuote(quote);
+                        invoice.Amount = quote.EstimatedBudget;
+                        await _invoiceRepo.AddAsync(invoice);
+                        quote.InvoiceId = invoice.Id;
+                    }
+                }
+                else
+                {
+                    invoice = _invoiceFactory.CreateFromQuote(quote);
+                    invoice.Amount = quote.EstimatedBudget;
+                    await _invoiceRepo.AddAsync(invoice);
+                    quote.InvoiceId = invoice.Id;
+                }
 
                 var project = new Project
                 {
@@ -128,7 +167,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
                     ClientUserName = quote.CreatedBy ?? "Unknown",
                     QuoteReference = quote.Reference ?? "",
                     EstimatedCost = quote.EstimatedBudget,
-                    InvoicedToDate = 0,
+                    InvoicedToDate = quote.EstimatedBudget,
                     VariancePercent = 0,
                     Location = quote.SiteLocation ?? "Gauteng",
                     ProjectType = quote.ProjectType ?? "General Construction"
@@ -161,7 +200,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
                 var quote = await _quoteRepo.GetByIdAsync(quoteId);
                 if (quote == null) throw new KeyNotFoundException("Quote not found");
 
-                if (quote.Status != "Invoiced" && quote.Status != "Approved")
+                if (quote.Status != "Invoiced" && quote.Status != "Approved" && quote.Status != "ManagerApproved")
                 {
                     throw new InvalidOperationException("Quote must be invoiced or approved before payment.");
                 }
@@ -176,25 +215,41 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
                     throw new InvalidOperationException("Already marked as paid.");
                 }
 
-                var invoice = quote.InvoiceId.HasValue
-                    ? await _invoiceRepo.GetByIdAsync(quote.InvoiceId.Value)
-                    : _invoiceFactory.CreateFromQuote(quote);
-
-                if (invoice != null)
+                Invoice invoice;
+                if (quote.InvoiceId.HasValue)
                 {
-                    invoice.IsPaid = true;
-                    if (!quote.InvoiceId.HasValue) await _invoiceRepo.AddAsync(invoice);
+                    var existingInvoice = await _invoiceRepo.GetByIdAsync(quote.InvoiceId.Value);
+                    if (existingInvoice != null)
+                    {
+                        invoice = existingInvoice;
+                    }
+                    else
+                    {
+                        invoice = _invoiceFactory.CreateFromQuote(quote);
+                        await _invoiceRepo.AddAsync(invoice);
+                        quote.InvoiceId = invoice.Id;
+                    }
+                }
+                else
+                {
+                    invoice = _invoiceFactory.CreateFromQuote(quote);
+                    await _invoiceRepo.AddAsync(invoice);
+                    quote.InvoiceId = invoice.Id;
                 }
 
+                invoice.Amount = quote.EstimatedBudget;
+                invoice.PaidAmount = invoice.Amount;
+                invoice.IsPaid = true;
+                invoice.Status = InvoiceStatus.Paid;
+
                 quote.IsPaid = true;
-                if (invoice != null) quote.InvoiceId = invoice.Id;
                 quote.Status = "Paid";
 
                 await _quoteRepo.SaveChangesAsync();
                 await NotifyAllAsync(quote.CreatedBy ?? "", $"Payment received for {quote.Reference}.", quote.Reference ?? "");
 
                 await tx.CommitAsync();
-                return invoice!;
+                return invoice;
             }
             catch
             {

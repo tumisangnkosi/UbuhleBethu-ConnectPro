@@ -59,6 +59,12 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 return Forbid();
             }
 
+            if (quote.EstimatedBudget > 0 && invoice.Amount != quote.EstimatedBudget)
+            {
+                invoice.Amount = quote.EstimatedBudget;
+                await _dbContext.SaveChangesAsync();
+            }
+
             return Ok(new InvoiceDto
             {
                 Id = invoice.Id,
@@ -93,6 +99,12 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 return Forbid();
             }
 
+            if (quote.EstimatedBudget > 0 && invoice.Amount != quote.EstimatedBudget)
+            {
+                invoice.Amount = quote.EstimatedBudget;
+                await _dbContext.SaveChangesAsync();
+            }
+
             byte[] pdfBytes = GenerateNativeInvoicePdf(invoice, quote);
             string fileName = $"TaxInvoice_{(quote.Reference ?? invoice.Id.ToString().Substring(0, 8))}.pdf";
 
@@ -116,6 +128,12 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             if (!isStaff && !isOwner)
             {
                 return Forbid();
+            }
+
+            if (quote.EstimatedBudget > 0 && invoice.Amount != quote.EstimatedBudget)
+            {
+                invoice.Amount = quote.EstimatedBudget;
+                await _dbContext.SaveChangesAsync();
             }
 
             var html = RenderInvoiceHtml(invoice, quote);

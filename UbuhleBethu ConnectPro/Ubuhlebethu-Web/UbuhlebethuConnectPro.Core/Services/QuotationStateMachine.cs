@@ -10,8 +10,10 @@ namespace UbuhlebethuConnectPro.Core.Services
             { "Draft", QuotationState.Draft },
             { "Submitted", QuotationState.Submitted },
             { "UnderReview", QuotationState.UnderReview },
+            { "Under Review", QuotationState.UnderReview },
             { "Reviewed", QuotationState.UnderReview }, // Map "Reviewed" to "UnderReview"
             { "InternallyApproved", QuotationState.InternallyApproved },
+            { "ManagerApproved", QuotationState.InternallyApproved },
             { "Approved", QuotationState.Approved },
             { "Invoiced", QuotationState.Invoiced },
             { "Paid", QuotationState.Closed }, // Map "Paid" to "Closed"

@@ -118,14 +118,66 @@
                         @TempData["SuccessMessage"]
                     </div>
                 }
+                @if (TempData["ErrorMessage"] != null)
+                {
+                    <div class="alert alert-danger" style="margin-bottom: 16px;">
+                        @TempData["ErrorMessage"]
+                    </div>
+                }
                 
-                <form method="post" action="/Office/ApproveQuote/@Model.Id" style="margin-bottom: 12px;">
-                    <button type="submit" class="btn btn-action-green" style="width: 100%;">Approve & Create Project</button>
-                </form>
-                
-                <form method="post" action="/Office/SendInvoice/@Model.Id">
-                    <button type="submit" class="btn btn-action-blue" style="width: 100%;">Generate & Send Invoice</button>
-                </form>
+                @if (Model.Status == "Draft" || Model.Status == "Submitted" || Model.Status == "Reviewed")
+                {
+                    <p style="font-size: 0.85rem; color: #666; margin-bottom: 12px;">
+                        Review estimate of <strong>@(Model.EstimatedBudget > 0 ? $"R {Model.EstimatedBudget:N2}" : "TBD")</strong> and submit to Manager for sign-off:
+                    </p>
+                    <form method="post" action="/Office/SendToManager/@Model.Id" style="margin-bottom: 12px;">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="estimatedBudget" value="@Model.EstimatedBudget" />
+                        <button type="submit" class="btn btn-warning" style="width: 100%;">Send to Manager for Sign-Off</button>
+                    </form>
+                }
+                else if (Model.Status == "Under Review")
+                {
+                    <div class="alert alert-warning" style="font-size: 0.85rem; margin-bottom: 0;">
+                        <strong>Pending Sign-Off:</strong> Currently under review by Management. Invoices can only be generated once signed off.
+                    </div>
+                }
+                else if (Model.Status == "ManagerApproved")
+                {
+                    <div class="alert alert-success" style="font-size: 0.85rem; margin-bottom: 12px;">
+                        <strong>Manager Signed Off:</strong> Management approved estimate of <strong>R @Model.EstimatedBudget.ToString("N2")</strong>.
+                    </div>
+                    <form method="post" action="/Office/SendInvoice/@Model.Id" style="margin-bottom: 12px;">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-action-green" style="width: 100%;">Generate & Send Invoice (R @Model.EstimatedBudget.ToString("N2"))</button>
+                    </form>
+                    <form method="post" action="/Office/ApproveQuote/@Model.Id">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-action-blue" style="width: 100%;">Approve & Create Project</button>
+                    </form>
+                }
+                else if (Model.Status == "Approved" || Model.Status == "Invoiced")
+                {
+                    <div class="alert alert-success" style="font-size: 0.85rem; margin-bottom: 12px;">
+                        <strong>Approved & Invoiced:</strong> Invoice amount matches approved estimate of <strong>R @Model.EstimatedBudget.ToString("N2")</strong>.
+                    </div>
+                    @if (Model.InvoiceId.HasValue)
+                    {
+                        <a href="/Invoice/Preview/@Model.InvoiceId" target="_blank" class="btn btn-secondary" style="width: 100%; margin-bottom: 8px; text-align: center; display: block;">Preview Invoice</a>
+                        <a href="/Invoice/Download/@Model.InvoiceId" class="btn btn-primary" style="width: 100%; text-align: center; display: block;">Download Invoice</a>
+                    }
+                }
+                else if (Model.Status == "Rejected")
+                {
+                    <div class="alert alert-danger" style="font-size: 0.85rem; margin-bottom: 12px;">
+                        <strong>Manager Declined:</strong> Revise scope and estimate to resubmit.
+                    </div>
+                    <form method="post" action="/Office/SendToManager/@Model.Id">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="estimatedBudget" value="@Model.EstimatedBudget" />
+                        <button type="submit" class="btn btn-outline-warning" style="width: 100%;">Resubmit to Manager</button>
+                    </form>
+                }
             </div>
         </div>
     </div>

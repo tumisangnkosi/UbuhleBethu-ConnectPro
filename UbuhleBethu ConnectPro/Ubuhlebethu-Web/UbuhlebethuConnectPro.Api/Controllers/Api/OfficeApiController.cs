@@ -225,6 +225,15 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 return Forbid();
             }
 
+            // Invoices can only be generated once the quotation has been signed off by management
+            if (quote.Status != "ManagerApproved" && quote.Status != "Approved" && quote.Status != "Invoiced")
+            {
+                return BadRequest("Invoices can only be generated once the quotation has been signed off by management.");
+            }
+
+            var username = User.Identity?.Name ?? "office";
+            await _quoteService.QsFinalizeAndSendFeedbackAsync(id, "Invoice generated and sent to client.", username);
+
             return Ok("Invoice generated and sent to client.");
         }
     }
