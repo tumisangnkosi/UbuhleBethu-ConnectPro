@@ -18,7 +18,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         public string ItemDescription { get; set; } = string.Empty;
         public double Amount { get; set; }
         public string Status { get; set; } = "APPROVED";
-        public Guid? ProjectId { get; set; }
+        public string? ProjectId { get; set; }
     }
 
     [ApiController]
@@ -35,12 +35,12 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         }
 
         [HttpGet("")]
-        public async Task<IActionResult> GetExpenses([FromQuery] Guid? projectId)
+        public async Task<IActionResult> GetExpenses([FromQuery] string? projectId = null)
         {
             var query = _db.ExpenseRecords.AsQueryable();
-            if (projectId.HasValue)
+            if (!string.IsNullOrWhiteSpace(projectId) && Guid.TryParse(projectId, out var parsedProjGuid))
             {
-                query = query.Where(e => e.ProjectId == projectId.Value);
+                query = query.Where(e => e.ProjectId == parsedProjGuid);
             }
 
             var list = await query.OrderByDescending(e => e.CreatedAt).ToListAsync();
@@ -51,7 +51,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 ItemDescription = e.ItemDescription,
                 Amount = (double)e.Amount,
                 Status = e.Status,
-                ProjectId = e.ProjectId
+                ProjectId = e.ProjectId.ToString()
             }));
         }
 
@@ -81,6 +81,12 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 });
             }
 
+            Guid projGuid = Guid.Empty;
+            if (!string.IsNullOrWhiteSpace(dto.ProjectId))
+            {
+                Guid.TryParse(dto.ProjectId, out projGuid);
+            }
+
             var existing = await _db.ExpenseRecords
                 .AsNoTracking()
                 .FirstOrDefaultAsync(e => e.Id == expenseId);
@@ -89,7 +95,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             {
                 if (existing.ItemDescription != dto.ItemDescription ||
                     existing.Amount != (decimal)dto.Amount ||
-                    existing.ProjectId != (dto.ProjectId ?? Guid.Empty))
+                    existing.ProjectId != projGuid)
                 {
                     return Conflict(new
                     {
@@ -104,7 +110,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                     ItemDescription = existing.ItemDescription,
                     Amount = (double)existing.Amount,
                     Status = existing.Status,
-                    ProjectId = existing.ProjectId
+                    ProjectId = existing.ProjectId.ToString()
                 });
             }
 
@@ -116,12 +122,10 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                     : dto.ManagerName,
                 ItemDescription = dto.ItemDescription,
                 Amount = (decimal)dto.Amount,
-
-Status = string.IsNullOrWhiteSpace(dto.Status)
-    ? "APPROVED"
-    : dto.Status,
-                ProjectId = dto.ProjectId ?? Guid.Empty,
-
+                Status = string.IsNullOrWhiteSpace(dto.Status)
+                    ? "APPROVED"
+                    : dto.Status,
+                ProjectId = projGuid,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -136,7 +140,7 @@ Status = string.IsNullOrWhiteSpace(dto.Status)
                 ItemDescription = exp.ItemDescription,
                 Amount = (double)exp.Amount,
                 Status = exp.Status,
-                ProjectId = exp.ProjectId
+                ProjectId = exp.ProjectId.ToString()
             });
         }
 
@@ -159,7 +163,7 @@ Status = string.IsNullOrWhiteSpace(dto.Status)
                 ItemDescription = exp.ItemDescription,
                 Amount = (double)exp.Amount,
                 Status = exp.Status,
-                ProjectId = exp.ProjectId
+                ProjectId = exp.ProjectId.ToString()
             });
         }
     }

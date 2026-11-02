@@ -72,6 +72,11 @@ namespace UbuhlebethuConnectPro.WebApp.Data
                 b.HasIndex(e => e.IsDeleted);
             });
 
+            builder.Entity<ExpenseRecord>(b => {
+                b.HasKey(e => e.Id);
+                b.Property(e => e.ProjectId).HasColumnType("uuid");
+            });
+
             builder.Entity<SiteReport>(b => {
                 b.HasQueryFilter(e => !e.IsDeleted);
                 b.HasIndex(e => e.IsDeleted);
@@ -99,6 +104,3 @@ namespace UbuhlebethuConnectPro.WebApp.Data
         }
     }
 }
-
-
-
