@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit
  * Singleton Retrofit holder. Base URL comes from BuildConfig so builds point at
  * the web-hosted Render API server (https://connectproapi.onrender.com/).
  */
+data class SyncAccountTag(val userId: String)
 object ApiClient {
 
     @Volatile private var retrofit: Retrofit? = null
@@ -45,46 +46,115 @@ object ApiClient {
             }
 
 
+
             val authInterceptor = Interceptor { chain ->
-                val token = TokenStore.getToken(context)
-                val request = if (!token.isNullOrBlank()) {
-                    chain.request().newBuilder()
-                        .header("Authorization", "Bearer $token")
-                        .build()
-                } else {
-                    chain.request()
+                val ctx = context.applicationContext
+
+                val token = TokenStore.getToken(ctx)
+                val currentUserId = TokenStore.getUserId(ctx)
+
+                val expectedUserId =
+                    chain.request().header("X-Sync-User-Id")
+
+                if (!expectedUserId.isNullOrBlank() &&
+                    (expectedUserId != currentUserId || token.isNullOrBlank())
+                ) {
+                    throw java.io.IOException(
+                        "Synchronization cancelled: account changed"
+                    )
                 }
-                chain.proceed(request)
+
+                val requestBuilder = chain.request().newBuilder()
+                    .removeHeader("X-Sync-User-Id")
+
+                if (!token.isNullOrBlank()) {
+                    requestBuilder.header(
+                        "Authorization",
+                        "Bearer $token"
+                    )
+                }
+                if (!expectedUserId.isNullOrBlank()) {
+                    requestBuilder.tag(
+                        SyncAccountTag::class.java,
+                        SyncAccountTag(expectedUserId)
+                    )
+                }
+
+                chain.proceed(requestBuilder.build())
             }
 
-            // Authenticator to handle 401 Unauthorized responses and refresh tokens
+
+
+// Authenticator to handle 401 Unauthorized responses and refresh tokens
             val tokenAuthenticator = Authenticator { _, response ->
-                // Avoid infinite refresh loops: if request was already retried or was to auth endpoints, bail out
+
+                // Check whether this request belongs to the active account.
+                val expectedUserId =
+                    response.request.tag(SyncAccountTag::class.java)?.userId
+
+                if (expectedUserId != null &&
+                    TokenStore.getUserId(context) != expectedUserId
+                ) {
+                    // Do not refresh using another account's credentials.
+                    return@Authenticator null
+                }
+
+                // Avoid infinite refresh loops or refreshing auth endpoints.
                 val path = response.request.url.encodedPath
+
                 if (path.contains("/auth/login") || path.contains("/auth/refresh")) {
                     return@Authenticator null
                 }
+
                 if (responseCount(response) >= 2) {
                     return@Authenticator null
                 }
 
+
                 synchronized(refreshLock) {
                     val currentToken = TokenStore.getToken(context)
                     val currentRefreshToken = TokenStore.getRefreshToken(context)
+
+                    if (expectedUserId != null &&
+                        TokenStore.getUserId(context) != expectedUserId
+                    ) {
+                        return@Authenticator null
+                    }
 
                     if (currentRefreshToken.isNullOrBlank() || currentToken.isNullOrBlank()) {
                         TokenStore.clearTokens(context)
                         return@Authenticator null
                     }
 
-                    // Check if another concurrent thread already refreshed the token
-                    val requestAuthHeader = response.request.header("Authorization")
-                    if (requestAuthHeader != null && requestAuthHeader != "Bearer $currentToken") {
-                        // Token was already refreshed by another call, retry with new token
+
+                    // Check whether another request refreshed the token.
+                    val requestAuthHeader =
+                        response.request.header("Authorization")
+
+                    if (requestAuthHeader != null &&
+                        requestAuthHeader != "Bearer $currentToken"
+                    ) {
+                        val originalToken =
+                            requestAuthHeader.removePrefix("Bearer ")
+
+                        val originalUserId =
+                            TokenStore.getUserIdFromToken(originalToken)
+
+                        val currentUserId =
+                            TokenStore.getUserId(context)
+
+                        // Never substitute another user's credentials.
+                        if (originalUserId.isNullOrBlank() ||
+                            originalUserId != currentUserId
+                        ) {
+                            return@Authenticator null
+                        }
+
                         return@Authenticator response.request.newBuilder()
                             .header("Authorization", "Bearer $currentToken")
                             .build()
                     }
+
 
                     // Perform synchronous refresh call directly via raw HTTP to prevent re-entrant interceptors
                     val refreshPayload = Gson().toJson(RefreshRequest(token = currentToken, refreshToken = currentRefreshToken))

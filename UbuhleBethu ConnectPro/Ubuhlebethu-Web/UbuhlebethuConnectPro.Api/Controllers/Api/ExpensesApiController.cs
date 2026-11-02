@@ -57,21 +57,76 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             }));
         }
 
+
         [HttpPost("")]
-        public async Task<IActionResult> CreateExpense([FromBody] ExpenseDto dto)
+        public async Task<IActionResult> CreateExpense(
+            [FromBody] ExpenseDto dto)
         {
+            if (dto == null ||
+                !Guid.TryParse(dto.Id, out var expenseId) ||
+                expenseId == Guid.Empty)
+            {
+                return BadRequest(new
+                {
+                    error = "A valid expense ID is required."
+                });
+            }
+
+            if (string.IsNullOrWhiteSpace(dto.ItemDescription) ||
+                double.IsNaN(dto.Amount) ||
+                double.IsInfinity(dto.Amount) ||
+                dto.Amount <= 0)
+            {
+                return BadRequest(new
+                {
+                    error = "A valid description and amount are required."
+                });
+            }
+
+            var existing = await _db.ExpenseRecords
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.Id == expenseId);
+
+            if (existing != null)
+            {
+                if (existing.ItemDescription != dto.ItemDescription ||
+                    existing.Amount != (decimal)dto.Amount ||
+                    existing.ProjectId != (dto.ProjectId ?? ""))
+                {
+                    return Conflict(new
+                    {
+                        error = "Expense ID belongs to a different record."
+                    });
+                }
+
+                return Ok(new ExpenseDto
+                {
+                    Id = existing.Id.ToString(),
+                    ManagerName = existing.ManagerName,
+                    ItemDescription = existing.ItemDescription,
+                    Amount = (double)existing.Amount,
+                    Status = existing.Status,
+                    ProjectId = existing.ProjectId
+                });
+            }
+
             var exp = new ExpenseRecord
             {
-                Id = Guid.TryParse(dto.Id, out var parsedId) ? parsedId : Guid.NewGuid(),
-                ManagerName = string.IsNullOrWhiteSpace(dto.ManagerName) ? "Site Manager" : dto.ManagerName,
+                Id = expenseId,
+                ManagerName = string.IsNullOrWhiteSpace(dto.ManagerName)
+                    ? "Site Manager"
+                    : dto.ManagerName,
                 ItemDescription = dto.ItemDescription,
                 Amount = (decimal)dto.Amount,
-                Status = string.IsNullOrWhiteSpace(dto.Status) ? "APPROVED" : dto.Status,
+                Status = string.IsNullOrWhiteSpace(dto.Status)
+                    ? "APPROVED"
+                    : dto.Status,
                 ProjectId = dto.ProjectId ?? "",
                 CreatedAt = DateTime.UtcNow
             };
 
             _db.ExpenseRecords.Add(exp);
+
             await _db.SaveChangesAsync();
 
             return Ok(new ExpenseDto
@@ -84,6 +139,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 ProjectId = exp.ProjectId
             });
         }
+
 
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateExpense(string id, [FromBody] ExpenseDto dto)

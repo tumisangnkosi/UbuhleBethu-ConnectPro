@@ -66,6 +66,7 @@ namespace UbuhlebethuConnectPro.WebApp.Data
             });
 
             builder.Entity<Project>(b => {
+                b.HasKey(e => e.Id);
                 b.HasQueryFilter(e => !e.IsDeleted);
                 b.HasIndex(e => e.IsDeleted);
             });

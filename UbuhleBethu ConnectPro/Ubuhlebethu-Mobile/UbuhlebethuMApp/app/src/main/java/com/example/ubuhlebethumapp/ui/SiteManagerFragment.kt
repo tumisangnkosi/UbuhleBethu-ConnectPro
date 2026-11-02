@@ -3,6 +3,7 @@ package com.example.ubuhlebethumapp.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.DatePickerDialog
+import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.net.Uri
@@ -24,6 +25,12 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.example.ubuhlebethumapp.MainActivity
 import com.example.ubuhlebethumapp.R
 import com.example.ubuhlebethumapp.db.AppDatabase
@@ -36,7 +43,8 @@ import com.example.ubuhlebethumapp.model.AttendanceRecord
 import com.example.ubuhlebethumapp.model.ExpenseItem
 import com.example.ubuhlebethumapp.model.ProjectDto
 import com.example.ubuhlebethumapp.network.ApiClient
-import com.example.ubuhlebethumapp.network.UserDto
+import com.example.ubuhlebethumapp.network.TokenStore
+import com.example.ubuhlebethumapp.worker.SyncWorker
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.material.textfield.TextInputEditText
@@ -44,11 +52,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.MultipartBody
-import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.asRequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
@@ -56,15 +59,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
-import com.example.ubuhlebethumapp.network.TokenStore
-import android.content.Context
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.workDataOf
-import com.example.ubuhlebethumapp.worker.SyncWorker
 
 @SuppressLint("SetTextI18n")
 class SiteManagerFragment : Fragment(), RefreshableData {
@@ -856,36 +850,46 @@ class SiteManagerFragment : Fragment(), RefreshableData {
         }
     }
 
+
     private fun submitSiteReport(
         projectId: String?,
         etDescription: TextInputEditText,
         etProgress: TextInputEditText,
         btnSubmit: Button
     ) {
-        if (projectId.isNullOrEmpty()) {
-            Toast.makeText(requireContext(), "Please select an active project card first", Toast.LENGTH_SHORT).show()
+        val ctx = requireContext().applicationContext
+
+        if (projectId.isNullOrBlank()) {
+            Toast.makeText(
+                ctx,
+                "Please select an active project first",
+                Toast.LENGTH_SHORT
+            ).show()
             return
         }
 
-        val description  = etDescription.text.toString().trim()
-        val progressText = etProgress.text.toString().trim()
+        val description = etDescription.text.toString().trim()
+        val progress = etProgress.text.toString().trim().toIntOrNull()
 
-        if (description.isEmpty()) {
-            Toast.makeText(requireContext(), "Enter a description", Toast.LENGTH_SHORT).show()
+        if (description.isBlank()) {
+            Toast.makeText(ctx, "Enter a description", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val progress = progressText.toIntOrNull()
         if (progress == null || progress !in 0..100) {
-            Toast.makeText(requireContext(), "Progress must be between 0 and 100", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                ctx,
+                "Progress must be between 0 and 100",
+                Toast.LENGTH_SHORT
+            ).show()
             return
         }
 
-        val userId = TokenStore.getUserId(requireContext())
+        val userId = TokenStore.getUserId(ctx)
 
         if (userId.isNullOrBlank()) {
             Toast.makeText(
-                requireContext(),
+                ctx,
                 "Please sign in again before saving a report",
                 Toast.LENGTH_SHORT
             ).show()
@@ -900,81 +904,79 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             photoPath = currentPhotoPath,
             latitude = currentLocation?.latitude,
             longitude = currentLocation?.longitude,
+            status = "PENDING_SYNC",
             ownerUserId = userId
         )
 
         btnSubmit.isEnabled = false
-        val capturedPhotoPath = currentPhotoPath
-        val capturedLocation = currentLocation
 
-        lifecycleScope.launch(Dispatchers.IO) {
-            val ctx = context ?: return@launch
-            val db = AppDatabase.getDatabase(ctx)
-
-            db.appDao().insertSiteReport(reportEntity)
-            val syncItem = SyncQueueEntity(
-                entityType = "SITE_REPORT",
-                entityId = reportEntity.id,
-                operation = "POST",
-                ownerUserId = userId
-            )
-            db.appDao().insertSyncQueueItem(syncItem)
-            enqueueSync(ctx.applicationContext)
-
-            var onlineSuccess = false
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val textPlain = "text/plain".toMediaTypeOrNull()
-                val optionalFields = HashMap<String, RequestBody>()
-                capturedLocation?.latitude?.let {
-                    optionalFields["Latitude"] = it.toString().toRequestBody(textPlain)
-                }
-                capturedLocation?.longitude?.let {
-                    optionalFields["Longitude"] = it.toString().toRequestBody(textPlain)
-                }
+                withContext(Dispatchers.IO) {
+                    val db = AppDatabase.getDatabase(ctx)
 
-                var photoPart: MultipartBody.Part? = null
-                if (!capturedPhotoPath.isNullOrEmpty()) {
-                    val file = File(capturedPhotoPath)
-                    if (file.exists()) {
-                        val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
-                        photoPart = MultipartBody.Part.createFormData("Photo", file.name, requestFile)
-                    }
+                    // Save locally before attempting any upload.
+                    db.appDao().insertSiteReport(reportEntity)
+
+                    db.appDao().insertSyncQueueItem(
+                        SyncQueueEntity(
+                            entityType = "SITE_REPORT",
+                            entityId = reportEntity.id,
+                            operation = "POST",
+                            ownerUserId = userId
+                        )
+                    )
                 }
 
-                ApiClient.siteReportService(ctx).submitSiteReport(
-                    projectId = reportEntity.projectId.toRequestBody(textPlain),
-                    description = reportEntity.description.toRequestBody(textPlain),
-                    progressPercent = reportEntity.progressPercent.toString().toRequestBody(textPlain),
-                    optionalFields = optionalFields,
-                    photo = photoPart,
-                    clientReportId = reportEntity.id.toRequestBody(textPlain)
-                )
-
-                db.appDao().insertSiteReport(reportEntity.copy(status = "SYNCED"))
-                db.appDao().deleteSyncQueueItemByEntityId(reportEntity.id)
-                onlineSuccess = true
-            } catch (_: Exception) {}
-
-            withContext(Dispatchers.Main) {
-                if (!isAdded) return@withContext
-                btnSubmit.isEnabled = true
-                if (onlineSuccess) {
-                    Toast.makeText(ctx, "✅ Site report submitted successfully!", Toast.LENGTH_SHORT).show()
+                // Only schedule while the original account
+                // is still the active account.
+                if (TokenStore.getUserId(ctx) == userId) {
+                    enqueueSync(ctx)
                 } else {
-                    Toast.makeText(ctx, "📡 Saved offline. Will sync automatically.", Toast.LENGTH_LONG).show()
+                    android.util.Log.w(
+                        "OFFLINE_SYNC",
+                        "Account changed; report retained locally"
+                    )
                 }
+
+                if (!isAdded) return@launch
+
+                Toast.makeText(
+                    ctx,
+                    "Site report saved locally. Sync scheduled when eligible.",
+                    Toast.LENGTH_LONG
+                ).show()
+
                 etDescription.setText("")
                 etProgress.setText("")
                 currentPhotoPath = null
                 photoUri = null
                 currentLocation = null
 
-                if (onlineSuccess) {
-                    loadActiveProjects(tvProjectLoadStatus)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) {
+                    throw e
                 }
+
+                android.util.Log.e(
+                    "OFFLINE_SYNC",
+                    "Failed to save Site Manager report",
+                    e
+                )
+
+                if (isAdded) {
+                    Toast.makeText(
+                        ctx,
+                        "Could not save the report. Please try again.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } finally {
+                btnSubmit.isEnabled = true
             }
         }
     }
+
 
     private fun enqueueSync(
         ctx: Context = requireContext().applicationContext
