@@ -61,6 +61,15 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import com.example.ubuhlebethumapp.network.TokenStore
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import com.example.ubuhlebethumapp.worker.SyncWorker
 import android.widget.ImageButton
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
@@ -101,7 +110,11 @@ class SiteManagerFragment : Fragment(), RefreshableData {
         SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
     private var allExpensesList = mutableListOf<ExpenseItem>()
 
-<<<<<<< Updated upstream
+    // AI chat state
+    private val aiChatHistory = mutableListOf<ConversationMessage>()
+    private lateinit var aiChatAdapter: AiChatAdapter
+    private lateinit var rvAiChat: RecyclerView
+
     private val takePictureLauncher =
         registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
             if (success) {
@@ -112,19 +125,6 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                 photoUri = null
                 Toast.makeText(requireContext(), "Photo capture failed", Toast.LENGTH_SHORT).show()
             }
-=======
-    // AI chat state
-    private val aiChatHistory = mutableListOf<ConversationMessage>()
-    private lateinit var aiChatAdapter: AiChatAdapter
-    private lateinit var rvAiChat: RecyclerView
-    private val takePictureLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        if (success) {
-            Toast.makeText(requireContext(), "Photo captured successfully", Toast.LENGTH_SHORT).show()
-        } else {
-            currentPhotoPath = null
-            photoUri = null
-            Toast.makeText(requireContext(), "Photo capture failed", Toast.LENGTH_SHORT).show()
->>>>>>> Stashed changes
         }
 
     private val locationPermissionLauncher =
@@ -820,7 +820,6 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             }
         }
 
-<<<<<<< Updated upstream
         @Throws(IOException::class)
         private fun createImageFile(): File {
             val timeStamp: String =
@@ -863,62 +862,10 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     Toast.makeText(ctx, "GPS Acquired via API", Toast.LENGTH_SHORT).show()
                 } catch (_: Exception) {
                     Toast.makeText(ctx, "Location acquisition failed", Toast.LENGTH_SHORT).show()
-=======
-        // ── AI Chat UI Setup (Site Manager) ────────────────────────────────────────
-        rvAiChat = view.findViewById(R.id.rvAiChatManager)
-        aiChatAdapter = AiChatAdapter(aiChatHistory)
-        rvAiChat.layoutManager = LinearLayoutManager(requireContext()).apply { stackFromEnd = true }
-        rvAiChat.adapter = aiChatAdapter
-
-        val tvTyping = view.findViewById<TextView>(R.id.tvAiTypingManager)
-        val etAiInput = view.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.etAiInputManager)
-        val btnAiSend = view.findViewById<ImageButton>(R.id.btnAiSendManager)
-
-        // Add welcome message
-        if (aiChatHistory.isEmpty()) {
-            aiChatAdapter.addMessage(ConversationMessage("assistant",
-                "Hello! I'm your AI site assistant. Ask me about budgets, expenses, site reports, or project status."))
-            rvAiChat.scrollToPosition(aiChatAdapter.itemCount - 1)
-        }
-
-        fun sendAiMessage(userText: String) {
-            if (userText.isBlank()) return
-            val ctx = context ?: return
-            val userMsg = ConversationMessage("user", userText)
-            aiChatAdapter.addMessage(userMsg)
-            rvAiChat.scrollToPosition(aiChatAdapter.itemCount - 1)
-            etAiInput.setText("")
-            tvTyping.visibility = android.view.View.VISIBLE
-            btnAiSend.isEnabled = false
-
-            lifecycleScope.launch {
-                try {
-                    val request = ConversationRequest(
-                        messages = aiChatHistory.toList(),
-                        projectId = selectedProjectId,
-                        userRole = "SiteManager"
-                    )
-                    val response = ApiClient.aiService(ctx).conversation(request)
-                    withContext(Dispatchers.Main) {
-                        tvTyping.visibility = android.view.View.GONE
-                        aiChatAdapter.addMessage(ConversationMessage("assistant", response.answer))
-                        rvAiChat.scrollToPosition(aiChatAdapter.itemCount - 1)
-                        btnAiSend.isEnabled = true
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        tvTyping.visibility = android.view.View.GONE
-                        aiChatAdapter.addMessage(ConversationMessage("assistant",
-                            "⚠️ AI temporarily unavailable. Please check your connection and try again."))
-                        rvAiChat.scrollToPosition(aiChatAdapter.itemCount - 1)
-                        btnAiSend.isEnabled = true
-                    }
->>>>>>> Stashed changes
                 }
             }
         }
 
-<<<<<<< Updated upstream
         private fun loadActiveProjects(statusLabel: TextView) {
             viewLifecycleOwner.lifecycleScope.launch {
                 val ctx = context ?: return@launch
@@ -926,34 +873,6 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     val projects = withContext(Dispatchers.IO) {
                         ApiClient.siteReportService(ctx).getActiveProjects()
                     }
-=======
-        btnAiSend.setOnClickListener {
-            sendAiMessage(etAiInput.text.toString().trim())
-        }
-
-        etAiInput.setOnEditorActionListener { _, actionId, event ->
-            if (actionId == EditorInfo.IME_ACTION_SEND ||
-                (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)) {
-                sendAiMessage(etAiInput.text.toString().trim())
-                true
-            } else false
-        }
-
-        view.findViewById<Button>(R.id.btnAiQuickBudget).setOnClickListener {
-            sendAiMessage("What is the budget status for the current project?")
-        }
-        view.findViewById<Button>(R.id.btnAiQuickExpenses).setOnClickListener {
-            sendAiMessage("Show me the recent expenses for this project.")
-        }
-        view.findViewById<Button>(R.id.btnAiQuickStatus).setOnClickListener {
-            sendAiMessage("What is the current progress and status of this project?")
-        }
-
-        val etExpenseTitle  = view.findViewById<TextInputEditText>(R.id.etExpenseTitle)
-        val etExpenseAmount = view.findViewById<TextInputEditText>(R.id.etExpenseAmount)
-        val btnCaptureExpense = view.findViewById<Button>(R.id.btnCaptureExpense)
->>>>>>> Stashed changes
-
                     if (!isAdded || view == null) return@launch
                     loadedProjects = projects
                     val projectSpinner = view?.findViewById<Spinner>(R.id.spProjectSelect)
