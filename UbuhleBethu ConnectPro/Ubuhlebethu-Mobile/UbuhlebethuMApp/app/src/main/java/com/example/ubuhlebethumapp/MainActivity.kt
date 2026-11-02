@@ -93,14 +93,33 @@ class MainActivity : BaseActivity() {
     }
 
     /** Clears the JWT + persisted role and returns to log in. Call from any fragment's logout button. */
+
     fun performLogout() {
         NetworkMonitor.stopMonitoring()
+
+        // Identify the account before clearing its session.
+        val userId = TokenStore.getUserId(this)
+
+        // Clear credentials so they cannot be reused.
         TokenStore.clearTokens(this)
-        startActivity(Intent(this, LoginActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        })
+
+        // Cancel pending synchronization for this account.
+        if (!userId.isNullOrBlank()) {
+            androidx.work.WorkManager.getInstance(this)
+                .cancelUniqueWork("sync_$userId")
+        }
+
+        // Return to the login screen.
+        startActivity(
+            Intent(this, LoginActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+        )
+
         finish()
     }
+
 
     override fun onDestroy() {
         super.onDestroy()

@@ -11,6 +11,8 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
 {
     public class SiteReportForm
     {
+        // Optional ID supplied by Android for offline synchronization.
+        public Guid? ClientReportId { get; set; }
         [Required] public Guid ProjectId { get; set; }
         [Required, StringLength(2000)] public string Description { get; set; } = string.Empty;
         [Range(0, 100)] public int ProgressPercent { get; set; }
@@ -68,30 +70,93 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             return Ok(list.Select(r => new { r.Id, r.ProjectId, r.Description, r.ProgressPercent, r.ConstructionStage, r.Status, r.LoggedAt, hasPhoto = r.PhotoPath != null }));
         }
 
+
         [HttpPost("sitereports")]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(6 * 1024 * 1024)]
-        public async Task<IActionResult> Create([FromForm] SiteReportForm form, CancellationToken ct)
+        public async Task<IActionResult> Create(
+            [FromForm] SiteReportForm form,
+            CancellationToken ct)
         {
             try
             {
                 UploadedPhoto? photo = null;
+
                 if (form.Photo != null)
                 {
                     await using var ms = new MemoryStream();
                     await form.Photo.CopyToAsync(ms, ct);
                     ms.Position = 0;
-                    photo = new UploadedPhoto(ms, form.Photo.FileName, form.Photo.Length);
-                    var report = await _service.CreateAsync(new SiteReportSubmission(form.ProjectId, form.Description, form.ProgressPercent, form.Latitude, form.Longitude, form.Stage), User.Identity?.Name ?? string.Empty, photo, ct);
-                    return CreatedAtAction(nameof(Mine), new { id = report.Id }, new { report.Id, report.ConstructionStage, report.Status });
+
+                    photo = new UploadedPhoto(
+                        ms,
+                        form.Photo.FileName,
+                        form.Photo.Length
+                    );
+
+                    var reportWithPhoto = await _service.CreateAsync(
+                        new SiteReportSubmission(
+                            form.ProjectId,
+                            form.Description,
+                            form.ProgressPercent,
+                            form.Latitude,
+                            form.Longitude,
+                            form.Stage
+                        ),
+                        User.Identity?.Name ?? string.Empty,
+                        photo,
+                        ct,
+                        form.ClientReportId
+                    );
+
+                    return CreatedAtAction(
+                        nameof(Mine),
+                        new { id = reportWithPhoto.Id },
+                        new
+                        {
+                            reportWithPhoto.Id,
+                            reportWithPhoto.ConstructionStage,
+                            reportWithPhoto.Status
+                        }
+                    );
                 }
 
-                var created = await _service.CreateAsync(new SiteReportSubmission(form.ProjectId, form.Description, form.ProgressPercent, form.Latitude, form.Longitude, form.Stage), User.Identity?.Name ?? string.Empty, null, ct);
-                return CreatedAtAction(nameof(Mine), new { id = created.Id }, new { created.Id, created.ConstructionStage, created.Status });
+                var report = await _service.CreateAsync(
+                    new SiteReportSubmission(
+                        form.ProjectId,
+                        form.Description,
+                        form.ProgressPercent,
+                        form.Latitude,
+                        form.Longitude,
+                        form.Stage
+                    ),
+                    User.Identity?.Name ?? string.Empty,
+                    null,
+                    ct,
+                    form.ClientReportId
+                );
+
+                return CreatedAtAction(
+                    nameof(Mine),
+                    new { id = report.Id },
+                    new
+                    {
+                        report.Id,
+                        report.ConstructionStage,
+                        report.Status
+                    }
+                );
             }
-            catch (KeyNotFoundException) { return NotFound(new { error = "Project not found." }); }
-            catch (ValidationFailedException ex) { return BadRequest(new { error = ex.Message }); }
+            catch (KeyNotFoundException)
+            {
+                return NotFound(new { error = "Project not found." });
+            }
+            catch (ValidationFailedException ex)
+            {
+                return BadRequest(new { error = ex.Message });
+            }
         }
+
     }
 }
 

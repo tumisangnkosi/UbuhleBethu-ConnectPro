@@ -2,6 +2,8 @@ package com.example.ubuhlebethumapp.db
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Entity(tableName = "material_task")
 data class MaterialTask(
@@ -11,7 +13,8 @@ data class MaterialTask(
     val barcode: String,
     val quantity: Int,
     val isScanned: Boolean = false,
-    val status: String = "PENDING_SYNC" // PENDING_SYNC, SYNCED
+    val status: String = "PENDING_SYNC", // PENDING_SYNC, SYNCED
+    val ownerUserId: String = ""
 )
 
 @Entity(tableName = "site_report")
@@ -23,7 +26,8 @@ data class SiteReportEntity(
     val photoPath: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
-    val status: String = "PENDING_SYNC" // PENDING_SYNC, SYNCED
+    val status: String = "PENDING_SYNC", // PENDING_SYNC, SYNCED
+    val ownerUserId: String = ""
 )
 
 @Entity(tableName = "sync_queue")
@@ -31,7 +35,8 @@ data class SyncQueueEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val entityType: String, // "SITE_REPORT", "MATERIAL_TASK", "EXPENSE"
     val entityId: String,
-    val operation: String // "POST", "PUT"
+    val operation: String, // "POST", "PUT"
+    val ownerUserId: String = ""
 )
 
 @Entity(tableName = "expense")
@@ -42,7 +47,8 @@ data class ExpenseEntity(
     val amount: Double,
     var status: String,
     val projectId: String = "",
-    val syncStatus: String = "PENDING_SYNC"
+    val syncStatus: String = "PENDING_SYNC",
+    val ownerUserId: String = ""
 )
 
 @Entity(tableName = "assigned_task")
@@ -55,7 +61,8 @@ data class AssignedTaskEntity(
     val photoPath: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
-    val syncStatus: String = "PENDING_SYNC"
+    val syncStatus: String = "PENDING_SYNC",
+    val ownerUserId: String = ""
 )
 
 @Dao
@@ -109,6 +116,61 @@ interface AppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAssignedTasks(tasks: List<AssignedTaskEntity>)
 
+
+    // ==========================================
+    // ACCOUNT-SPECIFIC OFFLINE SYNC QUERIES
+    // ==========================================
+
+    // Site reports belonging to the logged-in user
+    @Query("""
+        SELECT * FROM site_report
+        WHERE status = 'PENDING_SYNC'
+        AND ownerUserId = :userId
+    """)
+    suspend fun getPendingSiteReportsForUser(
+        userId: String
+    ): List<SiteReportEntity>
+
+    // Material updates belonging to the logged-in user
+    @Query("""
+        SELECT * FROM material_task
+        WHERE status = 'PENDING_SYNC'
+        AND ownerUserId = :userId
+    """)
+    suspend fun getPendingMaterialTasksForUser(
+        userId: String
+    ): List<MaterialTask>
+
+    // Expenses belonging to the logged-in user
+    @Query("""
+        SELECT * FROM expense
+        WHERE syncStatus = 'PENDING_SYNC'
+        AND ownerUserId = :userId
+    """)
+    suspend fun getPendingExpensesForUser(
+        userId: String
+    ): List<ExpenseEntity>
+
+    // Assigned-task operations belonging to the logged-in user
+    @Query("""
+        SELECT * FROM assigned_task
+        WHERE syncStatus = 'PENDING_SYNC'
+        AND ownerUserId = :userId
+    """)
+    suspend fun getPendingAssignedTasksForUser(
+        userId: String
+    ): List<AssignedTaskEntity>
+
+    // Sync queue operations belonging to the logged-in user
+    @Query("""
+        SELECT * FROM sync_queue
+        WHERE ownerUserId = :userId
+    """)
+    suspend fun getSyncQueueItemsForUser(
+        userId: String
+    ): List<SyncQueueEntity>
+
+
     // SyncQueue
     @Query("SELECT * FROM sync_queue")
     suspend fun getAllSyncQueueItems(): List<SyncQueueEntity>
@@ -123,7 +185,26 @@ interface AppDao {
     suspend fun deleteSyncQueueItemByEntityId(id: String)
 }
 
-@Database(entities = [MaterialTask::class, SiteReportEntity::class, SyncQueueEntity::class, ExpenseEntity::class, AssignedTaskEntity::class], version = 6, exportSchema = false)
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE material_task ADD COLUMN ownerUserId TEXT NOT NULL DEFAULT ''"
+        )
+        db.execSQL(
+            "ALTER TABLE site_report ADD COLUMN ownerUserId TEXT NOT NULL DEFAULT ''"
+        )
+        db.execSQL(
+            "ALTER TABLE sync_queue ADD COLUMN ownerUserId TEXT NOT NULL DEFAULT ''"
+        )
+        db.execSQL(
+            "ALTER TABLE expense ADD COLUMN ownerUserId TEXT NOT NULL DEFAULT ''"
+        )
+        db.execSQL(
+            "ALTER TABLE assigned_task ADD COLUMN ownerUserId TEXT NOT NULL DEFAULT ''"
+        )
+    }
+}
+@Database(entities = [MaterialTask::class, SiteReportEntity::class, SyncQueueEntity::class, ExpenseEntity::class, AssignedTaskEntity::class], version = 7, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun appDao(): AppDao
 
@@ -137,7 +218,8 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "app_database"
-                ).fallbackToDestructiveMigration().build()
+                ).addMigrations(MIGRATION_6_7)
+                 .build()
                 INSTANCE = instance
                 instance
             }

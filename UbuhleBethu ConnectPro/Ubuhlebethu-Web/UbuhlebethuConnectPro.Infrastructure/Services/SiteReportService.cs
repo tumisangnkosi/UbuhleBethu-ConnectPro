@@ -22,10 +22,47 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
             _env = env;
         }
 
-        public async Task<SiteReport> CreateAsync(SiteReportSubmission submission, string reportedBy, UploadedPhoto? photo, CancellationToken ct = default)
+        public async Task<SiteReport> CreateAsync(SiteReportSubmission submission,string reportedBy,UploadedPhoto? photo,CancellationToken ct = default,Guid? clientReportId = null)
         {
             var project = await _projects.GetByIdAsync(submission.ProjectId, ct);
             if (project == null) throw new KeyNotFoundException("Project not found.");
+
+            if (clientReportId.HasValue)
+            {
+                if (clientReportId.Value == Guid.Empty)
+                {
+                    throw new ValidationFailedException(
+                        "Client report ID cannot be empty."
+                    );
+                }
+
+                var existing = await _reports.GetByIdAsync(
+                    clientReportId.Value,
+                    ct
+                );
+
+                if (existing != null)
+                {
+                    // Reject IDs previously used by another user or for another report.
+                    if (!string.Equals(
+                            existing.ReportedBy,
+                            reportedBy,
+                            StringComparison.OrdinalIgnoreCase) ||
+                        existing.ProjectId != submission.ProjectId ||
+                        existing.Description != submission.Description ||
+                        existing.ProgressPercent != submission.ProgressPercent ||
+                        existing.Latitude != submission.Latitude ||
+                        existing.Longitude != submission.Longitude ||
+                        existing.ConstructionStage != (submission.Stage ?? "General"))
+                    {
+                        throw new ValidationFailedException(
+                            "This report ID is already associated with a different submission."
+                        );
+                    }
+
+                    return existing;
+                }
+            }
 
             string? photoPath = null;
             if (photo != null)
@@ -46,6 +83,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
 
             var report = new SiteReport
             {
+                Id = clientReportId ?? Guid.NewGuid(),
                 ProjectId = submission.ProjectId,
                 ReportedBy = reportedBy ?? string.Empty,
                 Description = submission.Description ?? string.Empty,

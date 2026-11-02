@@ -79,6 +79,30 @@ object TokenStore {
     fun getUsername(context: Context): String? =
         try { prefs(context).getString(KEY_USERNAME, null) } catch (e: Exception) { null }
 
+    fun getUserId(context: Context): String? {
+        val token = getToken(context) ?: return null
+
+        return try {
+            val payload = token.split(".").getOrNull(1)
+                ?: return null
+
+            val decoded = android.util.Base64.decode(
+                payload,
+                android.util.Base64.URL_SAFE or
+                        android.util.Base64.NO_WRAP or
+                        android.util.Base64.NO_PADDING
+            )
+
+            val json = org.json.JSONObject(
+                String(decoded, Charsets.UTF_8)
+            )
+
+            json.optString("sub").takeIf { it.isNotBlank() }
+
+        } catch (e: Exception) {
+            null
+        }
+    }
     fun clearTokens(context: Context) {
         try {
             prefs(context).edit()

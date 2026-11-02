@@ -119,16 +119,31 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
             val barcode = result.data?.getStringExtra("SCAN_RESULT")
             barcode?.let {
                 lifecycleScope.launch(Dispatchers.IO) {
+
                     val ctx = context ?: return@launch
+
+                    val userId = TokenStore.getUserId(ctx)
+
+                    if (userId.isNullOrBlank()) {
+                        android.util.Log.w(
+                            "OFFLINE_SYNC",
+                            "Material not saved: no authenticated account"
+                        )
+                        return@launch
+                    }
+
                     val db = AppDatabase.getDatabase(ctx)
+
                     val task = MaterialTask(
                         id = UUID.randomUUID().toString(),
                         projectId = selectedProjectId ?: "unknown",
                         materialName = "Scanned Material",
                         barcode = it,
                         quantity = 1,
-                        isScanned = true
+                        isScanned = true,
+                        ownerUserId = userId
                     )
+
                     db.appDao().insertMaterialTask(task)
                     withContext(Dispatchers.Main) {
                         if (!isAdded) return@withContext
@@ -485,15 +500,42 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
         val btnSubmit = view?.findViewById<Button>(R.id.btnSubmitWorkLog)
         btnSubmit?.isEnabled = false
 
+
+        val userId = TokenStore.getUserId(requireContext())
+
+        if (userId.isNullOrBlank()) {
+            Toast.makeText(
+                requireContext(),
+                "Please sign in again before saving a work log",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        val projectId = selectedProjectId
+
+        if (projectId.isNullOrBlank()) {
+            Toast.makeText(
+                requireContext(),
+                "Please select a project",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+
         val reportEntity = SiteReportEntity(
             id = UUID.randomUUID().toString(),
-            projectId = selectedProjectId ?: "unknown",
+            projectId = projectId,
             description = desc,
             progressPercent = 100,
             photoPath = currentPhotoPath,
             latitude = currentLocation?.latitude,
-            longitude = currentLocation?.longitude
+            longitude = currentLocation?.longitude,
+            status = "PENDING_SYNC",
+            ownerUserId = userId
         )
+
 
         val capturedPhotoPath = currentPhotoPath
         val capturedLocation = currentLocation
@@ -507,7 +549,8 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
             val syncItem = SyncQueueEntity(
                 entityType = "SITE_REPORT",
                 entityId = reportEntity.id,
-                operation = "POST"
+                operation = "POST",
+                ownerUserId = userId
             )
             db.appDao().insertSyncQueueItem(syncItem)
 
@@ -537,14 +580,21 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
                     description = reportEntity.description.toRequestBody(textPlain),
                     progressPercent = reportEntity.progressPercent.toString().toRequestBody(textPlain),
                     optionalFields = optionalFields,
-                    photo = photoPart
+                    photo = photoPart,
+                    clientReportId = reportEntity.id.toRequestBody(textPlain)
                 )
 
                 db.appDao().insertSiteReport(reportEntity.copy(status = "SYNCED"))
                 db.appDao().deleteSyncQueueItemByEntityId(reportEntity.id)
                 onlineSuccess = true
             } catch (e: Exception) {
-                enqueueSync()
+                android.util.Log.e(
+                    "OFFLINE_SYNC",
+                    "Immediate work-log upload failed",
+                    e
+                )
+
+                enqueueSync(ctx.applicationContext)
             }
 
             withContext(Dispatchers.Main) {
@@ -639,15 +689,42 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
         }
     }
 
-    private fun enqueueSync() {
+
+    private fun enqueueSync(
+        ctx: Context = requireContext().applicationContext
+    ) {
+
+        val userId = TokenStore.getUserId(ctx)
+
+        if (userId.isNullOrBlank()) {
+            android.util.Log.w(
+                "SYNC_SCHEDULER",
+                "No authenticated user. Sync not scheduled."
+            )
+            return
+        }
+
         val constraints = androidx.work.Constraints.Builder()
-            .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
+            .setRequiredNetworkType(
+                androidx.work.NetworkType.CONNECTED
+            )
             .build()
+
         val workRequest = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(constraints)
+            .setInputData(
+                androidx.work.workDataOf("SYNC_USER_ID" to userId)
+            )
             .build()
-        WorkManager.getInstance(requireContext()).enqueue(workRequest)
+
+        WorkManager.getInstance(ctx)
+            .enqueueUniqueWork(
+                "sync_$userId",
+                androidx.work.ExistingWorkPolicy.KEEP,
+                workRequest
+            )
     }
+
 
     companion object {
         private const val KEY_NAME     = "worker_name"

@@ -35,13 +35,15 @@ object ApiClient {
         synchronized(this) {
             retrofit?.let { return it }
 
+
             val logging = HttpLoggingInterceptor().apply {
                 level = if (BuildConfig.DEBUG) {
-                    HttpLoggingInterceptor.Level.BODY
+                    HttpLoggingInterceptor.Level.BASIC
                 } else {
                     HttpLoggingInterceptor.Level.NONE
                 }
             }
+
 
             val authInterceptor = Interceptor { chain ->
                 val token = TokenStore.getToken(context)
@@ -130,7 +132,7 @@ object ApiClient {
                 .writeTimeout(30, TimeUnit.SECONDS)
 
             // Configure SSL for local development (ASP.NET Core dev certs on localhost)
-            configureSslForLocalhost(builder)
+
 
             val client = builder.build()
 
@@ -159,39 +161,9 @@ object ApiClient {
         val b = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
-        configureSslForLocalhost(b)
         return b.build()
     }
 
-    /**
-     * Configures SSL to trust self-signed certificates ONLY for localhost development.
-     * This is safe for local development with ASP.NET Core dev certificates.
-     * Does NOT disable certificate validation for production URLs.
-     */
-    private fun configureSslForLocalhost(builder: OkHttpClient.Builder) {
-        if (BuildConfig.DEBUG) {
-            try {
-                val trustAllCerts = arrayOf<javax.net.ssl.TrustManager>(
-                    object : javax.net.ssl.X509TrustManager {
-                        override fun checkClientTrusted(chain: Array<out java.security.cert.X509Certificate>?, authType: String?) {}
-                        override fun checkServerTrusted(chain: Array<out java.security.cert.X509Certificate>?, authType: String?) {}
-                        override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = arrayOf()
-                    }
-                )
-                val sslContext = javax.net.ssl.SSLContext.getInstance("SSL")
-                sslContext.init(null, trustAllCerts, java.security.SecureRandom())
-
-                // Only bypass certificate validation for localhost/emulator addresses
-                builder.sslSocketFactory(sslContext.socketFactory, trustAllCerts[0] as javax.net.ssl.X509TrustManager)
-                builder.hostnameVerifier { hostname, session ->
-                    // Allow localhost, 10.0.2.2 (Android emulator localhost), and 127.0.0.1
-                    hostname == "localhost" || hostname == "10.0.2.2" || hostname == "127.0.0.1" || hostname == "::1"
-                }
-            } catch (e: Exception) {
-                // Ignore SSL configuration errors in debug
-            }
-        }
-    }
 
     fun authService(context: Context): AuthService =
         retrofit(context).create(AuthService::class.java)
