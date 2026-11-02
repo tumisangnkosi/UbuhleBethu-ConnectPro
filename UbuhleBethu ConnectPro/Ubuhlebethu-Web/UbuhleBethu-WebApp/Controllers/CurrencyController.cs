@@ -11,9 +11,6 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         public CurrencyController(ICurrencyService currency) => _currency = currency;
 
         [HttpGet]
-        public IActionResult Index() => View(_currency.Currencies);
-
-        [HttpGet]
         public async Task<IActionResult> Convert(decimal amount, string from = "ZAR", string to = "USD", CancellationToken ct = default)
         {
             try

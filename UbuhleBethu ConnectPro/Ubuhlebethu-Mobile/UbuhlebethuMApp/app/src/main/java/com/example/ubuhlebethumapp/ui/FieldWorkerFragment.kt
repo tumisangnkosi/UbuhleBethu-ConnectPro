@@ -242,7 +242,13 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
 
             // Anti-Cheating & GPS Spoofing Verification
             if (currentLocation != null) {
-                if (currentLocation!!.isFromMockProvider) {
+                val isMock = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    currentLocation!!.isMock
+                } else {
+                    @Suppress("DEPRECATION")
+                    currentLocation!!.isFromMockProvider
+                }
+                if (isMock) {
                     Toast.makeText(requireContext(), "❌ Verification Blocked: Mock GPS / Location Spoofing detected. Please turn off fake GPS apps.", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
@@ -460,17 +466,15 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
 
     private fun launchCamera() {
         try {
-            val photoFile: File? = createImageFile()
-            if (photoFile != null) {
-                val photoURI: Uri = FileProvider.getUriForFile(
-                    requireContext(),
-                    "${requireContext().packageName}.fileprovider",
-                    photoFile
-                )
-                photoUri = photoURI
-                takePictureLauncher.launch(photoURI)
-            }
-        } catch (ex: Exception) {
+            val photoFile: File = createImageFile()
+            val photoURI: Uri = FileProvider.getUriForFile(
+                requireContext(),
+                "${requireContext().packageName}.fileprovider",
+                photoFile
+            )
+            photoUri = photoURI
+            takePictureLauncher.launch(photoURI)
+        } catch (_: Exception) {
             currentPhotoPath = null
             photoUri = null
             Toast.makeText(requireContext(), "Camera unavailable on this device/emulator", Toast.LENGTH_SHORT).show()

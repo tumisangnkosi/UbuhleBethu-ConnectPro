@@ -38,7 +38,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             ViewBag.Search = search;
             ViewBag.Role = role;
             // Removed rolemanager, hardcoded some default roles or just leave empty if it's dynamic from API. But since I can't easily fetch all roles without an endpoint, I will just provide a static list or empty list.
-            ViewBag.AvailableRoles = new List<string> { "Admin", "Client", "Office", "Manager", "Executive" };
+            ViewBag.AvailableRoles = new List<string> { "Admin", "Client", "Office", "Manager", "SiteManager", "FieldWorker" };
             return View(model);
         }
 
@@ -213,7 +213,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
                 Roles = new List<RoleCheckbox>()
             };
 
-            var allRoles = new List<string> { "Admin", "Client", "Office", "Manager", "Executive", "SiteManager", "FieldWorker", "MobileWorker" };
+            var allRoles = new List<string> { "Admin", "Client", "Office", "Manager", "SiteManager", "FieldWorker" };
             foreach (var role in allRoles)
             {
                 model.Roles.Add(new RoleCheckbox
@@ -232,15 +232,41 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         {
             var selectedRoles = model.Roles?.Where(r => r.Selected).Select(r => r.RoleName).ToList() ?? new List<string>();
 
+            if (!selectedRoles.Any())
+            {
+                ModelState.AddModelError(string.Empty, "Please select at least one role. Every user must have at least one assigned role.");
+
+                if (string.IsNullOrEmpty(model.UserName))
+                {
+                    var user = await _apiClient.GetUserAsync(model.UserId);
+                    model.UserName = user?.UserName;
+                }
+
+                if (model.Roles == null || !model.Roles.Any())
+                {
+                    var allRoles = new List<string> { "Admin", "Client", "Office", "Manager", "SiteManager", "FieldWorker" };
+                    model.Roles = allRoles.Select(role => new RoleCheckbox { RoleName = role, Selected = false }).ToList();
+                }
+
+                return View(model);
+            }
+
             try
             {
                 await _apiClient.UpdateUserRolesAsync(model.UserId, new UpdateUserRolesRequest { Roles = selectedRoles });
-                TempData["Success"] = "Roles updated";
+                TempData["Success"] = "Roles updated successfully.";
                 return RedirectToAction("Index");
             }
-            catch
+            catch (System.Exception ex)
             {
-                ModelState.AddModelError("", "Failed to update roles");
+                ModelState.AddModelError(string.Empty, "Failed to update roles: " + ex.Message);
+
+                if (string.IsNullOrEmpty(model.UserName))
+                {
+                    var user = await _apiClient.GetUserAsync(model.UserId);
+                    model.UserName = user?.UserName;
+                }
+
                 return View(model);
             }
         }

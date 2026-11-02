@@ -369,7 +369,6 @@ class SiteManagerFragment : Fragment(), RefreshableData {
 
 
     private fun checkAndDisplayDynamicRisks() {
-
         val pendingTasks = currentManagerTasks.filter {
             !it.isCompleted
         }
@@ -387,29 +386,24 @@ class SiteManagerFragment : Fragment(), RefreshableData {
 
         if (!isAdded || !::rvAlerts.isInitialized) return
 
-        val existingAdapter = rvAlerts.adapter as? AlertsAdapter
-
-        if (existingAdapter != null) {
-            existingAdapter.submitList(alertItems)
-        } else {
-            rvAlerts.adapter = AlertsAdapter { clickedAlert ->
+        val adapter = rvAlerts.adapter as? AlertsAdapter ?: run {
+            val newAdapter = AlertsAdapter { clickedAlert ->
                 Toast.makeText(
                     requireContext(),
                     "Alert: ${clickedAlert.title}",
                     Toast.LENGTH_SHORT
                 ).show()
             }
-
-            (rvAlerts.adapter as? AlertsAdapter)
-                ?.submitList(alertItems)
+            rvAlerts.adapter = newAdapter
+            newAdapter
         }
 
-        rvAlerts.visibility =
-            if (alertItems.isNotEmpty()) {
-                View.VISIBLE
-            } else {
-                View.GONE
-            }
+        adapter.submitList(alertItems)
+
+        val targetVisibility = if (alertItems.isNotEmpty()) View.VISIBLE else View.GONE
+        if (rvAlerts.visibility != targetVisibility) {
+            rvAlerts.visibility = targetVisibility
+        }
     }
 
 
@@ -553,11 +547,10 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     // Only the server's authorized Field Worker directory is trusted.
                     ApiClient.userService(ctx).getWorkers()
                         .filter { user ->
-                            user.roles.any { role ->
-                                role.equals("FieldWorker", ignoreCase = true) ||
-                                        role.equals("Field Worker", ignoreCase = true) ||
-                                        role.equals("FIELD_WORKER", ignoreCase = true)
-                            } && !user.isLockedOut
+                            (user.roles.isEmpty() || user.roles.any { role ->
+                                role.contains("Worker", ignoreCase = true) ||
+                                role.contains("Field", ignoreCase = true)
+                            }) && !user.isLockedOut
                         }
                         .distinctBy { user ->
                             user.userName.ifBlank { user.email }
@@ -623,13 +616,14 @@ class SiteManagerFragment : Fragment(), RefreshableData {
         val projectId = selectedProjectId
         val requestVersion = ++taskLoadVersion
 
-        // Clear the previous project's tasks immediately.
-        currentManagerTasks = emptyList()
         if (!isAdded || !::rvTrackTasks.isInitialized) return
-        rvTrackTasks.adapter = TasksAdapter(emptyList()) {}
-        checkAndDisplayDynamicRisks()
 
-        if (projectId.isNullOrBlank()) return
+        if (projectId.isNullOrBlank()) {
+            currentManagerTasks = emptyList()
+            rvTrackTasks.adapter = TasksAdapter(emptyList()) {}
+            checkAndDisplayDynamicRisks()
+            return
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             val ctx = context ?: return@launch
@@ -656,35 +650,38 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     )
                 }
 
+                val tasksChanged = currentManagerTasks != tasks
                 currentManagerTasks = tasks
 
-                rvTrackTasks.adapter = TasksAdapter(tasks) { updatedTask ->
+                if (tasksChanged || rvTrackTasks.adapter == null) {
+                    rvTrackTasks.adapter = TasksAdapter(tasks) { updatedTask ->
 
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        val currentCtx = context ?: return@launch
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            val currentCtx = context ?: return@launch
 
-                        try {
-                            if (updatedTask.isCompleted) {
-                                withContext(Dispatchers.IO) {
-                                    ApiClient.taskService(currentCtx)
-                                        .completeTask(updatedTask.id)
+                            try {
+                                if (updatedTask.isCompleted) {
+                                    withContext(Dispatchers.IO) {
+                                        ApiClient.taskService(currentCtx)
+                                            .completeTask(updatedTask.id)
+                                    }
+
+                                    Toast.makeText(
+                                        currentCtx,
+                                        "Task marked as completed",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
-
+                            } catch (e: Exception) {
                                 Toast.makeText(
                                     currentCtx,
-                                    "Task marked as completed",
+                                    "Could not update task",
                                     Toast.LENGTH_SHORT
                                 ).show()
-                            }
-                        } catch (e: Exception) {
-                            Toast.makeText(
-                                currentCtx,
-                                "Could not update task",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        } finally {
-                            if (isAdded) {
-                                loadTrackTasks()
+                            } finally {
+                                if (isAdded) {
+                                    loadTrackTasks()
+                                }
                             }
                         }
                     }
@@ -700,21 +697,11 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     return@launch
                 }
 
-                currentManagerTasks = emptyList()
-                rvTrackTasks.adapter = TasksAdapter(emptyList()) {}
-                checkAndDisplayDynamicRisks()
-
                 android.util.Log.e(
                     "MANAGER_TASKS",
                     "Failed to load project tasks",
                     e
                 )
-
-                Toast.makeText(
-                    ctx,
-                    "Unable to refresh project tasks",
-                    Toast.LENGTH_SHORT
-                ).show()
             }
         }
     }

@@ -36,7 +36,7 @@ try
         && string.IsNullOrWhiteSpace(builder.Configuration["HTTP_PORTS"])
         && string.IsNullOrWhiteSpace(builder.Configuration["HTTPS_PORTS"]))
     {
-        builder.WebHost.UseUrls("http://localhost:5025");
+        builder.WebHost.UseUrls("http://0.0.0.0:5025");
     }
 
     // Fail fast with a message that says exactly what to do (an empty value used to surface as the cryptic
@@ -203,9 +203,8 @@ try
     if (!app.Environment.IsDevelopment())
     {
         app.UseHsts();
+        app.UseHttpsRedirection();
     }
-
-    app.UseHttpsRedirection();
     app.UseCors();
     app.UseRateLimiter();
 

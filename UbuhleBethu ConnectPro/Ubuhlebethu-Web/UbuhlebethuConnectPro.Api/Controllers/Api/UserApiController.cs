@@ -67,7 +67,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
 
         [HttpGet("workers")]
         [Authorize(Roles =
-            "Admin,SystemAdmin,SiteManager,Site Manager")]
+            "Admin,SystemAdmin,SiteManager,Site Manager,Manager,Management")]
         public async Task<ActionResult<IEnumerable<UserDto>>>
             GetWorkers()
         {
@@ -346,6 +346,11 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
 
             var requestedRoles =
                 request.Roles ?? new List<string>();
+
+            if (!requestedRoles.Any())
+            {
+                return BadRequest("At least one role must be assigned to the user.");
+            }
 
             var availableRoles = await _roleManager.Roles
                 .Where(r => r.Name != null)
