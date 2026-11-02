@@ -1,7 +1,9 @@
+
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -29,180 +31,229 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
     {
         private readonly ApplicationDbContext _db;
 
-        // Threadsafe in-memory cache to guarantee persistence across non-EF/EF formats
-        private static readonly ConcurrentDictionary<string, AssignedTaskDto> _taskStore =
-            new ConcurrentDictionary<string, AssignedTaskDto>();
-
-        static TasksApiController()
-        {
-            // Seed a few initial demo tasks if needed
-            var initial1 = new AssignedTaskDto
-            {
-                Id = Guid.NewGuid().ToString(),
-                ProjectId = "",
-                TaskTitle = "Inspect foundation waterproofing",
-                AssignedWorker = "Site Worker",
-                IsCompleted = false
-            };
-            var initial2 = new AssignedTaskDto
-            {
-                Id = Guid.NewGuid().ToString(),
-                ProjectId = "",
-                TaskTitle = "Verify concrete slump test",
-                AssignedWorker = "Site Worker",
-                IsCompleted = false
-            };
-            _taskStore[initial1.Id] = initial1;
-            _taskStore[initial2.Id] = initial2;
-        }
+        // Existing in-memory task storage.
+        private static readonly ConcurrentDictionary<string, AssignedTaskDto>
+            _taskStore = new();
 
         public TasksApiController(ApplicationDbContext db)
         {
             _db = db;
         }
 
-        [HttpGet]
-        public async Task<IActionResult> GetTasks([FromQuery] string? projectId = null)
+        // Check whether the authenticated user is an Admin or Site Manager.
+        private bool IsManager()
         {
-            // First check EF Core MaterialTasks if any exist for this project
+            return User.IsInRole("Admin")
+                || User.IsInRole("SiteManager")
+                || User.IsInRole("Site Manager");
+        }
+
+        // Compare a task's assignment with the authenticated username.
+        private static bool IsAssignedTo(
+            AssignedTaskDto task,
+            string username)
+        {
+            return !string.IsNullOrWhiteSpace(username)
+                && string.Equals(
+                    task.AssignedWorker?.Trim(),
+                    username.Trim(),
+                    StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsAssignedTo(
+            MaterialTask task,
+            string username)
+        {
+            return !string.IsNullOrWhiteSpace(username)
+                && string.Equals(
+                    task.AssignedTo?.Trim(),
+                    username.Trim(),
+                    StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static AssignedTaskDto ToDto(MaterialTask task)
+        {
+            return new AssignedTaskDto
+            {
+                Id = task.Id.ToString(),
+                ProjectId = task.ProjectId.ToString(),
+                TaskTitle = task.TaskName,
+                AssignedWorker = task.AssignedTo ?? string.Empty,
+                IsCompleted = task.Completed
+            };
+        }
+
+        // GET api/v1/tasks?projectId=...
+        [HttpGet]
+        public async Task<IActionResult> GetTasks(
+            [FromQuery] string? projectId = null)
+        {
+            var username = User.FindFirstValue(ClaimTypes.Name);
+
+            if (string.IsNullOrWhiteSpace(username))
+                return Unauthorized();
+
+            var isManager = IsManager();
+
             var result = new List<AssignedTaskDto>();
 
-            try
+            // Retrieve active tasks from the database.
+            if (Guid.TryParse(projectId, out var projectGuid))
             {
-                if (Guid.TryParse(projectId, out var projectGuid))
-                {
-                    var efTasks = await _db.MaterialTasks
-                        .Where(t => t.ProjectId == projectGuid)
-                        .ToListAsync();
+                var query = _db.MaterialTasks
+                    .AsNoTracking()
+                    .Where(t => !t.IsDeleted &&
+                                t.ProjectId == projectGuid);
 
-                    foreach (var et in efTasks)
-                    {
-                        result.Add(new AssignedTaskDto
-                        {
-                            Id = et.Id.ToString(),
-                            ProjectId = et.ProjectId.ToString(),
-                            TaskTitle = et.TaskName,
-                            AssignedWorker = et.AssignedTo ?? "Worker",
-                            IsCompleted = et.Completed
-                        });
-                    }
+                if (!isManager)
+                {
+                    query = query.Where(t =>
+                        t.AssignedTo != null &&
+                        t.AssignedTo.ToLower() ==
+                            username.ToLower());
                 }
-            }
-            catch
-            {
-                // Fallback to in-memory store
+
+                var databaseTasks = await query.ToListAsync();
+                result.AddRange(databaseTasks.Select(ToDto));
             }
 
-            // Also merge tasks from _taskStore
+            // Include tasks from the existing in-memory store.
             var memoryTasks = _taskStore.Values.Where(t =>
-                string.IsNullOrEmpty(projectId) ||
-                string.IsNullOrEmpty(t.ProjectId) ||
-                string.Equals(t.ProjectId, projectId, StringComparison.OrdinalIgnoreCase)
-            );
+                string.IsNullOrWhiteSpace(projectId) ||
+                string.Equals(
+                    t.ProjectId,
+                    projectId,
+                    StringComparison.OrdinalIgnoreCase));
 
-            foreach (var mt in memoryTasks)
+            if (!isManager)
             {
-                if (!result.Any(r => r.Id == mt.Id))
+                memoryTasks = memoryTasks.Where(t =>
+                    IsAssignedTo(t, username));
+            }
+
+            foreach (var task in memoryTasks)
+            {
+                if (!result.Any(r => r.Id == task.Id))
                 {
-                    result.Add(mt);
+                    result.Add(task);
                 }
             }
 
             return Ok(result);
         }
 
+        // POST api/v1/tasks
         [HttpPost]
-        public async Task<IActionResult> AssignTask([FromBody] AssignedTaskDto dto)
+        public async Task<IActionResult> AssignTask(
+            [FromBody] AssignedTaskDto dto)
         {
-            if (dto == null) return BadRequest("Task data is required.");
+            if (!IsManager())
+                return Forbid();
+
+            if (dto == null)
+                return BadRequest("Task data is required.");
+
+            if (string.IsNullOrWhiteSpace(dto.TaskTitle) ||
+                string.IsNullOrWhiteSpace(dto.AssignedWorker))
+            {
+                return BadRequest(
+                    "Task title and assigned worker are required.");
+            }
+
+            if (!Guid.TryParse(dto.ProjectId, out var projectGuid))
+                return BadRequest("A valid project ID is required.");
 
             if (string.IsNullOrWhiteSpace(dto.Id))
-            {
                 dto.Id = Guid.NewGuid().ToString();
-            }
 
-            _taskStore[dto.Id] = dto;
+            if (!Guid.TryParse(dto.Id, out var taskGuid))
+                return BadRequest("A valid task ID is required.");
 
-            // Attempt to persist in EF MaterialTask as well if project ID matches GUID format
-            try
+            // Prevent accidental overwriting of existing assignments.
+            if (_taskStore.ContainsKey(dto.Id) ||
+                await _db.MaterialTasks.AnyAsync(t => t.Id == taskGuid))
             {
-                if (Guid.TryParse(dto.ProjectId, out var projectGuid))
-                {
-                    var entityId = Guid.TryParse(dto.Id, out var parsedId) ? parsedId : Guid.NewGuid();
-                    var entity = new MaterialTask
-                    {
-                        Id = entityId,
-                        ProjectId = projectGuid,
-                        TaskName = dto.TaskTitle,
-                        Quantity = 1,
-                        Unit = "Task",
-                        Completed = dto.IsCompleted,
-                        DateRequired = DateTime.UtcNow,
-                        AssignedTo = dto.AssignedWorker
-                    };
-                    _db.MaterialTasks.Add(entity);
-                    await _db.SaveChangesAsync();
-                }
-            }
-            catch
-            {
-                // Silently keep in-memory store
+                return Conflict("A task with this ID already exists.");
             }
 
-            return Ok(dto);
+            var entity = new MaterialTask
+            {
+                Id = taskGuid,
+                ProjectId = projectGuid,
+                TaskName = dto.TaskTitle.Trim(),
+                Quantity = 1,
+                Unit = "Task",
+                Completed = dto.IsCompleted,
+                DateRequired = DateTime.UtcNow,
+                AssignedTo = dto.AssignedWorker.Trim()
+            };
+
+            _db.MaterialTasks.Add(entity);
+            await _db.SaveChangesAsync();
+
+            var savedTask = ToDto(entity);
+            _taskStore[savedTask.Id] = savedTask;
+
+            return Ok(savedTask);
         }
 
+        // PUT api/v1/tasks/{id}/complete
         [HttpPut("{id}/complete")]
         public async Task<IActionResult> CompleteTask(string id)
         {
-            if (string.IsNullOrWhiteSpace(id)) return BadRequest("Task id is required.");
+            if (string.IsNullOrWhiteSpace(id))
+                return BadRequest("Task ID is required.");
 
-            if (_taskStore.TryGetValue(id, out var task))
-            {
-                task.IsCompleted = true;
-                _taskStore[id] = task;
-            }
+            var username = User.FindFirstValue(ClaimTypes.Name);
 
-            try
+            if (string.IsNullOrWhiteSpace(username))
+                return Unauthorized();
+
+            // Check the database first.
+            if (Guid.TryParse(id, out var taskGuid))
             {
-                if (Guid.TryParse(id, out var guidId))
+                var entity = await _db.MaterialTasks
+                    .FirstOrDefaultAsync(t =>
+                        t.Id == taskGuid && !t.IsDeleted);
+
+                if (entity != null)
                 {
-                    var entity = await _db.MaterialTasks.FirstOrDefaultAsync(t => t.Id == guidId);
-                    if (entity != null)
+                    if (!IsManager() &&
+                        !IsAssignedTo(entity, username))
                     {
-                        entity.Completed = true;
-                        await _db.SaveChangesAsync();
-
-                        task = new AssignedTaskDto
-                        {
-                            Id = entity.Id.ToString(),
-                            ProjectId = entity.ProjectId.ToString(),
-                            TaskTitle = entity.TaskName,
-                            AssignedWorker = entity.AssignedTo ?? "Worker",
-                            IsCompleted = true
-                        };
-                        _taskStore[id] = task;
+                        return Forbid();
                     }
+
+                    entity.Completed = true;
+                    await _db.SaveChangesAsync();
+
+                    var updated = ToDto(entity);
+                    _taskStore[updated.Id] = updated;
+
+                    return Ok(updated);
                 }
             }
-            catch
-            {
-                // Keep in-memory result
-            }
 
-            if (task == null)
+            // Support tasks that exist only in memory.
+            if (_taskStore.TryGetValue(id, out var memoryTask))
             {
-                // Create a completed dummy record if not found so mobile receives success
-                task = new AssignedTaskDto
+                if (!IsManager() &&
+                    !IsAssignedTo(memoryTask, username))
                 {
-                    Id = id,
-                    TaskTitle = "Task",
-                    IsCompleted = true
-                };
-                _taskStore[id] = task;
+                    return Forbid();
+                }
+
+                memoryTask.IsCompleted = true;
+                _taskStore[id] = memoryTask;
+
+                return Ok(memoryTask);
             }
 
-            return Ok(task);
+            // Never create a dummy task for an unknown ID.
+            return NotFound(new
+            {
+                error = "Task not found."
+            });
         }
     }
 }

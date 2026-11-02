@@ -191,8 +191,13 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
 }
-app.UseHttpsRedirection();
-app.UseCors();
+    // Redirect to HTTPS except during local development
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseHttpsRedirection();
+    }
+
+    app.UseCors();
 
 app.UseRateLimiter();
 // Automatically apply EF Migrations, then seed. Separate try blocks so a seeding problem is never hidden by

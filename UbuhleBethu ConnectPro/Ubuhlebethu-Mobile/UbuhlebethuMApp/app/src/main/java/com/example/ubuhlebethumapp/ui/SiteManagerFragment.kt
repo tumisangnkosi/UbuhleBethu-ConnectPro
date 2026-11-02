@@ -63,6 +63,9 @@ class SiteManagerFragment : Fragment(), RefreshableData {
     private var loadedProjects: List<ProjectDto> = emptyList()
     private var selectedProjectId: String? = null
     private var selectedWorkerId: String? = null
+
+    private var currentManagerTasks: List<AssignedTaskEntity> = emptyList()
+    private var taskLoadVersion = 0
     private var currentPhotoPath: String? = null
     private var photoUri: Uri? = null
     private var currentLocation: Location? = null
@@ -137,9 +140,8 @@ class SiteManagerFragment : Fragment(), RefreshableData {
 
         loadActiveProjects(tvProjectLoadStatus)
         loadFieldWorkers(spWorkerSelect)
-        loadTrackTasks()
         loadExpenses()
-        checkAndDisplayDynamicRisks()
+
 
         btnSelectAttendanceDate.setOnClickListener {
             val calendar = Calendar.getInstance()
@@ -159,44 +161,86 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             datePickerDialog.show()
         }
 
-        btnAssignTask.setOnClickListener {
-            val workerName = spWorkerSelect.selectedItem?.toString() ?: "Field Worker"
-            val taskTitle = etAssignTaskTitle.text.toString().trim()
 
-            if (taskTitle.isEmpty() || workerName.contains("No field workers")) {
-                Toast.makeText(requireContext(), "Please enter a task and select a valid worker", Toast.LENGTH_SHORT).show()
+        btnAssignTask.setOnClickListener {
+            val workerUsername =
+                spWorkerSelect.selectedItem?.toString()?.trim()
+            val taskTitle = etAssignTaskTitle.text.toString().trim()
+            val projectId = selectedProjectId
+
+            if (taskTitle.isBlank()) {
+                Toast.makeText(requireContext(), "Please enter a task description", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
-            val projectId = selectedProjectId ?: "proj1"
+            if (
+                workerUsername.isNullOrBlank() ||
+                workerUsername == "No registered field workers available" ||
+                workerUsername == "Unable to load field workers"
+            ) {
+                Toast.makeText(
+                    requireContext(),
+                    "Please select a registered field worker",
+                    Toast.LENGTH_SHORT
+                ).show()
 
-            val newTask = AssignedTaskEntity(
+                return@setOnClickListener
+            }
+
+            if (projectId.isNullOrBlank()) {
+                Toast.makeText(
+                    requireContext(),
+                    "Please select a project",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@setOnClickListener
+            }
+
+            val task = AssignedTaskDto(
                 id = UUID.randomUUID().toString(),
                 projectId = projectId,
                 taskTitle = taskTitle,
-                assignedWorker = workerName,
+                assignedWorker = workerUsername,
                 isCompleted = false
             )
 
-            lifecycleScope.launch(Dispatchers.IO) {
+            btnAssignTask.isEnabled = false
+            spWorkerSelect.isEnabled = false
+
+            viewLifecycleOwner.lifecycleScope.launch {
                 val ctx = context ?: return@launch
-                val db = AppDatabase.getDatabase(ctx)
-                db.appDao().insertAssignedTask(newTask)
 
                 try {
-                    ApiClient.taskService(ctx).assignTask(
-                        AssignedTaskDto(newTask.id, newTask.projectId, newTask.taskTitle, newTask.assignedWorker, false)
-                    )
-                } catch (_: Exception) {}
+                    val savedTask = withContext(Dispatchers.IO) {
+                        ApiClient.taskService(ctx).assignTask(task)
+                    }
 
-                withContext(Dispatchers.Main) {
-                    if (!isAdded) return@withContext
                     etAssignTaskTitle.setText("")
-                    Toast.makeText(ctx, "Task assigned to $workerName!", Toast.LENGTH_SHORT).show()
+
+                    Toast.makeText(
+                        ctx,
+                        "Task assigned to ${savedTask.assignedWorker}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
                     loadTrackTasks()
+
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        ctx,
+                        "Task assignment failed. Please try again.",
+                        Toast.LENGTH_LONG
+                    ).show()
+
+                } finally {
+                    if (isAdded && view != null) {
+                        btnAssignTask.isEnabled = true
+                        spWorkerSelect.isEnabled = true
+                    }
                 }
             }
         }
+
 
         btnSubmit.setOnClickListener {
             submitSiteReport(selectedProjectId, etDescription, etProgress, btnSubmit)
@@ -295,32 +339,51 @@ class SiteManagerFragment : Fragment(), RefreshableData {
         }
     }
 
+
     private fun checkAndDisplayDynamicRisks() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val ctx = context ?: return@launch
-            val db = AppDatabase.getDatabase(ctx)
-            val allTasks = db.appDao().getAllAssignedTasks()
-            val pendingTasks = allTasks.filter { !it.isCompleted }
 
-            val alertItems = pendingTasks.map { task ->
-                AlertItem(
-                    id = task.id,
-                    title = "Task Pending",
-                    description = "${task.taskTitle}\nAssigned to: ${task.assignedWorker}",
-                    timestamp = "Action Required",
-                    priority = "High",
-                    category = "Overdue Tasks" // Matches your data class definition
-                )
-            }
-
-            withContext(Dispatchers.Main) {
-                if (!isAdded || view == null || !::rvAlerts.isInitialized) return@withContext
-                val existingAdapter = rvAlerts.adapter as? AlertsAdapter
-                existingAdapter?.submitList(alertItems)
-                rvAlerts.visibility = if (alertItems.isNotEmpty()) View.VISIBLE else View.GONE
-            }
+        val pendingTasks = currentManagerTasks.filter {
+            !it.isCompleted
         }
+
+        val alertItems = pendingTasks.map { task ->
+            AlertItem(
+                id = task.id,
+                title = "Task Pending",
+                description = "${task.taskTitle}\nAssigned to: ${task.assignedWorker}",
+                timestamp = "Action Required",
+                priority = "High",
+                category = "Pending Tasks"
+            )
+        }
+
+        if (!isAdded || !::rvAlerts.isInitialized) return
+
+        val existingAdapter = rvAlerts.adapter as? AlertsAdapter
+
+        if (existingAdapter != null) {
+            existingAdapter.submitList(alertItems)
+        } else {
+            rvAlerts.adapter = AlertsAdapter { clickedAlert ->
+                Toast.makeText(
+                    requireContext(),
+                    "Alert: ${clickedAlert.title}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+
+            (rvAlerts.adapter as? AlertsAdapter)
+                ?.submitList(alertItems)
+        }
+
+        rvAlerts.visibility =
+            if (alertItems.isNotEmpty()) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
     }
+
 
     private fun loadExpenses() {
         lifecycleScope.launch(Dispatchers.IO) {
@@ -444,120 +507,190 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             if (spWorkerSelect != null) {
                 loadFieldWorkers(spWorkerSelect)
             }
-            loadTrackTasks()
+            // loadActiveProjects refreshes tasks after resolving the current project.
             loadExpenses()
             loadAttendanceForDate(selectedAttendanceDate)
-            checkAndDisplayDynamicRisks()
         }
     }
 
+
     private fun loadFieldWorkers(spinner: Spinner) {
-        lifecycleScope.launch(Dispatchers.IO) {
+        viewLifecycleOwner.lifecycleScope.launch {
             val ctx = context ?: return@launch
-            var fetchedUsers = listOf<UserDto>()
+            // Capture selection before rebuilding the spinner adapter.
+            val previousWorker = spinner.selectedItem?.toString()?.trim()
 
             try {
-                // Tier 1: Try dedicated workers endpoint
-                fetchedUsers = try {
+                val users = withContext(Dispatchers.IO) {
+                    // Only the server's authorized Field Worker directory is trusted.
                     ApiClient.userService(ctx).getWorkers()
-                } catch (_: Exception) {
-                    emptyList()
+                        .filter { user ->
+                            user.roles.any { role ->
+                                role.equals("FieldWorker", ignoreCase = true) ||
+                                        role.equals("Field Worker", ignoreCase = true) ||
+                                        role.equals("FIELD_WORKER", ignoreCase = true)
+                            } && !user.isLockedOut
+                        }
+                        .distinctBy { user ->
+                            user.userName.ifBlank { user.email }
+                                .trim().lowercase(Locale.ROOT)
+                        }
+                        .sortedBy { user ->
+                            user.userName.ifBlank { user.email }
+                                .lowercase(Locale.ROOT)
+                        }
                 }
 
-                // Tier 2: Try general users endpoint if workers endpoint was empty
-                if (fetchedUsers.isEmpty()) {
-                    val allUsers = try {
-                        ApiClient.userService(ctx).getUsers()
-                    } catch (_: Exception) {
-                        emptyList()
+                if (!isAdded || view == null) return@launch
+
+                val userNames = users.map {
+                    it.userName.ifBlank { it.email }.trim()
+                }.filter { it.isNotBlank() }
+
+                val displayList = userNames.ifEmpty {
+                    listOf("No registered field workers available")
+                }
+
+                val adapter = ArrayAdapter(ctx, R.layout.item_spinner, displayList)
+                adapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
+                spinner.adapter = adapter
+
+                spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(
+                        parent: AdapterView<*>?, view: View?, position: Int, id: Long
+                    ) {
+                        selectedWorkerId = userNames.getOrNull(position)
                     }
-                    if (allUsers.isNotEmpty()) {
-                        // Filter for workers or non-admins
-                        val workersOnly = allUsers.filter { u ->
-                            u.roles.any { r -> r.contains("worker", ignoreCase = true) }
-                        }
-                        fetchedUsers = if (workersOnly.isNotEmpty()) {
-                            workersOnly
-                        } else {
-                            allUsers.filter { u ->
-                                !u.roles.any { r -> r.equals("Admin", ignoreCase = true) || r.equals("SystemAdmin", ignoreCase = true) }
+
+                    override fun onNothingSelected(parent: AdapterView<*>?) {
+                        selectedWorkerId = null
+                    }
+                }
+
+                val selectionIndex = userNames.indexOfFirst {
+                    it.equals(previousWorker, ignoreCase = true)
+                }.takeIf { it >= 0 } ?: 0
+
+                selectedWorkerId = userNames.getOrNull(selectionIndex)
+                if (userNames.isNotEmpty()) spinner.setSelection(selectionIndex)
+            } catch (e: Exception) {
+                android.util.Log.e("WORKER_API", "Failed to load registered workers", e)
+                if (!isAdded || view == null) return@launch
+
+                selectedWorkerId = null
+                val adapter = ArrayAdapter(
+                    ctx, R.layout.item_spinner, listOf("Unable to load field workers")
+                )
+                adapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
+                spinner.adapter = adapter
+                Toast.makeText(
+                    ctx, "Unable to retrieve registered field workers", Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+
+    private fun loadTrackTasks() {
+        val projectId = selectedProjectId
+        val requestVersion = ++taskLoadVersion
+
+        // Clear the previous project's tasks immediately.
+        currentManagerTasks = emptyList()
+        if (!isAdded || !::rvTrackTasks.isInitialized) return
+        rvTrackTasks.adapter = TasksAdapter(emptyList()) {}
+        checkAndDisplayDynamicRisks()
+
+        if (projectId.isNullOrBlank()) return
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = context ?: return@launch
+
+            try {
+                val serverTasks = withContext(Dispatchers.IO) {
+                    ApiClient.taskService(ctx).getTasks(projectId)
+                }
+
+                if (!isAdded ||
+                    requestVersion != taskLoadVersion ||
+                    selectedProjectId != projectId
+                ) {
+                    return@launch
+                }
+
+                val tasks = serverTasks.map {
+                    AssignedTaskEntity(
+                        id = it.id,
+                        projectId = it.projectId,
+                        taskTitle = it.taskTitle,
+                        assignedWorker = it.assignedWorker,
+                        isCompleted = it.isCompleted
+                    )
+                }
+
+                currentManagerTasks = tasks
+
+                rvTrackTasks.adapter = TasksAdapter(tasks) { updatedTask ->
+
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        val currentCtx = context ?: return@launch
+
+                        try {
+                            if (updatedTask.isCompleted) {
+                                withContext(Dispatchers.IO) {
+                                    ApiClient.taskService(currentCtx)
+                                        .completeTask(updatedTask.id)
+                                }
+
+                                Toast.makeText(
+                                    currentCtx,
+                                    "Task marked as completed",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        } catch (e: Exception) {
+                            Toast.makeText(
+                                currentCtx,
+                                "Could not update task",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } finally {
+                            if (isAdded) {
+                                loadTrackTasks()
                             }
                         }
                     }
                 }
-            } catch (_: Exception) {}
 
-            var displayList: List<String>
-            var userNamesList: List<String>
-
-            if (fetchedUsers.isNotEmpty()) {
-                displayList = fetchedUsers.map { u: UserDto -> if (u.userName.isBlank()) u.email else u.userName }
-                userNamesList = fetchedUsers.map { u: UserDto -> u.userName.ifBlank { u.email } }
-            } else {
-                // Tier 3: Query local SQLite cache for previously seen workers
-                val db = AppDatabase.getDatabase(ctx)
-                val cachedTasks = db.appDao().getAllAssignedTasks()
-                val distinctWorkers = cachedTasks.map { it.assignedWorker }.filter { it.isNotBlank() && it != "Worker" && !it.contains("No field workers") }.distinct()
-
-                if (distinctWorkers.isNotEmpty()) {
-                    displayList = distinctWorkers
-                    userNamesList = distinctWorkers
-                } else {
-                    // Tier 4: Seeded system workers
-                    val defaultWorkers = listOf("St10461617", "St10450570", "St10384345")
-                    displayList = defaultWorkers
-                    userNamesList = defaultWorkers
-                }
-            }
-
-            withContext(Dispatchers.Main) {
-                if (!isAdded || view == null) return@withContext
-                val adapter = ArrayAdapter<String>(
-                    ctx,
-                    R.layout.item_spinner,
-                    displayList
-                )
-                adapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
-                spinner.adapter = adapter
-
-                // Set initial selection so it is never null
-                selectedWorkerId = userNamesList.firstOrNull()
-
-                spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                        selectedWorkerId = userNamesList.getOrNull(position)
-                    }
-                    override fun onNothingSelected(parent: AdapterView<*>?) {
-                        selectedWorkerId = userNamesList.firstOrNull()
-                    }
-                }
-            }
-        }
-    }
-
-    private fun loadTrackTasks() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val ctx = context ?: return@launch
-            val db = AppDatabase.getDatabase(ctx)
-            val tasks = db.appDao().getAllAssignedTasks()
-            withContext(Dispatchers.Main) {
-                if (!isAdded || view == null || !::rvTrackTasks.isInitialized) return@withContext
-                val existing = rvTrackTasks.adapter as? TasksAdapter
-                if (existing != null) {
-                    existing.updateList(tasks)
-                } else {
-                    rvTrackTasks.adapter = TasksAdapter(tasks) { updated ->
-                        lifecycleScope.launch(Dispatchers.IO) {
-                            val innerCtx = context ?: return@launch
-                            AppDatabase.getDatabase(innerCtx).appDao().insertAssignedTask(updated)
-                            checkAndDisplayDynamicRisks()
-                        }
-                    }
-                }
                 checkAndDisplayDynamicRisks()
+
+            } catch (e: Exception) {
+                if (!isAdded ||
+                    requestVersion != taskLoadVersion ||
+                    selectedProjectId != projectId
+                ) {
+                    return@launch
+                }
+
+                currentManagerTasks = emptyList()
+                rvTrackTasks.adapter = TasksAdapter(emptyList()) {}
+                checkAndDisplayDynamicRisks()
+
+                android.util.Log.e(
+                    "MANAGER_TASKS",
+                    "Failed to load project tasks",
+                    e
+                )
+
+                Toast.makeText(
+                    ctx,
+                    "Unable to refresh project tasks",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
+
 
     private fun launchCamera() {
         try {
@@ -622,61 +755,75 @@ class SiteManagerFragment : Fragment(), RefreshableData {
     }
 
     private fun loadActiveProjects(statusLabel: TextView) {
-        lifecycleScope.launch(Dispatchers.IO) {
+        viewLifecycleOwner.lifecycleScope.launch {
             val ctx = context ?: return@launch
             try {
-                val projects = ApiClient.siteReportService(ctx).getActiveProjects()
+                val projects = withContext(Dispatchers.IO) {
+                    ApiClient.siteReportService(ctx).getActiveProjects()
+                }
+
+                if (!isAdded || view == null) return@launch
                 loadedProjects = projects
+                val projectSpinner = view?.findViewById<Spinner>(R.id.spProjectSelect)
 
-                withContext(Dispatchers.Main) {
-                    val spProjectSelect = view?.findViewById<Spinner>(R.id.spProjectSelect)
-                    if (projects.isEmpty()) {
-                        statusLabel.text = "No active projects found on the server."
-                        if (spProjectSelect != null) {
-                            val emptyAdapter = ArrayAdapter<String>(ctx, R.layout.item_spinner, listOf("No active projects"))
-                            emptyAdapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
-                            spProjectSelect.adapter = emptyAdapter
-                        }
-                    } else {
-                        statusLabel.text = "${projects.size} active project(s) loaded"
-                        if (spProjectSelect != null) {
-                            val projectNames: List<String> = projects.map { it.title }
-                            val projectAdapter = ArrayAdapter<String>(ctx, R.layout.item_spinner, projectNames)
-                            projectAdapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
-                            spProjectSelect.adapter = projectAdapter
+                if (projects.isEmpty()) {
+                    selectedProjectId = null
+                    statusLabel.text = "No active projects found on the server."
+                    projectSpinner?.let { spinner ->
+                        val adapter = ArrayAdapter(
+                            ctx, R.layout.item_spinner, listOf("No active projects")
+                        )
+                        adapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
+                        spinner.adapter = adapter
+                    }
+                    filterExpensesBySelectedProject()
+                    loadTrackTasks() // Clears the previously selected project's list.
+                    return@launch
+                }
 
-                            val currentIndex = projects.indexOfFirst { it.id == selectedProjectId }
-                            if (currentIndex >= 0) {
-                                spProjectSelect.setSelection(currentIndex, false)
+                statusLabel.text = "${projects.size} active project(s) loaded"
+                val previousIndex = projects.indexOfFirst { it.id == selectedProjectId }
+                val selectedIndex = if (previousIndex >= 0) previousIndex else 0
+                val resolvedProjectId = projects[selectedIndex].id
+
+                if (projectSpinner != null) {
+                    val adapter = ArrayAdapter(
+                        ctx, R.layout.item_spinner, projects.map { it.title }
+                    )
+                    adapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
+                    projectSpinner.onItemSelectedListener = null
+                    projectSpinner.adapter = adapter
+                    projectSpinner.setSelection(selectedIndex, false)
+
+                    projectSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                        override fun onItemSelected(
+                            parent: AdapterView<*>?, view: View?, position: Int, id: Long
+                        ) {
+                            if (position !in projects.indices) return
+                            val newProjectId = projects[position].id
+                            if (selectedProjectId != newProjectId) {
+                                selectedProjectId = newProjectId
+                                filterExpensesBySelectedProject()
+                                loadAttendanceForDate(selectedAttendanceDate)
+                                loadTrackTasks()
                             }
-
-                            spProjectSelect.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                                    if (position in projects.indices) {
-                                        selectedProjectId = projects[position].id
-                                        filterExpensesBySelectedProject()
-                                        loadAttendanceForDate(selectedAttendanceDate)
-                                    }
-                                }
-                                override fun onNothingSelected(parent: AdapterView<*>?) {}
-                            }
                         }
 
-                        if (selectedProjectId == null && projects.isNotEmpty()) {
-                            selectedProjectId = projects[0].id
-                            filterExpensesBySelectedProject()
-                            loadAttendanceForDate(selectedAttendanceDate)
-                        }
+                        override fun onNothingSelected(parent: AdapterView<*>?) {}
                     }
                 }
+
+                selectedProjectId = resolvedProjectId
+                filterExpensesBySelectedProject()
+                loadAttendanceForDate(selectedAttendanceDate)
+                loadTrackTasks() // Refresh also when the selected project stays unchanged.
             } catch (e: HttpException) {
-                withContext(Dispatchers.Main) {
-                    if (isAdded) statusLabel.text = "Couldn't load projects (${e.code()})"
-                }
-            } catch (_: IOException) {
-                withContext(Dispatchers.Main) {
-                    if (isAdded) statusLabel.text = "Server unreachable"
-                }
+                if (isAdded) statusLabel.text = "Couldn't load projects (${e.code()})"
+            } catch (e: IOException) {
+                if (isAdded) statusLabel.text = "Server unreachable"
+            } catch (e: Exception) {
+                android.util.Log.e("MANAGER_PROJECTS", "Failed to load projects", e)
+                if (isAdded) statusLabel.text = "Couldn't load active projects"
             }
         }
     }
