@@ -330,8 +330,9 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 UserName = user.UserName ?? string.Empty,
                 CurrentRoles = currentRoles.ToList(),
                 AvailableRoles = allRoles
-                    .Where(r => r != null)
+                    .Where(r => r != null && !DisallowedRoles.Contains(r))
                     .Select(r => r!)
+                    .OrderBy(r => r)
                     .ToList()
             });
         }
@@ -355,7 +356,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 request.Roles ?? new List<string>();
 
             var availableRoles = await _roleManager.Roles
-                .Where(r => r.Name != null)
+                .Where(r => r.Name != null && !DisallowedRoles.Contains(r.Name))
                 .Select(r => r.Name!)
                 .ToListAsync();
             var availableByName = availableRoles

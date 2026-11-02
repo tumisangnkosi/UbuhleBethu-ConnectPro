@@ -108,5 +108,58 @@ namespace UbuhlebethuConnectPro.Core.Services.AI
                 return new AIChatResult(fallbackAnswer, true);
             }
         }
+
+        public async Task<AIChatResponse> AskWithHistoryAsync(
+            AIChatRequest request,
+            List<AITool>? tools = null,
+            Func<AIToolCall, CancellationToken, Task<AIToolResult>>? toolExecutor = null,
+            CancellationToken ct = default)
+        {
+            var fallback = new AIChatResponse
+            {
+                Text = "I'm having trouble connecting. Please try again.",
+                UsedFallback = true,
+                Source = "Fallback"
+            };
+
+            if (string.IsNullOrWhiteSpace(_opts.ApiKey)) return fallback;
+
+            try
+            {
+                var systemPrompt = AIContextBuilder.Build(request);
+
+                var messages = new List<object>
+                {
+                    new { role = "system", content = systemPrompt }
+                };
+                foreach (var m in request.Messages.Where(m => m.Role != "system"))
+                    messages.Add(new { role = m.Role, content = m.Content });
+
+                var body = new { model = _opts.Model, messages, temperature = 0.3 };
+                var url = "https://integrate.api.nvidia.com/v1/chat/completions";
+
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                cts.CancelAfter(TimeSpan.FromSeconds(20));
+
+                using var msg1 = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+                msg1.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _opts.ApiKey);
+                using var resp1 = await _http.SendAsync(msg1, cts.Token);
+                if (!resp1.IsSuccessStatusCode) return fallback;
+
+                using var stream1 = await resp1.Content.ReadAsStreamAsync(cts.Token);
+                using var doc1 = await JsonDocument.ParseAsync(stream1, cancellationToken: cts.Token);
+                var contentStr = doc1.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString();
+
+                if (!string.IsNullOrWhiteSpace(contentStr))
+                    return new AIChatResponse { Text = contentStr.Trim(), UsedFallback = false, Source = "Nvidia" };
+
+                return fallback;
+            }
+            catch (Exception ex)
+            {
+                _log.LogWarning(ex, "Nvidia AskWithHistoryAsync failed.");
+                return fallback;
+            }
+        }
     }
 }

@@ -14,6 +14,14 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
     {
         private readonly IConnectProApiClient _apiClient;
 
+        private static readonly HashSet<string> DisallowedRoles = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "MobileWorker",
+            "Executive",
+            "Management"
+        };
+
+
         public AdminController(IConnectProApiClient apiClient)
         {
             _apiClient = apiClient;

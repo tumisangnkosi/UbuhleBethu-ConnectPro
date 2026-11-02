@@ -441,7 +441,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Gemini AI Chatbot Section -->
+        <!-- AI Assistant Chat Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -458,31 +458,128 @@
                 android:orientation="vertical"
                 android:padding="16dp">
 
+                <!-- Chat header -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="✨ Gemini AI Site Assistant"
+                    android:text="✨ ConnectPro AI Assistant"
                     android:textColor="@color/colorAiAssistantText"
                     android:textStyle="bold"
                     android:textSize="15sp" />
 
                 <TextView
-                    android:id="@+id/tvGeminiResponseManager"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Ask about budgets, expenses, tasks or site reports"
+                    android:textColor="@color/colorTextSecondary"
+                    android:textSize="11sp" />
+
+                <!-- Message history list -->
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvAiChatManager"
+                    android:layout_width="match_parent"
+                    android:layout_height="220dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@color/colorBackground"
+                    android:padding="8dp"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="true" />
+
+                <!-- Typing indicator -->
+                <TextView
+                    android:id="@+id/tvAiTypingManager"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="✦ Thinking…"
+                    android:textSize="12sp"
+                    android:textColor="@color/colorAiAssistantText"
+                    android:visibility="gone" />
+
+                <!-- Input row -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:hint="Ask anything…"
+                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                        app:boxBackgroundColor="@color/colorInputBackground"
+                        app:boxStrokeColor="@color/colorInputBorder"
+                        android:textColorHint="@color/colorInputHint">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/etAiInputManager"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="textMultiLine|textCapSentences"
+                            android:maxLines="3"
+                            android:imeOptions="actionSend"
+                            android:textColor="@color/colorInputText" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <ImageButton
+                        android:id="@+id/btnAiSendManager"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@color/colorAiAssistantText"
+                        android:src="@android:drawable/ic_menu_send"
+                        android:contentDescription="Send"
+                        app:tint="@android:color/white" />
+                </LinearLayout>
+
+                <!-- Quick prompts -->
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Hello Site Manager! I can help you estimate costs and analyze construction tasks."
-                    android:textSize="13sp"
-                    android:textColor="@color/colorTextSecondary" />
+                    android:orientation="horizontal">
 
-                <Button
-                    android:id="@+id/btnAskGeminiManager"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="ASK GEMINI FOR COST ESTIMATE"
-                    style="@style/Widget.MaterialComponents.Button.TextButton"
-                    android:textColor="@color/colorAiAssistantText" />
+                    <Button
+                        android:id="@+id/btnAiQuickBudget"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="4dp"
+                        android:text="💰 Budget"
+                        android:textSize="11sp"
+                        android:textColor="@color/colorAiAssistantText"
+                        app:strokeColor="@color/colorAiAssistantBorder" />
+
+                    <Button
+                        android:id="@+id/btnAiQuickExpenses"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="4dp"
+                        android:text="📊 Expenses"
+                        android:textSize="11sp"
+                        android:textColor="@color/colorAiAssistantText"
+                        app:strokeColor="@color/colorAiAssistantBorder" />
+
+                    <Button
+                        android:id="@+id/btnAiQuickStatus"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:text="📋 Status"
+                        android:textSize="11sp"
+                        android:textColor="@color/colorAiAssistantText"
+                        app:strokeColor="@color/colorAiAssistantBorder" />
+                </LinearLayout>
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

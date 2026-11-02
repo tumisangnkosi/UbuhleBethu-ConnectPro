@@ -10,7 +10,7 @@ namespace UbuhlebethuConnectPro.Api.Data
             var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole>>();
             var userManager = serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
-            string[] roles = { "Admin", "Office", "SiteManager", "FieldWorker", "Manager", "Executive", "Client", "MobileWorker", "Management" };
+            string[] roles = { "Admin", "Office", "SiteManager", "FieldWorker", "Manager", "Client" };
 
             foreach (var role in roles)
             {
@@ -44,7 +44,7 @@ namespace UbuhlebethuConnectPro.Api.Data
                 ("admin", "admin@connectpro.local", "Admin123!", "Admin"),
                 ("office", "office@connectpro.local", "Office123!", "Office"),
                 ("client", "client@connectpro.local", "Client123!", "Client"),
-                ("manager", "manager@connectpro.local", "Manager123!", "Management"),
+                ("manager", "manager@connectpro.local", "Manager123!", "Manager"),
                 ("site", "site@connectpro.local", "site123", "SiteManager")
             };
 

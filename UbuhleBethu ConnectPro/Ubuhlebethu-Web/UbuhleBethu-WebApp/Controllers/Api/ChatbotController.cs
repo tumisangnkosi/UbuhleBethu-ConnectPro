@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UbuhlebethuConnectPro.Core.Services.AI;
 using UbuhlebethuConnectPro.WebApp.Models.DTOs;
+using System.Security.Claims;
 using System.Threading.Tasks;
 
 namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
@@ -30,20 +31,27 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
             if (string.IsNullOrWhiteSpace(request.Question))
                 return BadRequest("Question is required.");
 
-            string context = "You are the Ubuhlebethu ConnectPro assistant. Here is how to navigate the system:\n" +
-                             "- Quotations: Find, request, and manage quotes by navigating to the 'Quotations' tab on the dashboard.\n" +
-                             "- Projects: To monitor ongoing projects, click on the 'Projects' section in the sidebar.\n" +
-                             "- Invoices: Located under the 'Invoices' tab.\n" +
-                             "- Site Reports: Site managers and field workers can view and submit site reports in the 'Site Reports' module.\n" +
-                             "Be helpful, concise, and direct users to the right tabs based on their questions.";
-            
+            var userRole = User.FindFirstValue(ClaimTypes.Role) ?? "User";
+            var userName = User.Identity?.Name ?? "User";
+
+            var chatReq = new AIChatRequest
+            {
+                UserRole = userRole,
+                UserName = userName
+            };
+
+            var dynamicContext = AIContextBuilder.Build(chatReq);
+
             IAIService selectedService = _autoService;
             if (request.Provider == "gemini") selectedService = _gemini;
             else if (request.Provider == "groq") selectedService = _groq;
             else if (request.Provider == "nvidia") selectedService = _nvidia;
 
-            var result = await selectedService.AskAsync(request.Question, context, "I'm sorry, I couldn't process your request right now.");
-            
+            var result = await selectedService.AskAsync(
+                request.Question, 
+                dynamicContext, 
+                "I'm sorry, I couldn't process your request right now. Please try again or navigate using the dashboard tabs.");
+
             return Ok(new { Answer = result.Text, Fallback = result.UsedFallback });
         }
     }

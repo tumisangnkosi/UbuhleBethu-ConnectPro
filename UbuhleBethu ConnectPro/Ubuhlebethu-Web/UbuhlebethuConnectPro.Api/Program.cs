@@ -160,6 +160,8 @@ try
     builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.GroqAIService>();
     builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.NvidiaAIService>();
     builder.Services.AddScoped<UbuhlebethuConnectPro.Core.Services.AI.IAIService, UbuhlebethuConnectPro.Core.Services.AI.CompositeAIService>();
+    // Phase 3B: Tool executor for AI function calling (accesses project/expense/site-report repos)
+    builder.Services.AddScoped<UbuhlebethuConnectPro.Core.Services.AI.AIToolExecutor>();
 
     // JWT Auth
     var jwtKey = builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("JWT Key not found in configuration.");

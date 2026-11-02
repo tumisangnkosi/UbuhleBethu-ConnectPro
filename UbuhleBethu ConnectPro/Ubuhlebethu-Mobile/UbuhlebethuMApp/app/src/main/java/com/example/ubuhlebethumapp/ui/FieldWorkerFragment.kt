@@ -57,6 +57,11 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import com.example.ubuhlebethumapp.network.TokenStore
+import android.widget.ImageButton
+import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
+import com.example.ubuhlebethumapp.network.ConversationMessage
+import com.example.ubuhlebethumapp.network.ConversationRequest
 
 class FieldWorkerFragment : Fragment(), RefreshableData {
 
@@ -78,6 +83,11 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
     private var photoUri: Uri? = null
     private var currentLocation: Location? = null
     private lateinit var fusedLocationClient: FusedLocationProviderClient
+
+    // AI chat state
+    private val aiChatHistory = mutableListOf<ConversationMessage>()
+    private lateinit var aiChatAdapterWorker: AiChatAdapter
+    private lateinit var rvAiChatWorker: RecyclerView
 
 
     private val prefs by lazy {
@@ -330,6 +340,78 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
 
         view.findViewById<Button>(R.id.btnLogoutFieldWorker).setOnClickListener {
             (requireActivity() as MainActivity).performLogout()
+        }
+
+        // ── AI Chat UI Setup (Field Worker) ────────────────────────────────────────
+        rvAiChatWorker = view.findViewById(R.id.rvAiChatWorker)
+        aiChatAdapterWorker = AiChatAdapter(aiChatHistory)
+        rvAiChatWorker.layoutManager = LinearLayoutManager(requireContext()).apply { stackFromEnd = true }
+        rvAiChatWorker.adapter = aiChatAdapterWorker
+
+        val tvTypingWorker = view.findViewById<TextView>(R.id.tvAiTypingWorker)
+        val etAiInputWorker = view.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.etAiInputWorker)
+        val btnAiSendWorker = view.findViewById<ImageButton>(R.id.btnAiSendWorker)
+
+        // Add welcome message if empty
+        if (aiChatHistory.isEmpty()) {
+            aiChatAdapterWorker.addMessage(ConversationMessage("assistant",
+                "Hello! I'm your AI site assistant. Ask me about your assigned tasks, site status, or how to submit logs."))
+            rvAiChatWorker.scrollToPosition(aiChatAdapterWorker.itemCount - 1)
+        }
+
+        fun sendAiMessageWorker(userText: String) {
+            if (userText.isBlank()) return
+            val ctx = context ?: return
+            val userMsg = ConversationMessage("user", userText)
+            aiChatAdapterWorker.addMessage(userMsg)
+            rvAiChatWorker.scrollToPosition(aiChatAdapterWorker.itemCount - 1)
+            etAiInputWorker.setText("")
+            tvTypingWorker.visibility = android.view.View.VISIBLE
+            btnAiSendWorker.isEnabled = false
+
+            lifecycleScope.launch {
+                try {
+                    val request = ConversationRequest(
+                        messages = aiChatHistory.toList(),
+                        projectId = selectedProjectId,
+                        userRole = "FieldWorker"
+                    )
+                    val response = ApiClient.aiService(ctx).conversation(request)
+                    withContext(Dispatchers.Main) {
+                        tvTypingWorker.visibility = android.view.View.GONE
+                        aiChatAdapterWorker.addMessage(ConversationMessage("assistant", response.answer))
+                        rvAiChatWorker.scrollToPosition(aiChatAdapterWorker.itemCount - 1)
+                        btnAiSendWorker.isEnabled = true
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        tvTypingWorker.visibility = android.view.View.GONE
+                        aiChatAdapterWorker.addMessage(ConversationMessage("assistant",
+                            "⚠️ AI temporarily unavailable. Please check your connection and try again."))
+                        rvAiChatWorker.scrollToPosition(aiChatAdapterWorker.itemCount - 1)
+                        btnAiSendWorker.isEnabled = true
+                    }
+                }
+            }
+        }
+
+        btnAiSendWorker.setOnClickListener {
+            sendAiMessageWorker(etAiInputWorker.text.toString().trim())
+        }
+
+        etAiInputWorker.setOnEditorActionListener { _, actionId, event ->
+            if (actionId == EditorInfo.IME_ACTION_SEND ||
+                (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)) {
+                sendAiMessageWorker(etAiInputWorker.text.toString().trim())
+                true
+            } else false
+        }
+
+        view.findViewById<Button>(R.id.btnAiQuickTasksWorker).setOnClickListener {
+            sendAiMessageWorker("What are my current assigned tasks for this site?")
+        }
+        view.findViewById<Button>(R.id.btnAiQuickProgressWorker).setOnClickListener {
+            sendAiMessageWorker("What is the current progress and status of this site?")
         }
     }
 

@@ -336,5 +336,135 @@
             android:nestedScrollingEnabled="false"
             tools:listitem="@layout/item_attendance" />
 
+        <!-- AI Assistant Chat Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="16dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="2dp"
+            app:cardBackgroundColor="@color/colorAiAssistantBackground"
+            app:strokeColor="@color/colorAiAssistantBorder"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="✨ ConnectPro AI Assistant"
+                    android:textColor="@color/colorAiAssistantText"
+                    android:textStyle="bold"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Ask about your tasks, progress or site info"
+                    android:textColor="@color/colorTextSecondary"
+                    android:textSize="11sp" />
+
+                <!-- Message history list -->
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvAiChatWorker"
+                    android:layout_width="match_parent"
+                    android:layout_height="200dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@color/colorBackground"
+                    android:padding="8dp"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="true" />
+
+                <!-- Typing indicator -->
+                <TextView
+                    android:id="@+id/tvAiTypingWorker"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="✦ Thinking…"
+                    android:textSize="12sp"
+                    android:textColor="@color/colorAiAssistantText"
+                    android:visibility="gone" />
+
+                <!-- Input row -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:hint="Ask anything…"
+                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                        app:boxBackgroundColor="@color/colorInputBackground"
+                        app:boxStrokeColor="@color/colorInputBorder"
+                        android:textColorHint="@color/colorInputHint">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/etAiInputWorker"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="textMultiLine|textCapSentences"
+                            android:maxLines="3"
+                            android:imeOptions="actionSend"
+                            android:textColor="@color/colorInputText" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <ImageButton
+                        android:id="@+id/btnAiSendWorker"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@color/colorAiAssistantText"
+                        android:src="@android:drawable/ic_menu_send"
+                        android:contentDescription="Send"
+                        app:tint="@android:color/white" />
+                </LinearLayout>
+
+                <!-- Quick prompts -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnAiQuickTasksWorker"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="4dp"
+                        android:text="📋 My Tasks"
+                        android:textSize="11sp"
+                        android:textColor="@color/colorAiAssistantText"
+                        app:strokeColor="@color/colorAiAssistantBorder" />
+
+                    <Button
+                        android:id="@+id/btnAiQuickProgressWorker"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:text="📈 Progress"
+                        android:textSize="11sp"
+                        android:textColor="@color/colorAiAssistantText"
+                        app:strokeColor="@color/colorAiAssistantBorder" />
+                </LinearLayout>
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
     </LinearLayout>
 </ScrollView>
