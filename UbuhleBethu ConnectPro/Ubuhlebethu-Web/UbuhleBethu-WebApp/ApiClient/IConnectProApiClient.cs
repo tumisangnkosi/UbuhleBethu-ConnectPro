@@ -98,6 +98,17 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         public string? Reason { get; set; }
     }
 
+    public class DeleteUserRequest
+    {
+        public string Reason { get; set; } = string.Empty;
+    }
+
+    public class DeleteProjectsRequest
+    {
+        public List<Guid> ProjectIds { get; set; } = new List<Guid>();
+        public string? Reason { get; set; }
+    }
+
     /// <summary>Minimal stub for QuoteDto returned by the API.</summary>
     public class QuoteDto
     {
@@ -275,6 +286,8 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task ChangePasswordAsync(string id, ChangePasswordRequest request);
         Task DeactivateUserAsync(string id, DeactivateRequest request);
         Task ReactivateUserAsync(string id, ReactivateRequest request);
+        Task HardDeleteUserAsync(string id, DeleteUserRequest request);
+        Task DeleteProjectsAsync(List<Guid> projectIds, string? reason = null);
         Task<AuditLogsListDto> GetAuditLogsAsync(string? q = null, int page = 1, int pageSize = 20);
         Task<AuditLogsListDto> GetAuditLogsByUserIdAsync(string userId, int page = 1, int pageSize = 20);
         Task<FileContentResult> ExportAuditLogsAsync(string? q = null);

@@ -58,6 +58,21 @@
     </div>
 </div>
 
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show mb-3" role="alert">
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
 <!-- Data Table Wrap -->
 <div class="data-table-wrap">
     <div class="data-table-header">
@@ -68,6 +83,13 @@
             </p>
         </div>
         <div class="table-controls">
+            <button type="button" id="btnDeleteSelected" class="btn btn-danger btn-sm" style="display:none;" onclick="openBatchDeleteModal()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+                <span>Delete Selected (<span id="selectedProjectsCount">0</span>)</span>
+            </button>
             <div class="table-search">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="11" cy="11" r="8" />
@@ -104,6 +126,9 @@
         <table class="data-table" id="jobsTable">
             <thead>
                 <tr>
+                    <th style="width: 38px; text-align: center;">
+                        <input type="checkbox" id="selectAllProjects" class="form-check-input" title="Select all projects" onchange="toggleSelectAllProjects(this)" />
+                    </th>
                     <th class="sortable">Description</th>
                     <th class="sortable">Type</th>
                     <th class="sortable">Progress</th>
@@ -111,7 +136,7 @@
                     <th class="sortable">Invoiced</th>
                     <th class="sortable">Est. Budget</th>
                     <th class="sortable">Client</th>
-                    <th>Actions</th>
+                    <th style="text-align: right; width: 140px;">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -125,6 +150,9 @@
                         string invColor = invoicedPct >= 70 ? "success" : invoicedPct >= 40 ? "warning" : "muted";
 
                         <tr>
+                            <td style="text-align: center;">
+                                <input type="checkbox" class="form-check-input project-cb" value="@item.Id" data-title="@item.Description" data-jobnum="@item.JobNumber" onchange="onProjectCheckboxChange()" />
+                            </td>
                             <td>
                                 <div class="td-primary">@item.Description</div>
                                 <div class="small text-muted">@item.JobNumber</div>
@@ -160,11 +188,19 @@
                                 <span class="fw-600">R</span> @item.EstimatedCost.ToString("N0")
                             </td>
                             <td>@item.ClientName</td>
-                            <td>
-                                <a asp-controller="Dashboard" asp-action="Details" asp-route-id="@item.Id"
-                                   class="btn btn-secondary btn-sm">
-                                    View
-                                </a>
+                            <td style="text-align: right; white-space: nowrap;">
+                                <div class="d-flex align-items-center justify-content-end gap-1">
+                                    <a asp-controller="Dashboard" asp-action="Details" asp-route-id="@item.Id"
+                                       class="btn btn-secondary btn-sm">
+                                        View
+                                    </a>
+                                    <button type="button" class="btn btn-outline-danger btn-sm" title="Delete project" onclick="deleteSingleProject('@item.Id', '@item.Description (@item.JobNumber)')">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;">
+                                            <polyline points="3 6 5 6 21 6"></polyline>
+                                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                                        </svg>
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     }
@@ -172,7 +208,7 @@
                 else
                 {
                     <tr>
-                        <td colspan="8" class="text-center py-4 text-muted">
+                        <td colspan="9" class="text-center py-4 text-muted">
                             No active jobs found.
                         </td>
                     </tr>
@@ -226,6 +262,52 @@
     </div>
 </div>
 
+<!-- Delete Projects Confirmation Modal -->
+<div class="modal fade" id="deleteProjectsModal" tabindex="-1" aria-labelledby="deleteProjectsModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="DeleteProjects" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteProjectsModalLabel" style="color: var(--color-danger); font-weight: 600;">
+                        Confirm Project Deletion
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-flex align-items-start gap-2 p-3 mb-3" style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.3);">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;flex-shrink:0;color:var(--color-danger);margin-top:2px;">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="8" x2="12" y2="12"></line>
+                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                        <div style="font-size:0.88rem; color: #7f1d1d;">
+                            <strong>Warning:</strong> You are about to permanently delete <span id="modalDeleteCountText" class="fw-bold">0 projects</span>.
+                            All associated metrics across the application (order book values, progress %, invoiced sums, and outstanding balances) will automatically recalculate and adjust.
+                        </div>
+                    </div>
+
+                    <label class="form-label fw-bold small text-muted">Projects to be deleted:</label>
+                    <div id="modalSelectedProjectsList" style="max-height:160px; overflow-y:auto; font-size:0.85rem;" class="border rounded p-2 mb-3 bg-light">
+                    </div>
+
+                    <div id="hiddenProjectIdsContainer"></div>
+
+                    <div class="mb-2">
+                        <label for="deleteProjectReason" class="form-label fw-bold" style="font-size:0.85rem;">Reason for Deletion (Optional)</label>
+                        <textarea id="deleteProjectReason" name="reason" class="form-control" rows="2" maxlength="500" placeholder="e.g., Cancelled contract, project closed, data cleanup..."></textarea>
+                        <div class="form-text">This will be permanently recorded in the system audit logs.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Confirm Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script>
         function filterTable() {
@@ -235,6 +317,93 @@
                 var text = row.textContent.toLowerCase();
                 row.style.display = text.includes(query) ? '' : 'none';
             });
+        }
+
+        function toggleSelectAllProjects(master) {
+            var cbs = document.querySelectorAll('.project-cb');
+            cbs.forEach(function(cb) {
+                var row = cb.closest('tr');
+                if (!row || row.style.display !== 'none') {
+                    cb.checked = master.checked;
+                }
+            });
+            onProjectCheckboxChange();
+        }
+
+        function onProjectCheckboxChange() {
+            var cbs = document.querySelectorAll('.project-cb:checked');
+            var totalCbs = document.querySelectorAll('.project-cb');
+            var count = cbs.length;
+
+            var btn = document.getElementById('btnDeleteSelected');
+            var countSpan = document.getElementById('selectedProjectsCount');
+            if (btn && countSpan) {
+                countSpan.textContent = count;
+                btn.style.display = count > 0 ? 'inline-flex' : 'none';
+            }
+
+            var master = document.getElementById('selectAllProjects');
+            if (master) {
+                master.checked = count > 0 && count === totalCbs.length;
+                master.indeterminate = count > 0 && count < totalCbs.length;
+            }
+        }
+
+        function openBatchDeleteModal() {
+            var cbs = document.querySelectorAll('.project-cb:checked');
+            if (cbs.length === 0) return;
+
+            var listDiv = document.getElementById('modalSelectedProjectsList');
+            var hiddenContainer = document.getElementById('hiddenProjectIdsContainer');
+            var countText = document.getElementById('modalDeleteCountText');
+
+            listDiv.innerHTML = '';
+            hiddenContainer.innerHTML = '';
+            countText.textContent = cbs.length + ' project' + (cbs.length === 1 ? '' : 's');
+
+            cbs.forEach(function(cb) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'projectIds';
+                input.value = cb.value;
+                hiddenContainer.appendChild(input);
+
+                var title = cb.getAttribute('data-title') || 'Project';
+                var jobnum = cb.getAttribute('data-jobnum') || '';
+                var item = document.createElement('div');
+                item.className = 'py-1 border-bottom d-flex justify-content-between align-items-center';
+                item.innerHTML = '<span>' + (jobnum ? '<strong>' + jobnum + '</strong>: ' : '') + title + '</span>';
+                listDiv.appendChild(item);
+            });
+
+            var modalEl = document.getElementById('deleteProjectsModal');
+            var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
+        }
+
+        function deleteSingleProject(id, title) {
+            var listDiv = document.getElementById('modalSelectedProjectsList');
+            var hiddenContainer = document.getElementById('hiddenProjectIdsContainer');
+            var countText = document.getElementById('modalDeleteCountText');
+
+            listDiv.innerHTML = '';
+            hiddenContainer.innerHTML = '';
+            countText.textContent = '1 project';
+
+            var input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'projectIds';
+            input.value = id;
+            hiddenContainer.appendChild(input);
+
+            var item = document.createElement('div');
+            item.className = 'py-1 fw-bold';
+            item.textContent = title;
+            listDiv.appendChild(item);
+
+            var modalEl = document.getElementById('deleteProjectsModal');
+            var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
         }
 
         function openAiDraftModal() {

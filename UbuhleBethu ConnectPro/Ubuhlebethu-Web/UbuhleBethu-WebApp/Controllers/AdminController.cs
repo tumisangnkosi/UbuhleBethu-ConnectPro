@@ -274,6 +274,82 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         }
 
         [HttpGet]
+        public async Task<IActionResult> Delete(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                TempData["Error"] = "The user could not be identified.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                var user = await _apiClient.GetUserAsync(id);
+                if (user == null)
+                {
+                    TempData["Error"] = "User not found.";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                if (string.Equals(user.UserName, User.Identity?.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    TempData["Error"] = "You cannot delete your own logged-in admin account.";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                var model = new AdminUserViewModel
+                {
+                    Id = user.Id,
+                    UserName = user.UserName,
+                    Email = user.Email,
+                    Roles = user.Roles
+                };
+                ViewBag.LockoutEnd = user.LockoutEnd;
+                return View(model);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Failed to load user: " + ex.Message;
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
+        [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteConfirmed(string id, string reason)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                TempData["Error"] = "The user could not be identified.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (string.IsNullOrWhiteSpace(reason))
+            {
+                TempData["Error"] = "A deletion reason is required for the audit log.";
+                return RedirectToAction(nameof(Delete), new { id });
+            }
+
+            if (reason.Length > 500)
+            {
+                TempData["Error"] = "Deletion reason must be 500 characters or fewer.";
+                return RedirectToAction(nameof(Delete), new { id });
+            }
+
+            try
+            {
+                await _apiClient.HardDeleteUserAsync(id, new DeleteUserRequest { Reason = reason.Trim() });
+                TempData["Success"] = "User was permanently deleted from the system and recorded in the audit log.";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Failed to delete user: " + ex.Message;
+                return RedirectToAction(nameof(Delete), new { id });
+            }
+        }
+
+        [HttpGet]
         public async Task<IActionResult> EditRoles(string id)
         {
             if (string.IsNullOrWhiteSpace(id))

@@ -97,7 +97,7 @@
                         <tr>
                             <td>@log.Timestamp.ToString("dd MMM yyyy HH:mm")</td>
                             <td>
-                                @if (log.ActionType == "DeactivateUser")
+                                @if (log.ActionType == "HardDeleteUser" || log.ActionType == "DeleteProjects" || log.ActionType == "DeactivateUser")
                                 {
                                     <span class="badge badge-danger">@log.ActionType</span>
                                 }

@@ -135,6 +135,82 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             return Ok(job);
         }
 
+        public class DeleteProjectsRequest
+        {
+            public List<Guid> ProjectIds { get; set; } = new List<Guid>();
+            public string? Reason { get; set; }
+        }
+
+        [HttpPost("jobs/delete")]
+        [Authorize(Roles = "Admin,SystemAdmin,Office,Manager,Management,Executive")]
+        public async Task<IActionResult> DeleteProjects([FromBody] DeleteProjectsRequest request)
+        {
+            if (request?.ProjectIds == null || !request.ProjectIds.Any())
+            {
+                return BadRequest(new { error = "No project IDs provided." });
+            }
+
+            var projects = await _dbContext.Projects
+                .Where(p => request.ProjectIds.Contains(p.Id))
+                .ToListAsync();
+
+            if (!projects.Any())
+            {
+                return NotFound(new { error = "No matching projects found." });
+            }
+
+            var currentAdmin = User.Identity?.Name ?? "System";
+
+            foreach (var p in projects)
+            {
+                p.IsDeleted = true;
+
+                var tasks = await _dbContext.MaterialTasks.Where(t => t.ProjectId == p.Id).ToListAsync();
+                foreach (var t in tasks) t.IsDeleted = true;
+
+                var reports = await _dbContext.SiteReports.Where(r => r.ProjectId == p.Id).ToListAsync();
+                foreach (var r in reports) r.IsDeleted = true;
+
+                try
+                {
+                    var pid = p.Id.ToString();
+                    await _dbContext.Database.ExecuteSqlRawAsync("DELETE FROM \"ProjectActivities\" WHERE \"ProjectId\" = {0}", pid);
+                }
+                catch { /* Ignore if table doesn't exist yet */ }
+            }
+
+            _dbContext.AuditLogs.Add(new AuditLog
+            {
+                ActionType = "DeleteProjects",
+                PerformedBy = currentAdmin,
+                TargetUserId = string.Empty,
+                Reason = string.IsNullOrWhiteSpace(request?.Reason) ? "Administrative project deletion" : request.Reason,
+                Details = $"Deleted {projects.Count} project(s): {string.Join(", ", projects.Select(p => p.Title + " [" + p.QuoteReference + "]"))}.",
+                Timestamp = DateTime.UtcNow
+            });
+
+            await _dbContext.SaveChangesAsync();
+
+            return Ok(new { message = $"Successfully deleted {projects.Count} project(s)." });
+        }
+
+        [HttpDelete("jobs/{id}")]
+        [HttpPost("jobs/{id}/delete")]
+        [Authorize(Roles = "Admin,SystemAdmin,Office,Manager,Management,Executive")]
+        public async Task<IActionResult> DeleteSingleJob(string id)
+        {
+            if (!Guid.TryParse(id, out var projectGuid))
+            {
+                return BadRequest(new { error = "Invalid project ID format." });
+            }
+
+            return await DeleteProjects(new DeleteProjectsRequest
+            {
+                ProjectIds = new List<Guid> { projectGuid },
+                Reason = "Single project deletion by administrator"
+            });
+        }
+
         // ---- project activities (daily logs, milestones, purchase orders, documents, client contact) ----
 
         public class ActivityRequest

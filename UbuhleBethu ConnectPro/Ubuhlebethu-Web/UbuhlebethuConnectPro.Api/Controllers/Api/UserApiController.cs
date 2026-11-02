@@ -304,6 +304,66 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         }
 
         // =====================================================
+        // POST: api/v1/users/{id}/delete
+        // =====================================================
+
+        [HttpPost("{id}/delete")]
+        [Authorize(Roles = "Admin,SystemAdmin")]
+        public async Task<IActionResult> HardDeleteUser(
+            string id,
+            [FromBody] DeleteUserRequest request)
+        {
+            var user = await _userManager.FindByIdAsync(id);
+
+            if (user == null)
+                return NotFound();
+
+            var currentAdmin = User.Identity?.Name ?? "System";
+            if (string.Equals(user.UserName, currentAdmin, StringComparison.OrdinalIgnoreCase))
+            {
+                return BadRequest(new { error = "You cannot delete your own admin account." });
+            }
+
+            var username = user.UserName ?? id;
+            var email = user.Email ?? "No email";
+            var roles = await _userManager.GetRolesAsync(user);
+
+            // 1. Audit log the hard delete
+            _dbContext.AuditLogs.Add(new AuditLog
+            {
+                ActionType = "HardDeleteUser",
+                PerformedBy = currentAdmin,
+                TargetUserId = user.Id,
+                Reason = string.IsNullOrWhiteSpace(request?.Reason) ? "Administrative hard delete" : request.Reason,
+                Details = $"Permanently deleted user '{username}' ({email}) with roles: {string.Join(", ", roles)}.",
+                Timestamp = DateTime.UtcNow
+            });
+
+            await _dbContext.SaveChangesAsync();
+
+            // 2. Remove roles to ensure no orphaned role mappings
+            if (roles.Any())
+            {
+                await _userManager.RemoveFromRolesAsync(user, roles);
+            }
+
+            // 3. Perform hard delete on Identity user
+            var result = await _userManager.DeleteAsync(user);
+            if (!result.Succeeded)
+            {
+                user.IsDeleted = true;
+                user.LockoutEnd = DateTimeOffset.UtcNow.AddYears(100);
+                user.LockoutEnabled = true;
+                await _userManager.UpdateAsync(user);
+            }
+
+            return Ok(new MessageResponse
+            {
+                Message = $"User '{username}' was permanently deleted."
+            });
+        }
+
+        // =====================================================
         // GET: api/v1/users/{id}/roles
         // =====================================================
 
@@ -695,6 +755,11 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         }
 
         public class ReactivateRequest
+        {
+            public string? Reason { get; set; }
+        }
+
+        public class DeleteUserRequest
         {
             public string? Reason { get; set; }
         }

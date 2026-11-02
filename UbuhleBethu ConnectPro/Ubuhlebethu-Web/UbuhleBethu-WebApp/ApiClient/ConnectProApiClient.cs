@@ -188,6 +188,19 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             response.EnsureSuccessStatusCode();
         }
 
+        public async Task HardDeleteUserAsync(string id, DeleteUserRequest request)
+        {
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/users/{id}/delete", request);
+            await ThrowIfRejectedAsync(response);
+        }
+
+        public async Task DeleteProjectsAsync(List<Guid> projectIds, string? reason = null)
+        {
+            var request = new DeleteProjectsRequest { ProjectIds = projectIds, Reason = reason };
+            var response = await _httpClient.PostAsJsonAsync("api/v1/dashboard/jobs/delete", request);
+            await ThrowIfRejectedAsync(response);
+        }
+
         // ─────────────────────────────────────────────────────────────────────
         // Audit Logs (Implements IConnectProApiClient returning AuditLogsListDto)
         // ─────────────────────────────────────────────────────────────────────

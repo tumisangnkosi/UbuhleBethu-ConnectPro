@@ -53,6 +53,31 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             }
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Admin,SystemAdmin,Management,Manager,Office")]
+        public async Task<IActionResult> DeleteProjects([FromForm] List<Guid> projectIds, [FromForm] string? reason)
+        {
+            if (projectIds == null || !projectIds.Any())
+            {
+                TempData["Error"] = "Please select at least one project to delete.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                await _apiClient.DeleteProjectsAsync(projectIds, reason);
+                TempData["Success"] = $"Successfully deleted {projectIds.Count} project(s). Progress, outstanding balances, and system metrics have been automatically updated.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to delete projects.");
+                TempData["Error"] = "Failed to delete projects: " + ex.Message;
+            }
+
+            return RedirectToAction(nameof(Index));
+        }
+
         [Authorize(Roles = "Client,Admin")]
         public async Task<IActionResult> ClientPortal(DateTime? from = null, DateTime? to = null, string? status = null)
         {

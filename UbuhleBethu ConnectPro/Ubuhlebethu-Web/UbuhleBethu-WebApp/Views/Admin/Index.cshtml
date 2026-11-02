@@ -98,7 +98,8 @@
                     <td style="padding: 16px 20px; text-align: right; white-space: nowrap;">
                         <a asp-action="EditUser" asp-route-id="@u.Id" class="btn btn-primary btn-sm" style="margin-right: 6px;">Edit User</a>
                         <a asp-action="Details" asp-route-id="@u.Id" class="btn btn-secondary btn-sm" style="margin-right: 6px;">Details</a>
-                        <a asp-action="CreateUser" class="btn btn-success btn-sm">Add User</a>
+                        <a asp-action="CreateUser" class="btn btn-success btn-sm" style="margin-right: 6px;">Add User</a>
+                        <a asp-action="Delete" asp-route-id="@u.Id" class="btn btn-outline-danger btn-sm" title="Permanently delete user">Delete</a>
                     </td>
                 </tr>
             }
