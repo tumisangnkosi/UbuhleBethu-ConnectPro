@@ -197,11 +197,16 @@ try
     app.UseMiddleware<GlobalExceptionMiddleware>();
     app.UseExceptionHandler();
 
-    if (app.Environment.IsDevelopment())
+    // Always enable Swagger UI & JSON endpoints
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
     {
-        app.UseSwagger();
-        app.UseSwaggerUI();
-    }
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "UbuhleBethu ConnectPro API v1");
+        c.RoutePrefix = "swagger";
+    });
+
+    // Root redirect to Swagger
+    app.MapGet("/", () => Results.Redirect("/swagger"));
 
     if (!app.Environment.IsDevelopment())
     {

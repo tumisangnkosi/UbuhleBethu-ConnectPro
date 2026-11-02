@@ -129,6 +129,13 @@ try
         name: "default",
         pattern: "{controller=Home}/{action=Index}/{id?}");
 
+    // Redirect /swagger from WebApp to API Swagger UI
+    app.MapGet("/swagger", (IConfiguration config) =>
+    {
+        var apiBaseUrl = config["Api:BaseUrl"] ?? "http://localhost:5025";
+        return Results.Redirect($"{apiBaseUrl}/swagger");
+    });
+
     app.Run();
 }
 catch (Exception ex)
