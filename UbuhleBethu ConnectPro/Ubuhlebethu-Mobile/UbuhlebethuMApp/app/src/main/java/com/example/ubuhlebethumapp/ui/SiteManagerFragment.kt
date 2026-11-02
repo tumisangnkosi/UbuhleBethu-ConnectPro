@@ -61,15 +61,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
-import com.example.ubuhlebethumapp.network.TokenStore
-import android.content.Context
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.workDataOf
-import com.example.ubuhlebethumapp.worker.SyncWorker
 import android.widget.ImageButton
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
@@ -320,25 +311,72 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                 launchCamera()
             }
 
-            val tvGemini = view.findViewById<TextView>(R.id.tvGeminiResponseManager)
-            view.findViewById<Button>(R.id.btnAskGeminiManager).setOnClickListener {
-                tvGemini.text = "Loading AI response..."
+            // ── AI Chat UI Setup (Site Manager) ────────────────────────────────────────
+            rvAiChat = view.findViewById(R.id.rvAiChatManager)
+            aiChatAdapter = AiChatAdapter(aiChatHistory)
+            rvAiChat.layoutManager = LinearLayoutManager(requireContext()).apply { stackFromEnd = true }
+            rvAiChat.adapter = aiChatAdapter
+
+            val tvTypingManager = view.findViewById<TextView>(R.id.tvAiTypingManager)
+            val etAiInputManager = view.findViewById<TextInputEditText>(R.id.etAiInputManager)
+            val btnAiSendManager = view.findViewById<ImageButton>(R.id.btnAiSendManager)
+
+            if (aiChatHistory.isEmpty()) {
+                aiChatAdapter.addMessage(ConversationMessage("assistant", "Hello! I'm your AI site assistant. Ask me about budgets, expenses, site reports, or project status."))
+                rvAiChat.scrollToPosition(aiChatAdapter.itemCount - 1)
+            }
+
+            fun sendAiMessageManager(userText: String) {
+                if (userText.isBlank()) return
+                val ctx = context ?: return
+                val userMsg = ConversationMessage("user", userText)
+                aiChatAdapter.addMessage(userMsg)
+                rvAiChat.scrollToPosition(aiChatAdapter.itemCount - 1)
+                etAiInputManager.setText("")
+                tvTypingManager.visibility = View.VISIBLE
+                btnAiSendManager.isEnabled = false
+
                 lifecycleScope.launch {
-                    val ctx = context ?: return@launch
                     try {
-                        val response = ApiClient.aiService(ctx).askChatbot(
-                            com.example.ubuhlebethumapp.network.ChatAskRequest("Provide a material cost breakdown and estimate for the active construction project.")
+                        val request = ConversationRequest(
+                            messages = aiChatHistory.toList(),
+                            projectId = selectedProjectId,
+                            userRole = "SiteManager"
                         )
-                        val resultText = response.answer ?: response.suggestion
-                        if (!resultText.isNullOrBlank()) {
-                            tvGemini.text = "✨ Gemini: $resultText"
-                        } else {
-                            tvGemini.text = "⚠️ AI estimate service temporarily unavailable."
+                        val response = ApiClient.aiService(ctx).conversation(request)
+                        withContext(Dispatchers.Main) {
+                            tvTypingManager.visibility = View.GONE
+                            aiChatAdapter.addMessage(ConversationMessage("assistant", response.answer))
+                            rvAiChat.scrollToPosition(aiChatAdapter.itemCount - 1)
+                            btnAiSendManager.isEnabled = true
                         }
                     } catch (_: Exception) {
-                        tvGemini.text = "⚠️ AI estimate service temporarily unavailable."
+                        withContext(Dispatchers.Main) {
+                            tvTypingManager.visibility = View.GONE
+                            aiChatAdapter.addMessage(ConversationMessage("assistant", "⚠️ AI temporarily unavailable. Please check your connection and try again."))
+                            rvAiChat.scrollToPosition(aiChatAdapter.itemCount - 1)
+                            btnAiSendManager.isEnabled = true
+                        }
                     }
                 }
+            }
+
+            btnAiSendManager.setOnClickListener { sendAiMessageManager(etAiInputManager.text.toString().trim()) }
+            etAiInputManager.setOnEditorActionListener { _, actionId, event ->
+                if (actionId == EditorInfo.IME_ACTION_SEND || (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)) {
+                    sendAiMessageManager(etAiInputManager.text.toString().trim())
+                    true
+                } else false
+            }
+
+            view.findViewById<Button>(R.id.btnAiQuickBudget).setOnClickListener {
+                sendAiMessageManager("What is the budget status for the current project?")
+            }
+            view.findViewById<Button>(R.id.btnAiQuickExpenses).setOnClickListener {
+                sendAiMessageManager("Show me the recent expenses for this project.")
+            }
+            view.findViewById<Button>(R.id.btnAiQuickStatus).setOnClickListener {
+                sendAiMessageManager("What is the current progress and status of this project?")
             }
 
             val etExpenseTitle = view.findViewById<TextInputEditText>(R.id.etExpenseTitle)
