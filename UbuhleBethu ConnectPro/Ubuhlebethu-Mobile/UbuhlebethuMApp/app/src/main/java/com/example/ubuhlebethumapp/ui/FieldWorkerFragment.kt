@@ -56,6 +56,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import com.example.ubuhlebethumapp.network.TokenStore
 
 class FieldWorkerFragment : Fragment(), RefreshableData {
 
@@ -78,9 +79,30 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
     private var currentLocation: Location? = null
     private lateinit var fusedLocationClient: FusedLocationProviderClient
 
+
     private val prefs by lazy {
-        requireContext().getSharedPreferences("field_worker_prefs", Context.MODE_PRIVATE)
+        val ctx = requireContext()
+
+        val username = TokenStore.getUsername(ctx)
+            ?.trim()
+            ?.lowercase(java.util.Locale.ROOT)
+            ?: ""
+
+        require(username.isNotBlank()) {
+            "An authenticated username is required for attendance."
+        }
+
+        val accountKey = java.security.MessageDigest
+            .getInstance("SHA-256")
+            .digest(username.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+        ctx.getSharedPreferences(
+            "field_worker_prefs_$accountKey",
+            Context.MODE_PRIVATE
+        )
     }
+
 
     private val takePictureLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
         if (success) {
@@ -151,8 +173,11 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
         rvActiveTasks.layoutManager = LinearLayoutManager(requireContext())
         rvActiveTasks.adapter = TasksAdapter(emptyList()) {}
 
-        val storedUsername = com.example.ubuhlebethumapp.network.TokenStore.getUsername(requireContext())
-        val savedName = prefs.getString(KEY_NAME, storedUsername ?: "")
+        val storedUsername = TokenStore.getUsername(requireContext()).orEmpty()
+
+        val savedName = prefs.getString(KEY_NAME, null)
+            ?: storedUsername
+
         etName.setText(savedName)
 
         activeAttendanceId = prefs.getInt(KEY_ATTENDANCE_ID, -1)
@@ -288,40 +313,82 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
     }
 
     private fun loadAssignedTasks() {
-        lifecycleScope.launch(Dispatchers.IO) {
+        viewLifecycleOwner.lifecycleScope.launch {
             val ctx = context ?: return@launch
-            val db = AppDatabase.getDatabase(ctx)
-            val apiTasks = try {
-                ApiClient.taskService(ctx).getTasks(selectedProjectId).map {
-                    AssignedTaskEntity(it.id, it.projectId, it.taskTitle, it.assignedWorker, it.isCompleted)
+            val projectId = selectedProjectId
+
+            // Clear tasks from any previous project or user.
+            rvActiveTasks.adapter = TasksAdapter(emptyList()) {}
+
+            try {
+                // The API determines which tasks the
+                // authenticated Field Worker can access.
+                val apiTasks = withContext(Dispatchers.IO) {
+                    ApiClient.taskService(ctx)
+                        .getTasks(projectId)
                 }
-            } catch (e: Exception) {
-                emptyList()
-            }
 
-            val tasks = if (apiTasks.isNotEmpty()) {
-                db.appDao().insertAssignedTasks(apiTasks)
-                apiTasks
-            } else {
-                db.appDao().getAllAssignedTasks()
-            }
+                val tasks = apiTasks.map {
+                    AssignedTaskEntity(
+                        id = it.id,
+                        projectId = it.projectId,
+                        taskTitle = it.taskTitle,
+                        assignedWorker = it.assignedWorker,
+                        isCompleted = it.isCompleted
+                    )
+                }
 
-            withContext(Dispatchers.Main) {
-                if (!isAdded) return@withContext
+                // Ignore responses for a previously selected project.
+                if (!isAdded || selectedProjectId != projectId) {
+                    return@launch
+                }
+
                 rvActiveTasks.adapter = TasksAdapter(tasks) { updatedTask ->
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        val innerCtx = context ?: return@launch
-                        AppDatabase.getDatabase(innerCtx).appDao().insertAssignedTask(updatedTask)
+                    viewLifecycleOwner.lifecycleScope.launch {
                         try {
                             if (updatedTask.isCompleted) {
-                                ApiClient.taskService(innerCtx).completeTask(updatedTask.id)
+                                withContext(Dispatchers.IO) {
+                                    ApiClient.taskService(ctx)
+                                        .completeTask(updatedTask.id)
+                                }
+
+                                Toast.makeText(
+                                    ctx,
+                                    "Task completed successfully",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
-                        } catch (e: Exception) {}
+
+                            loadAssignedTasks()
+
+                        } catch (e: Exception) {
+                            Toast.makeText(
+                                ctx,
+                                "Unable to update task",
+                                Toast.LENGTH_SHORT
+                            ).show()
+
+                            // Reload the authorized server state.
+                            loadAssignedTasks()
+                        }
                     }
                 }
+
+            } catch (e: Exception) {
+                if (!isAdded) return@launch
+
+                // Never display unrestricted cached tasks.
+                rvActiveTasks.adapter = TasksAdapter(emptyList()) {}
+
+                Toast.makeText(
+                    ctx,
+                    "Unable to load assigned tasks",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
+
 
     override fun refreshData() {
         if (!isAdded || view == null || !::spProjectSelect.isInitialized || !::rvAttendance.isInitialized || !::rvActiveTasks.isInitialized) return

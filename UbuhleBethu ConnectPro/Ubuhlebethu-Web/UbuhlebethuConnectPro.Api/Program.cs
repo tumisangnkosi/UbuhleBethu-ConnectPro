@@ -181,12 +181,58 @@ try
     // Enforce HTTPS
     if (!builder.Environment.IsDevelopment())
     {
+<<<<<<< HEAD
         builder.Services.AddHsts(options =>
         {
             options.Preload = true;
             options.IncludeSubDomains = true;
             options.MaxAge = TimeSpan.FromDays(365);
         });
+=======
+        options.Preload = true;
+        options.IncludeSubDomains = true;
+        options.MaxAge = TimeSpan.FromDays(365);
+    });
+}
+
+var app = builder.Build();
+
+app.UseMiddleware<GlobalExceptionMiddleware>();
+app.UseExceptionHandler();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+    // Redirect to HTTPS except during local development
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseHttpsRedirection();
+    }
+
+    app.UseCors();
+
+app.UseRateLimiter();
+// Automatically apply EF Migrations, then seed. Separate try blocks so a seeding problem is never hidden by
+// (or hides) a migration problem.
+using (var scope = app.Services.CreateScope())
+{
+    try
+    {
+        var dbContext = scope.ServiceProvider.GetRequiredService<UbuhlebethuConnectPro.WebApp.Data.ApplicationDbContext>();
+        dbContext.Database.Migrate();
+        Log.Information("Database migrations applied successfully.");
+    }
+    catch (Exception ex)
+    {
+        Log.Error(ex, "An error occurred while applying database migrations.");
+>>>>>>> 606c4be9981fdf9fa9481306bb3c57b5f8d1a6fe
     }
 
     var app = builder.Build();
