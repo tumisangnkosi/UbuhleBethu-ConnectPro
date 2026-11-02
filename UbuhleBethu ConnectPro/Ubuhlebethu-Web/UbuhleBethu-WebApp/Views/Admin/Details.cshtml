@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "User Details";
     var lockout = ViewBag.LockoutEnd as System.DateTimeOffset?;
+    var isLockedOut = lockout.HasValue && lockout.Value > System.DateTimeOffset.UtcNow;
 }
 
 <h2>User Details</h2>
@@ -15,8 +16,18 @@
         <p><strong>Username:</strong> @Model.UserName</p>
         <p><strong>Email:</strong> @Model.Email</p>
         <p><strong>Roles:</strong> @string.Join(", ", Model.Roles)</p>
-        <p><strong>Locked Out:</strong> @(lockout.HasValue ? "Yes" : "No")</p>
-        @if (lockout.HasValue)
+        <p>
+            <strong>Account Status:</strong>
+            @if (isLockedOut)
+            {
+                <span class="badge" style="background: rgba(239, 68, 68, 0.12); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); font-weight: 600; padding: 4px 8px; border-radius: var(--radius-sm);">Locked Out / Inactive</span>
+            }
+            else
+            {
+                <span class="badge" style="background: rgba(34, 197, 94, 0.12); color: #16a34a; border: 1px solid rgba(34, 197, 94, 0.3); font-weight: 600; padding: 4px 8px; border-radius: var(--radius-sm);">Active</span>
+            }
+        </p>
+        @if (isLockedOut && lockout.HasValue)
         {
             <p><strong>Lockout End:</strong> @lockout.Value.ToLocalTime().ToString("g")</p>
         }
@@ -56,16 +67,63 @@
     </div>
 }
 
-<div class="d-flex gap-2">
-    <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#deactivateModal">Deactivate (Lockout)</button>
+<div class="d-flex align-items-center gap-2 flex-wrap mt-4">
+    <a asp-action="EditUser" asp-route-id="@Model.Id" class="btn btn-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+        </svg>
+        Edit User
+    </a>
 
-    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#reactivateModal">Reactivate</button>
+    @if (isLockedOut)
+    {
+        <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#reactivateModal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            Reactivate Account
+        </button>
+    }
+    else
+    {
+        <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#deactivateModal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+            </svg>
+            Deactivate (Lockout)
+        </button>
+    }
 
-    <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#resetPasswordModal">Reset Password</button>
+    <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#resetPasswordModal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+        Reset Password
+    </button>
 
-    <a asp-action="EditRoles" asp-route-id="@Model.Id" class="btn btn-outline-primary">Edit Roles</a>
-    <a asp-action="AuditLogs" class="btn btn-outline-secondary">View Audit Logs</a>
-    <a asp-action="Index" class="btn btn-link">Back</a>
+    <a asp-action="AuditLogs" asp-route-q="@Model.UserName" class="btn btn-secondary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="8" y1="6" x2="21" y2="6"></line>
+            <line x1="8" y1="12" x2="21" y2="12"></line>
+            <line x1="8" y1="18" x2="21" y2="18"></line>
+            <line x1="3" y1="6" x2="3.01" y2="6"></line>
+            <line x1="3" y1="12" x2="3.01" y2="12"></line>
+            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+        </svg>
+        View Audit Logs
+    </a>
+
+    <a asp-action="Index" class="btn btn-secondary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+        Back to Users
+    </a>
 </div>
 
 @* Reactivate confirmation modal *@

@@ -39,7 +39,7 @@
                     </svg>
                     <input type="text" name="search" value="@ViewBag.Search" placeholder="Search username or email..." />
                 </div>
-                <select name="role" class="form-select" style="width:auto; min-width:190px; border:2px solid #9b1c1c; border-radius:6px; padding:9px 14px; font-size:1rem; font-weight:600; color:#111; background-color:#fff;">
+                <select name="role" class="form-select" style="width:auto; min-width:140px; padding: 6px 12px; font-size: 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--color-border); background-color:#fff;">
                     <option value="">All Roles</option>
                     @foreach(var r in (List<string>)ViewBag.AvailableRoles)
                     {
@@ -53,8 +53,15 @@
                         }
                     }
                 </select>
-                <button class="btn btn-primary" style="padding: 6px 16px; font-size: 0.85rem;">Filter</button>
-                <button type="button" class="btn btn-outline-secondary" style="padding: 9px 20px; font-size: 1rem;" onclick="exportTableToPdf('usersTable', 'System Users', 'system-users')">Download PDF</button>
+                <button class="btn btn-primary" type="submit">Filter</button>
+                <button type="button" class="btn btn-secondary" onclick="exportTableToPdf('usersTable', 'System Users', 'system-users')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    Download PDF
+                </button>
             </form>
         </div>
     </div>
@@ -89,9 +96,9 @@
                         }
                     </td>
                     <td style="padding: 16px 20px; text-align: right; white-space: nowrap;">
-                        <a asp-action="EditUser" asp-route-id="@u.Id" class="btn btn-primary" style="padding: 4px 12px; font-size: 0.8rem; margin-right: 8px;">Edit User</a>
-                        <a asp-action="Details" asp-route-id="@u.Id" class="btn btn-outline-secondary" style="padding: 4px 12px; font-size: 0.8rem; margin-right: 8px;">Details</a>
-                        <a asp-action="CreateUser" class="btn btn-success" style="padding: 4px 12px; font-size: 0.8rem;">Add User</a>
+                        <a asp-action="EditUser" asp-route-id="@u.Id" class="btn btn-primary btn-sm" style="margin-right: 6px;">Edit User</a>
+                        <a asp-action="Details" asp-route-id="@u.Id" class="btn btn-secondary btn-sm" style="margin-right: 6px;">Details</a>
+                        <a asp-action="CreateUser" class="btn btn-success btn-sm">Add User</a>
                     </td>
                 </tr>
             }
