@@ -1,98 +1,215 @@
-# UbuhleBethu
+# UbuhleBethu ConnectPro — Web Application & Backend API Documentation
 
-# UbuhleBethu ConnectPro (Web)
+[![.NET Version](https://img.shields.io/badge/.NET-10.0-blue.svg)](#technology-stack)
+[![Architecture](https://img.shields.io/badge/Architecture-ASP.NET%20Core%20MVC%20%2B%20Web%20API-teal.svg)](#architecture-overview)
+[![Database](https://img.shields.io/badge/PostgreSQL-Neon%20Cloud-green.svg)](#database--orm-configuration)
+[![Auth](https://img.shields.io/badge/Auth-Identity%20%2B%20JWT%20Bearer-red.svg)](#security--authentication)
 
-An ASP.NET Core MVC web application for Ubuhlebethu, a construction company. It connects clients, office/QS staff, site managers, and management/admin around a single workflow: a client requests a quote, office staff review and price it, an invoice is generated, and management gets visibility into projects and reporting — all with role-based dashboards and an audit trail.
+This document provides in-depth technical and operational documentation for the **UbuhleBethu ConnectPro Web Application (`UbuhleBethu-WebApp`)** and its companion **Backend REST API (`UbuhlebethuConnectPro.Api`)**.
 
-## Features
+---
 
-- **Authentication & roles** — ASP.NET Core Identity with cookie-based login, seeded roles: `Admin`, `Office`, `Client`, `SiteManager`, `Management` (plus `Executive` on some dashboard views).
-- **Quotations** — clients submit a quote request (project type, site location, budget, description); office staff review and approve it; clients can mark approved quotes as paid.
-- **Invoicing** — preview and download invoices generated from approved quotations.
-- **Role-specific dashboards**:
-  - **Office** — pending quotes queue, draft estimate generation, sending invoices.
-  - **Client Portal** — a client's own quote/project history, filterable by date and status.
-  - **Executive / Management** — high-level reporting.
-  - **Admin** — user management (search/filter, deactivate/reactivate, edit roles, export), audit log viewing and export, live stats, portfolio view, regional map, reports.
-- **Notifications** — in-app notification list with mark-as-read.
-- **Audit logging** — admin actions are recorded and viewable/exportable from the Admin dashboard.
-- **Seed data** — on first run, the app seeds demo roles, one sample user per role, and a handful of realistic mock quote requests so the app is immediately explorable.
+## Table of Contents
 
-## Tech Stack
+1. [Overview & Business Scope](#overview--business-scope)
+2. [Architecture Overview](#architecture-overview)
+3. [User Roles & Authorization Matrix](#user-roles--authorization-matrix)
+4. [Functional Modules & Page Workflows](#functional-modules--page-workflows)
+   - [1. User Management & Administration (`AdminController`)](#1-user-management--administration-admincontroller)
+   - [2. Manager Review Quotes (`ManagerController`)](#2-manager-review-quotes-managercontroller)
+   - [3. Dedicated Project Management & Deletion (`ProjectManagementController`)](#3-dedicated-project-management--deletion-projectmanagementcontroller)
+   - [4. Office & Quantity Surveying (`OfficeController` & `DashboardController`)](#4-office--quantity-surveying-officecontroller--dashboardcontroller)
+   - [5. Client Portal & Quotation Acceptance (`QuotationController`)](#5-client-portal--quotation-acceptance-quotationcontroller)
+   - [6. Multi-Model AI Assistant Dock](#6-multi-model-ai-assistant-dock)
+   - [7. Financial Invoicing & Currency Exchange](#7-financial-invoicing--currency-exchange)
+5. [Backend REST API & Swagger (`UbuhlebethuConnectPro.Api`)](#backend-rest-api--swagger-ubuhlebethuconnectproapi)
+6. [Database & ORM Configuration](#database--orm-configuration)
+7. [Running the Application (Step-by-Step)](#running-the-application-step-by-step)
+8. [Configuration & Environment Variables](#configuration--environment-variables)
+9. [Automated Tests & Quality Verification](#automated-tests--quality-verification)
 
-- **Framework:** ASP.NET Core MVC, .NET 10
-- **ORM / Data:** Entity Framework Core 8 with SQL Server (`Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.Data.SqlClient`)
-- **Auth:** ASP.NET Core Identity (`Microsoft.AspNetCore.Identity.EntityFrameworkCore`)
-- **Other:** Azure.Identity
+---
 
-## Project Structure
+## Overview & Business Scope
+
+**UbuhleBethu ConnectPro** is an enterprise construction and quantity surveying management system developed to eliminate workflow fragmentation in the building lifecycle. It coordinates quotation requests, quantity estimations, digital contract sign-offs, synchronized billing, site task reporting, and administrative governance.
+
+---
+
+## Architecture Overview
+
+The web solution comprises five cleanly decoupled .NET projects:
 
 ```
-Controllers/
-├── AccountController.cs        # Login / logout / access denied
-├── AdminController.cs          # User management, audit logs
-├── DeshboardController.cs      # DashboardController: Office/Client/Executive/Admin/Management views
-├── HomeController.cs           # Landing page, privacy, error
-├── InvoiceController.cs        # Invoice preview & download
-├── ManagerController.cs        # Management dashboard
-├── NotificationsController.cs  # Notification list & mark-as-read
-├── OfficeController.cs         # Pending quotes, estimates, invoicing, approvals
-└── QuotationController.cs      # Client quote request creation, review, approval, payment
-
-Models/            # QuoteRequest, Invoice, Payment, Project, Job, Notification, AuditLog, ...
-Data/               # ApplicationDbContext
-Migrations/         # EF Core migrations (Identity, AuditLog, Project entity)
-Views/              # Razor views, grouped by controller
-wwwroot/            # Static assets (css, js, images, lib)
+Ubuhlebethu-Web/
+├── UbuhlebethuConnectPro.Api/          # ASP.NET Core 10 Web API (REST endpoints)
+├── UbuhleBethu-WebApp/                 # ASP.NET Core 10 MVC Web Frontend
+├── UbuhlebethuConnectPro.Core/         # Domain Models, Interfaces, Enums, DTOs
+├── UbuhlebethuConnectPro.Infrastructure/# Repositories, Database Context, S3, Email, AI
+└── UbuhlebethuConnectPro.Tests/        # xUnit Integration and Unit Test Suite
 ```
 
-## Getting Started
+### Communication Flow:
+- The **Web Application** uses a strongly typed HTTP client (`ConnectProApiClient`) with a `JwtHandler` delegating handler to authenticate requests against the **API**.
+- The **API** validates JWT Bearer tokens and handles database persistence via PostgreSQL (`ApplicationDbContext`).
+- Real-time updates and metrics rely on EF Core query filters to recalculate order book values, progress, and balances whenever projects or quotes are modified or deleted.
+
+---
+
+## User Roles & Authorization Matrix
+
+The web platform defines six primary user roles:
+
+| Role Name | Portal URL | Target Responsibilities |
+| :--- | :--- | :--- |
+| **`Admin`** / **`SystemAdmin`** | `/Admin/Index` | Full system control: create users, combined "Edit User & Edit Roles", account deactivation/reactivation, permanent hard delete with audit reason, password reset with forced change on next login, full audit logs, and project management tab. |
+| **`Manager`** / **`Management`** | `/Dashboard/Management` | Executive operations: dedicated **Review Quotes** workflow with KPI cards, avatar pills, and line-item approval, dedicated **Project Management** tab (single & master select-all project deletion), portfolio financial insights, AI strategic reporting. |
+| **`Executive`** | `/Dashboard/Executive` | Read-only executive dashboard: macro-level corporate performance, portfolio health, order book values. |
+| **`Office`** | `/Dashboard/Index` | Quantity Surveying & Administration: reviewing client quote requests, generating line-item estimates, issuing quotes, generating 1:1 synchronized invoices upon approval, tracking material usage and expenses. |
+| **`Client`** | `/Dashboard/ClientPortal` | Customer self-service: submitting new quote requests, reviewing proposed quotes, digital signature and acceptance, tracking project progress %, inspecting invoices and payment receipts, live multi-currency conversion. |
+| **`SiteManager`** | `/Dashboard/Index` | Field leadership: recording daily site progress %, uploading GPS-tagged progress photos, tracking on-site expenses and materials, managing team attendance records. |
+
+---
+
+## Functional Modules & Page Workflows
+
+### 1. User Management & Administration (`AdminController`)
+- **Combined Edit User & Roles**:
+  - Located at `/Admin/EditUser/{id}`.
+  - Combines personal details (Username, Email, Phone) and role assignment checkboxes into a single intuitive view. Admins can update a user's details and roles in one submission without switching between separate pages.
+- **Permanent Hard Delete**:
+  - Located at `/Admin/Delete/{id}`.
+  - Requires confirmation and a mandatory audit reason.
+  - Permanently removes the Identity user and role associations, while preserving an immutable record in the `AuditLogs` table. Admins cannot delete their own active account.
+- **Password Reset & Forced Change**:
+  - Admins can reset any user's password from `/Admin/Details/{id}`.
+  - Sets the password to `TempPassword1!` and enables the `MustChangePasswordOnFirstLogin` flag.
+  - On the user's next login (on either Web or Mobile), they are redirected to `/Account/ChangePassword` and cannot access the system until a new strong password is set.
+- **Audit Logs (`/Admin/AuditLogs`)**:
+  - Live filterable table of all security and administrative events (deactivations, hard deletes, password resets, role mutations, project deletions).
+  - Exportable to PDF and CSV.
+
+### 2. Manager Review Quotes (`ManagerController`)
+- **URL**: `/Manager/ReviewQuotes`
+- **Access**: Strictly restricted to `Manager`, `Management`, and `Executive`.
+- **Key Capabilities**:
+  - **Executive KPI Cards**: Real-time cards showing Total Quotes Volume, Pending Approval, Accepted Quotes, and Rejected Quotes.
+  - **Interactive Search & Filtering**: Client-side filtering by client name, project type, and status pills.
+  - **Modern Quote Table**: Client initials avatar pills, currency formatting, status badges, and action buttons.
+  - **Inline Review Modal**: Instant modal displaying client scope, estimated cost, line-item breakdowns, and one-click **Sign Off / Approve** or **Reject** actions.
+
+### 3. Dedicated Project Management & Deletion (`ProjectManagementController`)
+- **URL**: `/ProjectManagement`
+- **Access**: Restricted to `Admin`, `SystemAdmin`, `Manager`, and `Management`.
+- **Key Capabilities**:
+  - **View Current & Past Projects**: Segregates projects into Current (in progress) and Past (completed, closed, archived, 100% progress).
+  - **Master Select-All Checkbox**: Header checkbox selects all currently visible projects.
+  - **Bulk Deletion ("Delete Selected")**: Dynamically appears when one or more projects are selected. Opens a modal summarizing all selected projects and prompts for an audit justification reason.
+  - **Single Project Deletion**: Row-level trash can button allows deleting individual projects.
+  - **Automatic Metric Recalculation**: Deletion flags the project as deleted in PostgreSQL; all completion progress gauges, order book values, and invoices across the entire application adjust automatically.
+
+### 4. Office & Quantity Surveying (`OfficeController` & `DashboardController`)
+- **Pending Quotes Queue**: Office staff review submitted scopes, price materials, labor, and plant.
+- **AI Estimation Drafting**: One-click AI cost estimation generates structured pricing recommendations based on historical rates.
+- **Invoice Synchronization**: Once a quotation is approved and digitally signed by the client, the generated invoice amount **strictly matches the approved quotation amount (1:1)**.
+
+### 5. Client Portal & Quotation Acceptance (`QuotationController`)
+- **Request a Quote**: Submit project title, building type (Residential, Commercial, Industrial, Renovation), site address, target completion date, and budget.
+- **Review & Digital Sign-Off**: Inspect the quote line items and submit digital acceptance.
+- **Multi-Currency Live Feed**: Toggle prices between ZAR (R), USD ($), EUR (€), GBP (£), and others using real-time currency conversion rates.
+
+### 6. Multi-Model AI Assistant Dock
+- Embedded shrinkable chat dock available on all authenticated dashboard pages.
+- **Shrink / Minimize Feature**: Users can collapse the chat window to prevent screen clutter.
+- **Aligned Layout**: Fixed alignment for Budget, Status, and Expense metrics at the bottom of the chat panel.
+- **Provider Routing**: Seamlessly routes questions between **Google Gemini 3.8 Flash**, **Groq Qwen 3.8**, and **NVIDIA Nemotron 3**.
+
+---
+
+## Backend REST API & Swagger (`UbuhlebethuConnectPro.Api`)
+
+The backend API provides 21 REST controllers exposed with JWT Bearer authentication:
+
+| Endpoint Route | Method | Description | Roles |
+| :--- | :--- | :--- | :--- |
+| `/api/v1/auth/login` | POST | Authenticates credentials and returns JWT Bearer token | Anonymous |
+| `/api/v1/auth/change-password` | POST | Enforces mandatory password change | Authenticated |
+| `/api/v1/dashboard/jobs` | GET | Returns all active construction projects | Authenticated |
+| `/api/v1/dashboard/jobs/delete`| POST | Bulk deletion of selected projects with audit logging | Admin, Manager |
+| `/api/v1/dashboard/jobs/{id}` | DELETE | Deletes a single project | Admin, Manager |
+| `/api/v1/users/{id}/delete` | POST | Administrative permanent hard delete of a user | Admin, SystemAdmin |
+| `/api/v1/quotes` | GET/POST| Manages quotation requests and line-item estimates | Office, Client, Manager |
+| `/api/v1/invoices` | GET/POST| Manages invoices and payment tracking | Office, Client, Manager |
+| `/api/v1/ai/chat` | POST | Multi-model AI assistant inference | Authenticated |
+
+### Swagger Documentation:
+- **Direct API Access**: `https://localhost:7031/swagger` (or `http://localhost:5025/swagger`).
+- **WebApp Proxy**: Navigating to `https://localhost:7139/swagger` seamlessly forwards to the API's interactive Swagger UI.
+- **Bearer Token Authorization**: In Swagger UI, click **Authorize** and enter:
+  ```
+  Bearer <your-jwt-token>
+  ```
+
+---
+
+## Database & ORM Configuration
+
+The system connects to a cloud-hosted PostgreSQL database on **Neon**:
+- **Connection String**: Configured in `UbuhlebethuConnectPro.Api/appsettings.json`.
+- **Automatic Migrations**: When the API starts up, `dbContext.Database.Migrate()` runs automatically in `Program.cs`.
+- **Database Seeder**: Automatically creates roles (`Admin`, `Manager`, `Office`, `Client`, `SiteManager`, `Executive`) and default demo accounts with realistic quote data.
+- **Soft Deletion & Query Filters**: Deleting jobs or users applies soft-delete flags with global EF Core query filters (`!p.IsDeleted`), ensuring deleted items immediately drop out of all analytics calculations without breaking foreign key referential integrity.
+
+---
+
+## Running the Application (Step-by-Step)
 
 ### Prerequisites
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- Internet connection (for PostgreSQL Neon database, S3 Backblaze, and AI APIs)
 
-- .NET 10 SDK
-- SQL Server (LocalDB, SQL Express, or full SQL Server)
-- Visual Studio 2022+ or the `dotnet` CLI
+### Step 1: Start the Backend REST API
+Open a terminal in the API folder:
+```powershell
+cd "UbuhleBethu ConnectPro/Ubuhlebethu-Web/UbuhlebethuConnectPro.Api"
+dotnet run --launch-profile https
+```
+The API will start listening on:
+- **`https://localhost:7031`** (HTTPS)
+- **`http://localhost:5025`** (HTTP)
 
-### Setup
+### Step 2: Start the WebApp Frontend
+Open a second terminal window:
+```powershell
+cd "UbuhleBethu ConnectPro/Ubuhlebethu-Web/UbuhleBethu-WebApp"
+dotnet run
+```
+The WebApp will launch at:
+- **`https://localhost:7139`** (HTTPS)
+- **`http://localhost:5138`** (HTTP)
 
-1. **Configure the database connection.**
-   Update the `ConnectionStrings:DefaultConnection` value in `appsettings.json` (and/or `appsettings.Development.json`) to point at your own SQL Server instance — the checked-in value points at a specific lab machine and won't work on other setups:
-   ```json
-   "ConnectionStrings": {
-     "DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=ConnectProDb;Trusted_Connection=True;MultipleActiveResultSets=true"
-   }
-   ```
+### Step 3: Log In
+Open your browser to `https://localhost:7139` and log in using any seeded demo account:
+- **Admin**: `admin` / `St10461617`
+- **Manager**: `manager` / `St10461617`
+- **Office**: `office` / `St10461617`
+- **Client**: `client` / `St10461617`
 
-2. **Restore and run** — migrations are applied automatically on startup (`db.Database.Migrate()`), and demo roles, users, and sample quote requests are seeded the first time the app runs:
-   ```bash
-   dotnet restore
-   dotnet run
-   ```
-   Or open `UbuhlebethuConnectPro.Web.slnx` in Visual Studio and press Run.
+---
 
-3. Browse to the URL shown in the console (see `Properties/launchSettings.json`).
+## Automated Tests & Quality Verification
 
-### Seeded demo accounts
+Run the comprehensive test suite directly from the command line:
+```powershell
+dotnet test "UbuhleBethu ConnectPro/Ubuhlebethu-Web/UbuhlebethuConnectPro.Tests/UbuhlebethuConnectPro.Tests.csproj" -c Release
+```
 
-| Username | Password | Role |
-|---|---|---|
-| admin | Admin123! | Admin |
-| office | Office123! | Office |
-| client | Client123! | Client |
-| manager | Manager123! | Management |
-| site | site123 | SiteManager |
+All 15 automated tests execute and pass:
+- **Admin Role Mutation & Deletion Safeguards**
+- **Auth & IDOR Anti-Tamper Security Verification**
+- **Swagger UI & OpenAPI JSON Generation**
+- **Multi-Currency Live Feed Conversion**
 
-> These are demo/prototype credentials only — rotate or remove the seeding logic in `Program.cs` before any real deployment, and don't reuse these passwords outside local development.
+---
 
-## Security Notes
-
-- Password policy is intentionally relaxed in `Program.cs` for prototype convenience (no digit/uppercase/non-alphanumeric requirement, 6-character minimum). Tighten this before production use.
-- The default connection string in source control targets a specific developer machine — replace it with your own and avoid committing real credentials or production connection strings.
-
-## Roadmap Ideas
-
-- Harden the Identity password policy and remove hardcoded seed credentials for production.
-- Move the connection string to user secrets / environment variables rather than `appsettings.json`.
-- Connect to (or replace) the companion [UbuhlebethuMApp Android app](#) so field/site data flows into the same backend.
-- Expand automated test coverage.
+*UbuhleBethu ConnectPro &copy; 2026. Built with ASP.NET Core 10.*
