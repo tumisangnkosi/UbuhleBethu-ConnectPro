@@ -201,74 +201,129 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         [HttpGet]
         public async Task<IActionResult> EditRoles(string id)
         {
-            var user = await _apiClient.GetUserAsync(id);
-            if (user == null) return NotFound();
-
-            var currentRoles = await _apiClient.GetUserRolesAsync(id);
-
-            var model = new EditRolesViewModel
+            if (string.IsNullOrWhiteSpace(id))
             {
-                UserId = user.Id,
-                UserName = user.UserName,
-                Roles = new List<RoleCheckbox>()
-            };
-
-            var allRoles = new List<string> { "Admin", "Client", "Office", "Manager", "SiteManager", "FieldWorker" };
-            foreach (var role in allRoles)
-            {
-                model.Roles.Add(new RoleCheckbox
-                {
-                    RoleName = role,
-                    Selected = currentRoles.Contains(role)
-                });
+                TempData["Error"] = "The user could not be identified.";
+                return RedirectToAction(nameof(Index));
             }
 
-            return View(model);
+            try
+            {
+                var user = await _apiClient.GetUserAsync(id);
+                if (user == null)
+                {
+                    TempData["Error"] = "That user could not be found.";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                var roleInfo = await _apiClient.GetUserRolesAsync(user.Id);
+                return View(CreateEditRolesModel(user.Id, user.UserName, roleInfo));
+            }
+            catch (Exception)
+            {
+                TempData["Error"] = "The role editor could not be loaded. Please try again.";
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditRoles(EditRolesViewModel model)
         {
-            var selectedRoles = model.Roles?.Where(r => r.Selected).Select(r => r.RoleName).ToList() ?? new List<string>();
-
-            if (!selectedRoles.Any())
+            if (model == null || string.IsNullOrWhiteSpace(model.UserId))
             {
-                ModelState.AddModelError(string.Empty, "Please select at least one role. Every user must have at least one assigned role.");
-
-                if (string.IsNullOrEmpty(model.UserName))
-                {
-                    var user = await _apiClient.GetUserAsync(model.UserId);
-                    model.UserName = user?.UserName;
-                }
-
-                if (model.Roles == null || !model.Roles.Any())
-                {
-                    var allRoles = new List<string> { "Admin", "Client", "Office", "Manager", "SiteManager", "FieldWorker" };
-                    model.Roles = allRoles.Select(role => new RoleCheckbox { RoleName = role, Selected = false }).ToList();
-                }
-
-                return View(model);
+                TempData["Error"] = "The role update could not be processed because the user was not identified.";
+                return RedirectToAction(nameof(Index));
             }
 
             try
             {
-                await _apiClient.UpdateUserRolesAsync(model.UserId, new UpdateUserRolesRequest { Roles = selectedRoles });
-                TempData["Success"] = "Roles updated successfully.";
-                return RedirectToAction("Index");
-            }
-            catch (System.Exception ex)
-            {
-                ModelState.AddModelError(string.Empty, "Failed to update roles: " + ex.Message);
-
-                if (string.IsNullOrEmpty(model.UserName))
+                var user = await _apiClient.GetUserAsync(model.UserId);
+                if (user == null)
                 {
-                    var user = await _apiClient.GetUserAsync(model.UserId);
-                    model.UserName = user?.UserName;
+                    TempData["Error"] = "That user could not be found. No roles were changed.";
+                    return RedirectToAction(nameof(Index));
                 }
 
+                var roleInfo = await _apiClient.GetUserRolesAsync(model.UserId);
+                var availableRoles = roleInfo.AvailableRoles
+                    .Where(role => !string.IsNullOrWhiteSpace(role))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                var availableByName = availableRoles.ToDictionary(role => role, StringComparer.OrdinalIgnoreCase);
+                var selectedNames = (model.Roles ?? new List<RoleCheckbox>())
+                    .Where(role => role.Selected && !string.IsNullOrWhiteSpace(role.RoleName))
+                    .Select(role => role.RoleName.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                var invalidRoles = selectedNames
+                    .Where(role => !availableByName.ContainsKey(role))
+                    .ToList();
+
+                if (invalidRoles.Any())
+                {
+                    ModelState.AddModelError(string.Empty, "One or more selected roles are no longer available. Review the available roles and try again.");
+                }
+
+                var selectedRoles = selectedNames
+                    .Where(role => availableByName.ContainsKey(role))
+                    .Select(role => availableByName[role])
+                    .ToList();
+
+                if (!selectedRoles.Any())
+                {
+                    ModelState.AddModelError(string.Empty, "Please select at least one available role.");
+                }
+
+                var editModel = CreateEditRolesModel(model.UserId, user.UserName, roleInfo, selectedRoles);
+                if (!ModelState.IsValid)
+                    return View(editModel);
+
+                await _apiClient.UpdateUserRolesAsync(model.UserId, new UpdateUserRolesRequest { Roles = selectedRoles });
+                TempData["Success"] = "Roles updated successfully.";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (ApiRejectedException ex)
+            {
+                ModelState.AddModelError(string.Empty, $"The roles could not be updated: {ex.Message}");
                 return View(model);
             }
+            catch (Exception)
+            {
+                ModelState.AddModelError(string.Empty, "The roles could not be updated. No confirmation was received from the server. Please try again.");
+                return View(model);
+            }
+        }
+
+        private static EditRolesViewModel CreateEditRolesModel(
+            string userId,
+            string? userName,
+            UserRolesDto roleInfo,
+            IEnumerable<string>? selectedRoles = null)
+        {
+            var availableRoles = roleInfo.AvailableRoles
+                .Where(role => !string.IsNullOrWhiteSpace(role))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(role => role)
+                .ToList();
+            var currentRoles = new HashSet<string>(roleInfo.CurrentRoles, StringComparer.OrdinalIgnoreCase);
+            var selected = selectedRoles == null
+                ? currentRoles
+                : new HashSet<string>(selectedRoles, StringComparer.OrdinalIgnoreCase);
+
+            return new EditRolesViewModel
+            {
+                UserId = userId,
+                UserName = userName ?? roleInfo.UserName,
+                Roles = availableRoles
+                    .Select(role => new RoleCheckbox { RoleName = role, Selected = selected.Contains(role) })
+                    .ToList(),
+                StaleRoles = currentRoles
+                    .Where(role => !availableRoles.Contains(role, StringComparer.OrdinalIgnoreCase))
+                    .OrderBy(role => role)
+                    .ToList()
+            };
         }
 
         // List audit logs with simple paging/filtering
@@ -340,6 +395,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         public string UserId { get; set; } = string.Empty;
         public string? UserName { get; set; }
         public List<RoleCheckbox> Roles { get; set; } = new List<RoleCheckbox>();
+        public List<string> StaleRoles { get; set; } = new List<string>();
     }
 
     public class RoleCheckbox

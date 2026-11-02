@@ -129,6 +129,7 @@ try
     builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
     builder.Services.AddScoped<ISiteReportRepository, SiteReportRepository>();
     builder.Services.AddScoped<ISiteReportService, SiteReportService>();
+    builder.Services.AddScoped<IExpenseRepository, ExpenseRepository>();
 
     // Email Notification Service
     builder.Services.AddScoped<IEmailNotificationService, EmailNotificationService>();
@@ -250,3 +251,4 @@ finally
 {
     Log.CloseAndFlush();
 }
+

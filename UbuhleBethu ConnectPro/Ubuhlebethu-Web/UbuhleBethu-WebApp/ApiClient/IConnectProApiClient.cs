@@ -22,6 +22,14 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         public DateTimeOffset? LockoutEnd { get; set; }
     }
 
+    public class UserRolesDto
+    {
+        public string UserId { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
+        public IList<string> CurrentRoles { get; set; } = new List<string>();
+        public IList<string> AvailableRoles { get; set; } = new List<string>();
+    }
+
     public class SupportTicketDto
     {
         public Guid Id { get; set; }
@@ -276,7 +284,7 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task<UbuhlebethuConnectPro.Core.Models.DTOs.ManagerDashboardViewModel> GetDashboardStats();
 
         // Methods for frontend dashboard & roles
-        Task<List<string>> GetUserRolesAsync(string id);
+        Task<UserRolesDto> GetUserRolesAsync(string id);
         Task UpdateUserRolesAsync(string id, UpdateUserRolesRequest request);
         Task<List<Job>> GetJobsAsync();
         Task<Job> UpdateJobAsync(Job job);

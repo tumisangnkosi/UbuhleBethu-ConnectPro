@@ -46,6 +46,18 @@ namespace UbuhlebethuConnectPro.Core.Repositories
         Task AddAsync(SiteReport report, CancellationToken ct = default);
         Task SaveChangesAsync(CancellationToken ct = default);
     }
+
+    public interface IExpenseRepository
+    {
+        Task<ExpenseRecord?> GetByIdAsync(Guid id, CancellationToken ct = default);
+        Task<List<ExpenseRecord>> GetByProjectAsync(Guid projectId, CancellationToken ct = default);
+        Task<List<ExpenseRecord>> GetByProjectAndStatusAsync(Guid projectId, string status, CancellationToken ct = default);
+        Task AddAsync(ExpenseRecord expense, CancellationToken ct = default);
+        Task UpdateAsync(ExpenseRecord expense, CancellationToken ct = default);
+        Task<decimal> GetTotalApprovedExpensesAsync(Guid projectId, CancellationToken ct = default);
+        Task SaveChangesAsync(CancellationToken ct = default);
+    }
+
     public interface INotificationRepository
     {
         Task<Notification?> GetByIdAsync(Guid id, CancellationToken ct = default);

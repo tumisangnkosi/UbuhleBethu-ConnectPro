@@ -5,11 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using System.Threading.Tasks;
 using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.WebApp.Data;
-using UbuhlebethuConnectPro.WebApp.Models;
 
 namespace UbuhlebethuConnectPro.Api.Controllers.Api
 {
@@ -20,7 +18,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         public string ItemDescription { get; set; } = string.Empty;
         public double Amount { get; set; }
         public string Status { get; set; } = "APPROVED";
-        public string ProjectId { get; set; } = string.Empty;
+        public Guid? ProjectId { get; set; }
     }
 
     [ApiController]
@@ -37,12 +35,12 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         }
 
         [HttpGet("")]
-        public async Task<IActionResult> GetExpenses([FromQuery] string? projectId)
+        public async Task<IActionResult> GetExpenses([FromQuery] Guid? projectId)
         {
             var query = _db.ExpenseRecords.AsQueryable();
-            if (!string.IsNullOrWhiteSpace(projectId))
+            if (projectId.HasValue)
             {
-                query = query.Where(e => e.ProjectId == projectId || e.ProjectId == "");
+                query = query.Where(e => e.ProjectId == projectId.Value);
             }
 
             var list = await query.OrderByDescending(e => e.CreatedAt).ToListAsync();
@@ -67,7 +65,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 ItemDescription = dto.ItemDescription,
                 Amount = (decimal)dto.Amount,
                 Status = string.IsNullOrWhiteSpace(dto.Status) ? "APPROVED" : dto.Status,
-                ProjectId = dto.ProjectId ?? "",
+                ProjectId = dto.ProjectId ?? Guid.Empty,
                 CreatedAt = DateTime.UtcNow
             };
 

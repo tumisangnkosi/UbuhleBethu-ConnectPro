@@ -56,7 +56,7 @@ object ApiClient {
                 val token = TokenStore.getToken(ctx)
                 val request = if (!token.isNullOrBlank()) {
                     chain.request().newBuilder()
-                        .header("Authorization", "Bearer $token")
+                        .header("Authorization", "Bearer \")
                         .build()
                 } else {
                     chain.request()
@@ -86,10 +86,10 @@ object ApiClient {
 
                     // Check if another concurrent thread already refreshed the token
                     val requestAuthHeader = response.request.header("Authorization")
-                    if (requestAuthHeader != null && requestAuthHeader != "Bearer $currentToken") {
+                    if (requestAuthHeader != null && requestAuthHeader != "Bearer \") {
                         // Token was already refreshed by another call, retry with new token
                         return@Authenticator response.request.newBuilder()
-                            .header("Authorization", "Bearer $currentToken")
+                            .header("Authorization", "Bearer \")
                             .build()
                     }
 
@@ -116,7 +116,7 @@ object ApiClient {
                                 )
 
                                 return@Authenticator response.request.newBuilder()
-                                    .header("Authorization", "Bearer ${refreshed.token}")
+                                    .header("Authorization", "Bearer \")
                                     .build()
                             }
                         }
@@ -228,4 +228,7 @@ object ApiClient {
 
     fun materialsService(context: Context): MaterialsService =
         retrofit(context).create(MaterialsService::class.java)
+
+    fun budgetService(context: Context): BudgetService =
+        retrofit(context).create(BudgetService::class.java)
 }

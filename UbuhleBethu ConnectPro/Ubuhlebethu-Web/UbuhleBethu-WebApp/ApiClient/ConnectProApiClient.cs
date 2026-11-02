@@ -353,22 +353,18 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             return (await response.Content.ReadFromJsonAsync<UbuhlebethuConnectPro.Core.Models.DTOs.ManagerDashboardViewModel>(_jsonOptions))!;
         }
 
-        public async Task<List<string>> GetUserRolesAsync(string id)
+        public async Task<UserRolesDto> GetUserRolesAsync(string id)
         {
             var response = await _httpClient.GetAsync($"api/v1/users/{id}/roles");
             response.EnsureSuccessStatusCode();
-            var jsonDoc = await response.Content.ReadFromJsonAsync<JsonElement>(_jsonOptions);
-            if (jsonDoc.TryGetProperty("currentRoles", out var rolesElem) && rolesElem.ValueKind == JsonValueKind.Array)
-            {
-                return rolesElem.EnumerateArray().Select(x => x.GetString() ?? "").Where(s => !string.IsNullOrEmpty(s)).ToList();
-            }
-            return new List<string>();
+            return await response.Content.ReadFromJsonAsync<UserRolesDto>(_jsonOptions)
+                ?? new UserRolesDto();
         }
 
         public async Task UpdateUserRolesAsync(string id, UpdateUserRolesRequest request)
         {
             var response = await _httpClient.PostAsJsonAsync($"api/v1/users/{id}/roles", request);
-            response.EnsureSuccessStatusCode();
+            await ThrowIfRejectedAsync(response);
         }
 
         public async Task<List<Job>> GetJobsAsync()
