@@ -89,7 +89,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             {
                 if (existing.ItemDescription != dto.ItemDescription ||
                     existing.Amount != (decimal)dto.Amount ||
-                    existing.ProjectId != (dto.ProjectId ?? ""))
+                    existing.ProjectId != (dto.ProjectId ?? Guid.Empty))
                 {
                     return Conflict(new
                     {
@@ -120,7 +120,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
 Status = string.IsNullOrWhiteSpace(dto.Status)
     ? "APPROVED"
     : dto.Status,
-ProjectId = dto.ProjectId ?? "",
+                ProjectId = dto.ProjectId ?? Guid.Empty,
 
                 CreatedAt = DateTime.UtcNow
             };
