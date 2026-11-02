@@ -9,6 +9,13 @@
         <p class="page-subtitle">Administer system access and roles</p>
     </div>
     <div class="page-actions">
+        <a asp-action="CreateUser" class="btn btn-success" style="margin-right: 8px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;margin-right:6px;">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            Add User
+        </a>
         <a asp-action="AuditLogs" class="btn btn-secondary">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;margin-right:6px;">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -48,7 +55,6 @@
                 </select>
                 <button class="btn btn-primary" style="padding: 6px 16px; font-size: 0.85rem;">Filter</button>
                 <button type="button" class="btn btn-outline-secondary" style="padding: 9px 20px; font-size: 1rem;" onclick="exportTableToPdf('usersTable', 'System Users', 'system-users')">Download PDF</button>
-                <a asp-action="CreateUser" class="btn btn-success" style="padding: 6px 16px; font-size: 0.85rem;">Add User</a>
             </form>
         </div>
     </div>
@@ -82,10 +88,10 @@
                             <span class="badge badge-neutral" style="margin-right: 4px;">@role</span>
                         }
                     </td>
-                    <td style="padding: 16px 20px; text-align: right;">
-                        <a asp-action="EditUser" asp-route-id="@u.Id" class="btn btn-outline-primary" style="padding: 4px 12px; font-size: 0.8rem; margin-right: 8px;">Edit User</a>
+                    <td style="padding: 16px 20px; text-align: right; white-space: nowrap;">
+                        <a asp-action="EditUser" asp-route-id="@u.Id" class="btn btn-primary" style="padding: 4px 12px; font-size: 0.8rem; margin-right: 8px;">Edit User</a>
                         <a asp-action="Details" asp-route-id="@u.Id" class="btn btn-outline-secondary" style="padding: 4px 12px; font-size: 0.8rem; margin-right: 8px;">Details</a>
-                        <a asp-action="EditRoles" asp-route-id="@u.Id" class="btn btn-primary" style="padding: 4px 12px; font-size: 0.8rem;">Edit Roles</a>
+                        <a asp-action="CreateUser" class="btn btn-success" style="padding: 4px 12px; font-size: 0.8rem;">Add User</a>
                     </td>
                 </tr>
             }

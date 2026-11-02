@@ -91,27 +91,94 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         [HttpGet]
         public async Task<IActionResult> EditUser(string id)
         {
-            var user = await _apiClient.GetUserAsync(id);
-            var req = new UbuhlebethuConnectPro.WebApp.ApiClient.UpdateUserRequest { UserName = user.UserName, Email = user.Email };
-            ViewBag.UserId = id;
-            return View(req);
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                TempData["Error"] = "The user could not be identified.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            try
+            {
+                var user = await _apiClient.GetUserAsync(id);
+                if (user == null)
+                {
+                    TempData["Error"] = "User not found.";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                var roleInfo = await _apiClient.GetUserRolesAsync(user.Id);
+                var rolesModel = CreateEditRolesModel(user.Id, user.UserName, roleInfo);
+
+                var vm = new EditUserViewModel
+                {
+                    Id = user.Id,
+                    UserName = user.UserName,
+                    Email = user.Email,
+                    Roles = rolesModel.Roles,
+                    StaleRoles = rolesModel.StaleRoles
+                };
+                ViewBag.UserId = id;
+                return View(vm);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Failed to load user: " + ex.Message;
+                return RedirectToAction(nameof(Index));
+            }
         }
 
         [HttpPost]
-        public async Task<IActionResult> EditUser(string id, UbuhlebethuConnectPro.WebApp.ApiClient.UpdateUserRequest request)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EditUser(string id, EditUserViewModel model)
         {
-            if (!ModelState.IsValid) { ViewBag.UserId = id; return View(request); }
-            try
+            if (string.IsNullOrWhiteSpace(id)) id = model?.Id ?? string.Empty;
+            if (model != null) model.Id = id;
+            ViewBag.UserId = id;
+
+            if (model == null || string.IsNullOrWhiteSpace(id))
             {
-                await _apiClient.UpdateUserAsync(id, request);
-                TempData["Success"] = "User updated successfully.";
+                TempData["Error"] = "The user could not be identified.";
                 return RedirectToAction(nameof(Index));
             }
-            catch (Exception)
+
+            var selectedRoles = (model.Roles ?? new List<RoleCheckbox>())
+                .Where(r => r.Selected && !string.IsNullOrWhiteSpace(r.RoleName))
+                .Select(r => r.RoleName.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (!selectedRoles.Any())
             {
-                ModelState.AddModelError("", "Failed to update user.");
-                ViewBag.UserId = id;
-                return View(request);
+                ModelState.AddModelError("", "At least one role must be assigned to the user.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            try
+            {
+                // 1. Update User basic info
+                await _apiClient.UpdateUserAsync(id, new UbuhlebethuConnectPro.WebApp.ApiClient.UpdateUserRequest
+                {
+                    UserName = model.UserName,
+                    Email = model.Email
+                });
+
+                // 2. Update User roles
+                await _apiClient.UpdateUserRolesAsync(id, new UbuhlebethuConnectPro.WebApp.ApiClient.UpdateUserRolesRequest
+                {
+                    Roles = selectedRoles
+                });
+
+                TempData["Success"] = "User details and roles updated successfully.";
+                return RedirectToAction(nameof(Index));
+            }
+            catch (Exception ex)
+            {
+                ModelState.AddModelError("", "Failed to update user: " + ex.Message);
+                return View(model);
             }
         }
 
@@ -402,6 +469,21 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
     {
         public string UserId { get; set; } = string.Empty;
         public string? UserName { get; set; }
+        public List<RoleCheckbox> Roles { get; set; } = new List<RoleCheckbox>();
+        public List<string> StaleRoles { get; set; } = new List<string>();
+    }
+
+    public class EditUserViewModel
+    {
+        public string Id { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Username is required.")]
+        public string UserName { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Email is required.")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "Invalid email address format.")]
+        public string Email { get; set; } = string.Empty;
+
         public List<RoleCheckbox> Roles { get; set; } = new List<RoleCheckbox>();
         public List<string> StaleRoles { get; set; } = new List<string>();
     }
