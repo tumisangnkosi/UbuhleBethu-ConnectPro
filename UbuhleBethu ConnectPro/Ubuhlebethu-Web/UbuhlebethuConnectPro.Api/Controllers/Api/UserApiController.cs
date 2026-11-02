@@ -566,8 +566,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             var token =
                 await _userManager.GeneratePasswordResetTokenAsync(user);
 
-            var tempPassword =
-                $"P@{Guid.NewGuid():N}!Aa9";
+            var tempPassword = "TempPassword1!";
 
             var result =
                 await _userManager.ResetPasswordAsync(
@@ -576,9 +575,14 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             if (!result.Succeeded)
                 return BadRequest(result.Errors);
 
-            await _userManager.AddClaimAsync(
-                user,
-                new Claim("RequiresPasswordReset", "true"));
+            var existingClaims = await _userManager.GetClaimsAsync(user);
+            var resetClaim = existingClaims.FirstOrDefault(c => c.Type == "RequiresPasswordReset");
+            if (resetClaim == null)
+            {
+                await _userManager.AddClaimAsync(
+                    user,
+                    new Claim("RequiresPasswordReset", "true"));
+            }
 
             _dbContext.AuditLogs.Add(new AuditLog
             {
@@ -595,7 +599,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
 
             return Ok(new MessageResponse
             {
-                Message = "Password reset initiated"
+                Message = tempPassword
             });
         }
 

@@ -147,6 +147,44 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
             }
             return NoContent();
         }
+
+        [HttpPost("change-password")]
+        [Authorize]
+        public async Task<IActionResult> ChangePassword([FromBody] UbuhlebethuConnectPro.Core.Models.DTOs.ChangePasswordRequest req)
+        {
+            if (req == null || string.IsNullOrWhiteSpace(req.CurrentPassword) || string.IsNullOrWhiteSpace(req.NewPassword))
+                return BadRequest(new { error = "Current password and new password are required." });
+
+            if (req.NewPassword.Length < 6)
+                return BadRequest(new { error = "New password must be at least 6 characters long." });
+
+            if (req.CurrentPassword == req.NewPassword)
+                return BadRequest(new { error = "New password cannot be the same as your temporary password." });
+
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) 
+                         ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized(new { error = "User identity not found in token." });
+
+            var user = await _users.FindByIdAsync(userId);
+            if (user == null) return NotFound(new { error = "User not found." });
+
+            var result = await _users.ChangePasswordAsync(user, req.CurrentPassword, req.NewPassword);
+            if (!result.Succeeded)
+            {
+                return BadRequest(new { error = string.Join("; ", result.Errors.Select(e => e.Description)) });
+            }
+
+            var claims = await _users.GetClaimsAsync(user);
+            var resetClaim = claims.FirstOrDefault(c => c.Type == "RequiresPasswordReset");
+            if (resetClaim != null)
+            {
+                await _users.RemoveClaimAsync(user, resetClaim);
+            }
+
+            return Ok(new { message = "Password changed successfully." });
+        }
     }
 }
 

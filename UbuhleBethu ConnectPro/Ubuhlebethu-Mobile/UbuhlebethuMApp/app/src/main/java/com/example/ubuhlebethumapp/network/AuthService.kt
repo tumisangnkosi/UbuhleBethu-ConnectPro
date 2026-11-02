@@ -15,6 +15,9 @@ interface AuthService {
 
     @POST("api/v1/auth/refresh")
     fun refreshSync(@Body request: RefreshRequest): Call<RefreshResponse>
+
+    @POST("api/v1/auth/change-password")
+    suspend fun changePassword(@Body request: ChangePasswordRequest): ChangePasswordResponse
 }
 
 data class RefreshRequest(
@@ -25,4 +28,14 @@ data class RefreshRequest(
 data class RefreshResponse(
     val token: String,
     val refreshToken: String
+)
+
+data class ChangePasswordRequest(
+    val currentPassword: String,
+    val newPassword: String
+)
+
+data class ChangePasswordResponse(
+    val message: String? = null,
+    val error: String? = null
 )

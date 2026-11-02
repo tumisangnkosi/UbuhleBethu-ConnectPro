@@ -16,9 +16,12 @@ import androidx.lifecycle.lifecycleScope
 import com.example.ubuhlebethumapp.model.LoginRequest
 import com.example.ubuhlebethumapp.model.UserRole
 import com.example.ubuhlebethumapp.network.ApiClient
+import com.example.ubuhlebethumapp.network.ChangePasswordRequest
 import com.example.ubuhlebethumapp.network.TokenStore
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -109,6 +112,28 @@ class LoginActivity : BaseActivity() {
                         return@launch
                     }
 
+                    val needsPasswordReset = response.requiresPasswordReset || password == "TempPassword1!"
+                    if (needsPasswordReset) {
+                        // Save session temporarily so ApiClient includes the Bearer token for change-password call
+                        TokenStore.saveSession(
+                            this@LoginActivity,
+                            token        = response.token,
+                            refreshToken = response.refreshToken ?: "",
+                            role         = userRole.name,
+                            username     = username
+                        )
+
+                        progress.visibility = View.GONE
+                        btnLogin.isEnabled = true
+
+                        showChangePasswordDialog(
+                            currentPassword = password,
+                            roleName        = userRole.name,
+                            username        = username
+                        )
+                        return@launch
+                    }
+
                     // Persist the session (token + role) so the user stays logged in
                     TokenStore.saveSession(
                         this@LoginActivity,
@@ -194,6 +219,115 @@ class LoginActivity : BaseActivity() {
             .build()
 
         biometricPrompt.authenticate(promptInfo)
+    }
+
+    private fun showChangePasswordDialog(
+        currentPassword: String,
+        roleName: String,
+        username: String
+    ) {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_change_password, null)
+        val etNewPassword = dialogView.findViewById<TextInputEditText>(R.id.etNewPassword)
+        val etConfirmNewPassword = dialogView.findViewById<TextInputEditText>(R.id.etConfirmNewPassword)
+        val progressChange = dialogView.findViewById<ProgressBar>(R.id.progressChangePassword)
+        val tvChangeError = dialogView.findViewById<TextView>(R.id.tvChangePasswordError)
+        val btnSubmit = dialogView.findViewById<Button>(R.id.btnSubmitNewPassword)
+        val btnCancel = dialogView.findViewById<Button>(R.id.btnCancelChangePassword)
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogView)
+            .setCancelable(false)
+            .create()
+
+        btnCancel.setOnClickListener {
+            TokenStore.clearTokens(this)
+            dialog.dismiss()
+            Toast.makeText(this, "Password update is required before accessing your account.", Toast.LENGTH_LONG).show()
+        }
+
+        btnSubmit.setOnClickListener {
+            val newPassword = etNewPassword.text?.toString()?.trim() ?: ""
+            val confirmPassword = etConfirmNewPassword.text?.toString()?.trim() ?: ""
+            tvChangeError.visibility = View.GONE
+
+            if (newPassword.isEmpty() || confirmPassword.isEmpty()) {
+                tvChangeError.text = "Please enter and confirm your new password."
+                tvChangeError.visibility = View.VISIBLE
+                return@setOnClickListener
+            }
+
+            if (newPassword.length < 6) {
+                tvChangeError.text = "New password must be at least 6 characters long."
+                tvChangeError.visibility = View.VISIBLE
+                return@setOnClickListener
+            }
+
+            if (newPassword != confirmPassword) {
+                tvChangeError.text = "Passwords do not match."
+                tvChangeError.visibility = View.VISIBLE
+                return@setOnClickListener
+            }
+
+            if (newPassword == currentPassword) {
+                tvChangeError.text = "New password cannot be the same as your temporary password."
+                tvChangeError.visibility = View.VISIBLE
+                return@setOnClickListener
+            }
+
+            btnSubmit.isEnabled = false
+            btnCancel.isEnabled = false
+            progressChange.visibility = View.VISIBLE
+
+            lifecycleScope.launch {
+                try {
+                    val changeReq = ChangePasswordRequest(
+                        currentPassword = currentPassword,
+                        newPassword = newPassword
+                    )
+                    val resp = ApiClient.authService(this@LoginActivity).changePassword(changeReq)
+
+                    dialog.dismiss()
+                    Toast.makeText(this@LoginActivity, resp.message ?: "Password changed successfully!", Toast.LENGTH_SHORT).show()
+                    navigateToMain(roleName, username)
+                } catch (e: HttpException) {
+                    btnSubmit.isEnabled = true
+                    btnCancel.isEnabled = true
+                    progressChange.visibility = View.GONE
+
+                    val errorBody = try {
+                        e.response()?.errorBody()?.string()
+                    } catch (_: Exception) {
+                        null
+                    }
+
+                    val errorMessage = if (!errorBody.isNullOrBlank()) {
+                        try {
+                            val jsonObj = JSONObject(errorBody)
+                            when {
+                                jsonObj.has("error") -> jsonObj.getString("error")
+                                jsonObj.has("message") -> jsonObj.getString("message")
+                                else -> errorBody
+                            }
+                        } catch (_: Exception) {
+                            errorBody
+                        }
+                    } else {
+                        "Failed to update password (${e.code()}). Please try again."
+                    }
+
+                    tvChangeError.text = errorMessage
+                    tvChangeError.visibility = View.VISIBLE
+                } catch (e: Exception) {
+                    btnSubmit.isEnabled = true
+                    btnCancel.isEnabled = true
+                    progressChange.visibility = View.GONE
+                    tvChangeError.text = "Network error: ${e.message ?: "Please check your connection and try again."}"
+                    tvChangeError.visibility = View.VISIBLE
+                }
+            }
+        }
+
+        dialog.show()
     }
 
     private fun navigateToMain(roleName: String, username: String) {
