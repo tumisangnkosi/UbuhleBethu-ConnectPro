@@ -339,6 +339,13 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             };
         }
 
+        public async Task<byte[]> GetInvoicePdfAsync(Guid id)
+        {
+            var response = await _httpClient.GetAsync($"api/v1/invoices/{id}/pdf");
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsByteArrayAsync();
+        }
+
         public async Task<UbuhlebethuConnectPro.Core.Models.DTOs.ManagerDashboardViewModel> GetDashboardStats()
         {
             var response = await _httpClient.GetAsync("api/v1/dashboard/stats");
@@ -436,6 +443,13 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             return (await response.Content.ReadFromJsonAsync<SupportTicketDto>(_jsonOptions))!;
         }
 
+        public async Task<bool> RespondToSupportTicketAsync(Guid id, string response)
+        {
+            var payload = new { Response = response };
+            var res = await _httpClient.PostAsJsonAsync($"api/v1/support/tickets/{id}/respond", payload);
+            return res.IsSuccessStatusCode;
+        }
+
         private static async Task ThrowIfRejectedAsync(HttpResponseMessage response)
         {
             if (response.IsSuccessStatusCode) return;
@@ -465,7 +479,6 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             if (!string.IsNullOrWhiteSpace(status))
                 query.Add($"status={Uri.EscapeDataString(status)}");
 
-            // QuotesApiController is routed as "api/quotes", not "api/v1/quotes".
             var url = $"api/v1/quotes/client/{Uri.EscapeDataString(username)}";
 
             if (query.Count > 0)

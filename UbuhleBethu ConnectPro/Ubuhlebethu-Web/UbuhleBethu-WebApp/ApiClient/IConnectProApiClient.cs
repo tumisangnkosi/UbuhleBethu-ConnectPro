@@ -60,7 +60,6 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
 
     public class AuditLogDto
     {
-        // Fixed: matches Core.Models.AuditLog (Guid Id) to eliminate line 188 JsonException
         public Guid Id { get; set; }
         public bool IsDeleted { get; set; }
         public string ActionType { get; set; } = string.Empty;
@@ -197,7 +196,6 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         public string Message { get; set; } = string.Empty;
     }
 
-
     /// <summary>A saved project item: daily log, milestone, purchase order, document or client contact.</summary>
     public class ProjectActivityDto
     {
@@ -274,6 +272,7 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task<FileContentResult> ExportAuditLogsAsync(string? q = null);
         Task<InvoiceDto> GetInvoice(Guid id);
         Task<FileContentResult> GetInvoiceHtml(Guid id);
+        Task<byte[]> GetInvoicePdfAsync(Guid id);
         Task<UbuhlebethuConnectPro.Core.Models.DTOs.ManagerDashboardViewModel> GetDashboardStats();
 
         // Methods for frontend dashboard & roles
@@ -289,6 +288,7 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task<List<AttendanceDto>> GetAttendanceAsync(Guid projectId, DateTime? date = null);
         Task<List<SupportTicketDto>> GetSupportTicketsAsync();
         Task<SupportTicketDto> CreateSupportTicketAsync(string subject, string description);
+        Task<bool> RespondToSupportTicketAsync(Guid id, string response);
         Task<List<QuoteRequest>> GetClientQuotesAsync(string username, DateTime? from, DateTime? to, string? status);
         Task<List<NotificationDto>> GetUnreadNotificationsAsync(string username);
         Task MarkNotificationReadAsync(Guid id);

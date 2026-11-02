@@ -63,6 +63,7 @@ namespace UbuhlebethuConnectPro.WebApp.Data
                 b.HasQueryFilter(e => !e.IsDeleted);
                 b.HasIndex(e => e.IsDeleted);
                 b.HasIndex(e => e.QuoteRequestId).IsUnique();
+                b.Property(e => e.Status).HasConversion<string>();
             });
 
             builder.Entity<Project>(b => {

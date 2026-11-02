@@ -81,7 +81,7 @@
         }
         @if (Model.InvoiceId.HasValue)
         {
-            <a asp-controller="Invoice" asp-action="Preview" asp-route-id="@Model.InvoiceId" class="btn btn-secondary btn-sm">Preview Invoice</a>
+            <a asp-controller="Invoice" asp-action="Preview" asp-route-id="@Model.InvoiceId" target="_blank" class="btn btn-secondary btn-sm">Preview Invoice</a>
             <a asp-controller="Invoice" asp-action="Download" asp-route-id="@Model.InvoiceId" class="btn btn-primary btn-sm">Download Invoice</a>
         }
     </div>
@@ -269,7 +269,7 @@
                 @if (Model.InvoiceId.HasValue)
                 {
                     <div class="d-flex gap-2">
-                        <a asp-controller="Invoice" asp-action="Preview" asp-route-id="@Model.InvoiceId" class="btn btn-secondary btn-sm">Preview Invoice</a>
+                        <a asp-controller="Invoice" asp-action="Preview" asp-route-id="@Model.InvoiceId" target="_blank" class="btn btn-secondary btn-sm">Preview Invoice</a>
                         <a asp-controller="Invoice" asp-action="Download" asp-route-id="@Model.InvoiceId" class="btn btn-primary btn-sm">Download Invoice</a>
                     </div>
                 }
