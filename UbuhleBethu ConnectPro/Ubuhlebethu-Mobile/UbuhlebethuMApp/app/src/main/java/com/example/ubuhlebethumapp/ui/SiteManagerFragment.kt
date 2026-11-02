@@ -317,6 +317,30 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             rvAiChat.layoutManager = LinearLayoutManager(requireContext()).apply { stackFromEnd = true }
             rvAiChat.adapter = aiChatAdapter
 
+            val layoutAiBodyManager = view.findViewById<View>(R.id.layoutAiChatBodyManager)
+            val btnAiToggleManager = view.findViewById<android.widget.ImageView>(R.id.btnAiToggleManager)
+            val headerAiChatManager = view.findViewById<View>(R.id.headerAiChatManager)
+            val tvAiHeaderSubtitleManager = view.findViewById<TextView>(R.id.tvAiHeaderSubtitleManager)
+
+            var isAiExpandedManager = false
+            fun toggleAiChatManager(forceExpand: Boolean = false) {
+                if (forceExpand && isAiExpandedManager) return
+                isAiExpandedManager = if (forceExpand) true else !isAiExpandedManager
+                if (isAiExpandedManager) {
+                    layoutAiBodyManager.visibility = View.VISIBLE
+                    btnAiToggleManager.setImageResource(R.drawable.ic_chevron_up)
+                    tvAiHeaderSubtitleManager.text = "Tap to shrink assistant"
+                    rvAiChat.scrollToPosition(aiChatAdapter.itemCount - 1)
+                } else {
+                    layoutAiBodyManager.visibility = View.GONE
+                    btnAiToggleManager.setImageResource(R.drawable.ic_chevron_down)
+                    tvAiHeaderSubtitleManager.text = "Tap to expand / open assistant"
+                }
+            }
+
+            headerAiChatManager.setOnClickListener { toggleAiChatManager() }
+            btnAiToggleManager.setOnClickListener { toggleAiChatManager() }
+
             val tvTypingManager = view.findViewById<TextView>(R.id.tvAiTypingManager)
             val etAiInputManager = view.findViewById<TextInputEditText>(R.id.etAiInputManager)
             val btnAiSendManager = view.findViewById<ImageButton>(R.id.btnAiSendManager)
@@ -328,6 +352,7 @@ class SiteManagerFragment : Fragment(), RefreshableData {
 
             fun sendAiMessageManager(userText: String) {
                 if (userText.isBlank()) return
+                toggleAiChatManager(forceExpand = true)
                 val ctx = context ?: return
                 val userMsg = ConversationMessage("user", userText)
                 aiChatAdapter.addMessage(userMsg)

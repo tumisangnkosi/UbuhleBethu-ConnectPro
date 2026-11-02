@@ -348,6 +348,30 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
         rvAiChatWorker.layoutManager = LinearLayoutManager(requireContext()).apply { stackFromEnd = true }
         rvAiChatWorker.adapter = aiChatAdapterWorker
 
+        val layoutAiBodyWorker = view.findViewById<View>(R.id.layoutAiChatBodyWorker)
+        val btnAiToggleWorker = view.findViewById<android.widget.ImageView>(R.id.btnAiToggleWorker)
+        val headerAiChatWorker = view.findViewById<View>(R.id.headerAiChatWorker)
+        val tvAiHeaderSubtitleWorker = view.findViewById<TextView>(R.id.tvAiHeaderSubtitleWorker)
+
+        var isAiExpandedWorker = false
+        fun toggleAiChatWorker(forceExpand: Boolean = false) {
+            if (forceExpand && isAiExpandedWorker) return
+            isAiExpandedWorker = if (forceExpand) true else !isAiExpandedWorker
+            if (isAiExpandedWorker) {
+                layoutAiBodyWorker.visibility = View.VISIBLE
+                btnAiToggleWorker.setImageResource(R.drawable.ic_chevron_up)
+                tvAiHeaderSubtitleWorker.text = "Tap to shrink assistant"
+                rvAiChatWorker.scrollToPosition(aiChatAdapterWorker.itemCount - 1)
+            } else {
+                layoutAiBodyWorker.visibility = View.GONE
+                btnAiToggleWorker.setImageResource(R.drawable.ic_chevron_down)
+                tvAiHeaderSubtitleWorker.text = "Tap to expand / open assistant"
+            }
+        }
+
+        headerAiChatWorker.setOnClickListener { toggleAiChatWorker() }
+        btnAiToggleWorker.setOnClickListener { toggleAiChatWorker() }
+
         val tvTypingWorker = view.findViewById<TextView>(R.id.tvAiTypingWorker)
         val etAiInputWorker = view.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.etAiInputWorker)
         val btnAiSendWorker = view.findViewById<ImageButton>(R.id.btnAiSendWorker)
@@ -361,6 +385,7 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
 
         fun sendAiMessageWorker(userText: String) {
             if (userText.isBlank()) return
+            toggleAiChatWorker(forceExpand = true)
             val ctx = context ?: return
             val userMsg = ConversationMessage("user", userText)
             aiChatAdapterWorker.addMessage(userMsg)
