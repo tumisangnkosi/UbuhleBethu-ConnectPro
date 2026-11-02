@@ -42,6 +42,7 @@ namespace UbuhlebethuConnectPro.Tests
         }
     }
 
+    [Collection("IntegrationTests")]
     public class AuthAndIdorIntegrationTests : IClassFixture<WebApplicationFactory<UbuhlebethuConnectPro.WebApp.WebAppProgram>>
     {
         private readonly WebApplicationFactory<UbuhlebethuConnectPro.WebApp.WebAppProgram> _factory;

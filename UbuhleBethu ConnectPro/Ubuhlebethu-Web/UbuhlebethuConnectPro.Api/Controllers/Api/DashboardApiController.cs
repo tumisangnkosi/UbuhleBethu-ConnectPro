@@ -195,7 +195,6 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         }
 
         [HttpDelete("jobs/{id}")]
-        [HttpPost("jobs/{id}/delete")]
         [Authorize(Roles = "Admin,SystemAdmin,Office,Manager,Management,Executive")]
         public async Task<IActionResult> DeleteSingleJob(string id)
         {
@@ -209,6 +208,13 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 ProjectIds = new List<Guid> { projectGuid },
                 Reason = "Single project deletion by administrator"
             });
+        }
+
+        [HttpPost("jobs/{id}/delete")]
+        [Authorize(Roles = "Admin,SystemAdmin,Office,Manager,Management,Executive")]
+        public async Task<IActionResult> PostDeleteSingleJob(string id)
+        {
+            return await DeleteSingleJob(id);
         }
 
         // ---- project activities (daily logs, milestones, purchase orders, documents, client contact) ----

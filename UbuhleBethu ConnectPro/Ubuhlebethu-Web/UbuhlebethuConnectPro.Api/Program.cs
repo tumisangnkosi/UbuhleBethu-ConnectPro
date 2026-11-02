@@ -60,7 +60,36 @@ try
     // Add services to the container.
     builder.Services.AddControllers();
     builder.Services.AddEndpointsApiExplorer();
-    builder.Services.AddSwaggerGen();
+    builder.Services.AddSwaggerGen(c =>
+    {
+        c.SwaggerDoc("v1", new Microsoft.OpenApi.OpenApiInfo
+        {
+            Title = "UbuhleBethu ConnectPro API",
+            Version = "v1",
+            Description = "Backend REST API for UbuhleBethu ConnectPro"
+        });
+
+        // Resolve schemaId conflicts between nested classes across controllers (e.g. QuoteDto in Office vs Quotes)
+        c.CustomSchemaIds(type => type.FullName?.Replace("+", ".") ?? type.Name);
+
+        // JWT Bearer auth support in Swagger UI
+        c.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.OpenApiSecurityScheme
+        {
+            Name = "Authorization",
+            Description = "JWT Authorization header using the Bearer scheme. Example: \"Bearer eyJhbGciOi...\"",
+            In = Microsoft.OpenApi.ParameterLocation.Header,
+            Type = Microsoft.OpenApi.SecuritySchemeType.ApiKey,
+            Scheme = "Bearer"
+        });
+
+        c.AddSecurityRequirement(doc => new Microsoft.OpenApi.OpenApiSecurityRequirement
+        {
+            {
+                new Microsoft.OpenApi.OpenApiSecuritySchemeReference("Bearer", doc),
+                new List<string>()
+            }
+        });
+    });
     builder.Services.AddProblemDetails();
 
     builder.Services.AddCors(options =>
@@ -198,15 +227,20 @@ try
     app.UseExceptionHandler();
 
     // Always enable Swagger UI & JSON endpoints
-    app.UseSwagger();
+    app.UseSwagger(c =>
+    {
+        c.RouteTemplate = "swagger/{documentName}/swagger.json";
+    });
     app.UseSwaggerUI(c =>
     {
         c.SwaggerEndpoint("/swagger/v1/swagger.json", "UbuhleBethu ConnectPro API v1");
         c.RoutePrefix = "swagger";
+        c.DocumentTitle = "UbuhleBethu ConnectPro API - Swagger UI";
+        c.DisplayRequestDuration();
     });
 
-    // Root redirect to Swagger
-    app.MapGet("/", () => Results.Redirect("/swagger"));
+    // Root redirect to Swagger UI
+    app.MapGet("/", () => Results.Redirect("/swagger/index.html"));
 
     if (!app.Environment.IsDevelopment())
     {
@@ -257,5 +291,10 @@ catch (Exception ex) when (ex.GetType().Name is not "StopTheHostException" and n
 finally
 {
     Log.CloseAndFlush();
+}
+
+namespace UbuhlebethuConnectPro.Api
+{
+    public partial class ApiProgram { }
 }
 

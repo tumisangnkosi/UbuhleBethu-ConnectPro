@@ -130,15 +130,22 @@ try
         pattern: "{controller=Home}/{action=Index}/{id?}");
 
     // Redirect /swagger from WebApp to API Swagger UI
+    app.MapGet("/swagger/{**slug}", (string? slug, IConfiguration config) =>
+    {
+        var apiBaseUrl = (config["Api:BaseUrl"] ?? "http://localhost:5025").TrimEnd('/');
+        var target = string.IsNullOrWhiteSpace(slug) ? "index.html" : slug;
+        return Results.Redirect($"{apiBaseUrl}/swagger/{target}");
+    });
+
     app.MapGet("/swagger", (IConfiguration config) =>
     {
-        var apiBaseUrl = config["Api:BaseUrl"] ?? "http://localhost:5025";
-        return Results.Redirect($"{apiBaseUrl}/swagger");
+        var apiBaseUrl = (config["Api:BaseUrl"] ?? "http://localhost:5025").TrimEnd('/');
+        return Results.Redirect($"{apiBaseUrl}/swagger/index.html");
     });
 
     app.Run();
 }
-catch (Exception ex)
+catch (Exception ex) when (ex.GetType().Name is not "StopTheHostException" and not "HostAbortedException")
 {
     Log.Fatal(ex, "Application terminated unexpectedly");
 }
