@@ -186,10 +186,12 @@ if (requestAuthHeader != null &&
                                     refreshed.refreshToken.ifBlank { currentRefreshToken }
                                 )
 
+
                                 return@Authenticator response.request.newBuilder()
-                                    .header("Authorization", "Bearer \")
+                                    .header("Authorization", "Bearer $currentToken")
                                     .build()
                             }
+
                         }
 
                         return@Authenticator null
