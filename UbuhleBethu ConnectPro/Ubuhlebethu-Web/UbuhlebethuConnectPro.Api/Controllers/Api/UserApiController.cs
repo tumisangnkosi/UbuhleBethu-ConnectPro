@@ -25,6 +25,13 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         private readonly RoleManager<IdentityRole> _roleManager;
         private readonly ApplicationDbContext _dbContext;
 
+        private static readonly HashSet<string> DisallowedRoles = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "MobileWorker",
+            "Executive",
+            "Management"
+        };
+
         public UserApiController(
             UserManager<ApplicationUser> userManager,
             RoleManager<IdentityRole> roleManager,
