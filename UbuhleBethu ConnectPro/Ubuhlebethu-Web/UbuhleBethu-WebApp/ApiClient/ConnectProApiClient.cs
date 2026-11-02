@@ -339,6 +339,13 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             };
         }
 
+        public async Task<byte[]> GetInvoicePdfAsync(Guid id)
+        {
+            var response = await _httpClient.GetAsync($"api/v1/invoices/{id}/pdf");
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsByteArrayAsync();
+        }
+
         public async Task<UbuhlebethuConnectPro.Core.Models.DTOs.ManagerDashboardViewModel> GetDashboardStats()
         {
             var response = await _httpClient.GetAsync("api/v1/dashboard/stats");
@@ -346,22 +353,18 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             return (await response.Content.ReadFromJsonAsync<UbuhlebethuConnectPro.Core.Models.DTOs.ManagerDashboardViewModel>(_jsonOptions))!;
         }
 
-        public async Task<List<string>> GetUserRolesAsync(string id)
+        public async Task<UserRolesDto> GetUserRolesAsync(string id)
         {
             var response = await _httpClient.GetAsync($"api/v1/users/{id}/roles");
             response.EnsureSuccessStatusCode();
-            var jsonDoc = await response.Content.ReadFromJsonAsync<JsonElement>(_jsonOptions);
-            if (jsonDoc.TryGetProperty("currentRoles", out var rolesElem) && rolesElem.ValueKind == JsonValueKind.Array)
-            {
-                return rolesElem.EnumerateArray().Select(x => x.GetString() ?? "").Where(s => !string.IsNullOrEmpty(s)).ToList();
-            }
-            return new List<string>();
+            return await response.Content.ReadFromJsonAsync<UserRolesDto>(_jsonOptions)
+                ?? new UserRolesDto();
         }
 
         public async Task UpdateUserRolesAsync(string id, UpdateUserRolesRequest request)
         {
             var response = await _httpClient.PostAsJsonAsync($"api/v1/users/{id}/roles", request);
-            response.EnsureSuccessStatusCode();
+            await ThrowIfRejectedAsync(response);
         }
 
         public async Task<List<Job>> GetJobsAsync()
@@ -436,6 +439,13 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             return (await response.Content.ReadFromJsonAsync<SupportTicketDto>(_jsonOptions))!;
         }
 
+        public async Task<bool> RespondToSupportTicketAsync(Guid id, string response)
+        {
+            var payload = new { Response = response };
+            var res = await _httpClient.PostAsJsonAsync($"api/v1/support/tickets/{id}/respond", payload);
+            return res.IsSuccessStatusCode;
+        }
+
         private static async Task ThrowIfRejectedAsync(HttpResponseMessage response)
         {
             if (response.IsSuccessStatusCode) return;
@@ -465,7 +475,6 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             if (!string.IsNullOrWhiteSpace(status))
                 query.Add($"status={Uri.EscapeDataString(status)}");
 
-            // QuotesApiController is routed as "api/quotes", not "api/v1/quotes".
             var url = $"api/v1/quotes/client/{Uri.EscapeDataString(username)}";
 
             if (query.Count > 0)

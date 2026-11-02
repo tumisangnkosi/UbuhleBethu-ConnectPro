@@ -69,11 +69,11 @@ class MainActivity : BaseActivity() {
             UserRole.SITE_MANAGER  -> loadFragment(SiteManagerFragment())
         }
 
-        // Periodic 10-second auto-refresh loop when online and app is active
+        // Periodic 30-second auto-refresh loop when online and app is active
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (isActive) {
-                    delay(10.seconds)
+                    delay(30.seconds)
                     if (NetworkMonitor.isConnected.value) {
                         val currentFragment = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
                         if (currentFragment is RefreshableData) {
@@ -102,6 +102,7 @@ class MainActivity : BaseActivity() {
 
         // Clear credentials so they cannot be reused.
         TokenStore.clearTokens(this)
+        ApiClient.reset()
 
         // Cancel pending synchronization for this account.
         if (!userId.isNullOrBlank()) {

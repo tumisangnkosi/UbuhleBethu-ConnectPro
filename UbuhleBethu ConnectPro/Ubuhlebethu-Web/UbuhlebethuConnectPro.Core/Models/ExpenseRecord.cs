@@ -1,6 +1,6 @@
 using System;
 
-namespace UbuhlebethuConnectPro.WebApp.Models
+namespace UbuhlebethuConnectPro.Core.Models
 {
     public class ExpenseRecord
     {
@@ -9,7 +9,7 @@ namespace UbuhlebethuConnectPro.WebApp.Models
         public string ItemDescription { get; set; } = string.Empty;
         public decimal Amount { get; set; }
         public string Status { get; set; } = "APPROVED";
-        public string ProjectId { get; set; } = string.Empty;
+        public Guid ProjectId { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
 }

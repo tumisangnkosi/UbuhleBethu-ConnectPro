@@ -120,8 +120,7 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers.Api
             var user = await _users.FindByIdAsync(userId);
             if (user == null) return Unauthorized();
 
-            var isValid = await _users.VerifyUserTokenAsync(user, TokenProvider, RefreshTokenName, req.RefreshToken);
-            // Identity's SetAuthenticationTokenAsync just stores it. To verify it manually:
+            // Identity's SetAuthenticationTokenAsync stores it in AspNetUserTokens. To verify it:
             var storedToken = await _users.GetAuthenticationTokenAsync(user, TokenProvider, RefreshTokenName);
             if (storedToken != req.RefreshToken) return Unauthorized(new { error = "Invalid refresh token." });
 

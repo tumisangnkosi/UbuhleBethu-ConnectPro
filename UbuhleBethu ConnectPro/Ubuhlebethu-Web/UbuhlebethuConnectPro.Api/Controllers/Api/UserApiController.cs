@@ -67,7 +67,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
 
         [HttpGet("workers")]
         [Authorize(Roles =
-            "Admin,SystemAdmin,SiteManager,Site Manager")]
+            "Admin,SystemAdmin,SiteManager,Site Manager,Manager,Management")]
         public async Task<ActionResult<IEnumerable<UserDto>>>
             GetWorkers()
         {
@@ -351,22 +351,37 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 .Where(r => r.Name != null)
                 .Select(r => r.Name!)
                 .ToListAsync();
+            var availableByName = availableRoles
+                .ToDictionary(role => role, StringComparer.OrdinalIgnoreCase);
+            var normalizedRoles = requestedRoles
+                .Where(role => !string.IsNullOrWhiteSpace(role))
+                .Select(role => role.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
 
-            if (requestedRoles.Any(r =>
-                !availableRoles.Contains(r)))
+            if (!normalizedRoles.Any())
+            {
+                return BadRequest("At least one role must be assigned to the user.");
+            }
+
+            if (normalizedRoles.Any(role => !availableByName.ContainsKey(role)))
             {
                 return BadRequest(
                     "One or more requested roles do not exist.");
             }
 
+            normalizedRoles = normalizedRoles
+                .Select(role => availableByName[role])
+                .ToList();
+
             var currentRoles =
                 await _userManager.GetRolesAsync(user);
 
             var rolesToRemove =
-                currentRoles.Except(requestedRoles).ToList();
+                currentRoles.Except(normalizedRoles, StringComparer.OrdinalIgnoreCase).ToList();
 
             var rolesToAdd =
-                requestedRoles.Except(currentRoles).ToList();
+                normalizedRoles.Except(currentRoles, StringComparer.OrdinalIgnoreCase).ToList();
 
             if (rolesToRemove.Any())
             {
@@ -395,7 +410,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 TargetUserId = user.Id,
                 Reason = null,
                 Details =
-                    $"User roles updated to: {string.Join(", ", requestedRoles)}",
+                    $"User roles updated to: {string.Join(", ", normalizedRoles)}",
                 Timestamp = DateTime.UtcNow
             });
 

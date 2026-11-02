@@ -31,6 +31,12 @@ object ApiClient {
         appContext = context.applicationContext
     }
 
+    fun reset() {
+        synchronized(this) {
+            retrofit = null
+        }
+    }
+
     private fun retrofit(context: Context): Retrofit {
         retrofit?.let { return it }
         synchronized(this) {
@@ -47,41 +53,43 @@ object ApiClient {
 
 
 
-            val authInterceptor = Interceptor { chain ->
-                val ctx = context.applicationContext
+val authInterceptor = Interceptor { chain ->
+    val ctx = appContext ?: context.applicationContext
 
-                val token = TokenStore.getToken(ctx)
-                val currentUserId = TokenStore.getUserId(ctx)
+    val token = TokenStore.getToken(ctx)
+    val currentUserId = TokenStore.getUserId(ctx)
 
-                val expectedUserId =
-                    chain.request().header("X-Sync-User-Id")
+    val expectedUserId =
+        chain.request().header("X-Sync-User-Id")
 
-                if (!expectedUserId.isNullOrBlank() &&
-                    (expectedUserId != currentUserId || token.isNullOrBlank())
-                ) {
-                    throw java.io.IOException(
-                        "Synchronization cancelled: account changed"
-                    )
-                }
+    if (!expectedUserId.isNullOrBlank() &&
+        (expectedUserId != currentUserId || token.isNullOrBlank())
+    ) {
+        throw java.io.IOException(
+            "Synchronization cancelled: account changed"
+        )
+    }
 
-                val requestBuilder = chain.request().newBuilder()
-                    .removeHeader("X-Sync-User-Id")
+    val requestBuilder = chain.request().newBuilder()
+        .removeHeader("X-Sync-User-Id")
 
-                if (!token.isNullOrBlank()) {
-                    requestBuilder.header(
-                        "Authorization",
-                        "Bearer $token"
-                    )
-                }
-                if (!expectedUserId.isNullOrBlank()) {
-                    requestBuilder.tag(
-                        SyncAccountTag::class.java,
-                        SyncAccountTag(expectedUserId)
-                    )
-                }
+    if (!token.isNullOrBlank()) {
+        requestBuilder.header(
+            "Authorization",
+            "Bearer $token"
+        )
+    }
 
-                chain.proceed(requestBuilder.build())
-            }
+    if (!expectedUserId.isNullOrBlank()) {
+        requestBuilder.tag(
+            SyncAccountTag::class.java,
+            SyncAccountTag(expectedUserId)
+        )
+    }
+
+    chain.proceed(requestBuilder.build())
+}
+
 
 
 
@@ -109,11 +117,11 @@ object ApiClient {
                 if (responseCount(response) >= 2) {
                     return@Authenticator null
                 }
-
-
+val ctx = appContext ?: context.applicationContext
+              
                 synchronized(refreshLock) {
-                    val currentToken = TokenStore.getToken(context)
-                    val currentRefreshToken = TokenStore.getRefreshToken(context)
+                    val currentToken = TokenStore.getToken(ctx)
+                    val currentRefreshToken = TokenStore.getRefreshToken(ctx)
 
                     if (expectedUserId != null &&
                         TokenStore.getUserId(context) != expectedUserId
@@ -122,38 +130,38 @@ object ApiClient {
                     }
 
                     if (currentRefreshToken.isNullOrBlank() || currentToken.isNullOrBlank()) {
-                        TokenStore.clearTokens(context)
                         return@Authenticator null
                     }
 
 
-                    // Check whether another request refreshed the token.
-                    val requestAuthHeader =
-                        response.request.header("Authorization")
+// Check whether another request refreshed the token.
+val requestAuthHeader =
+    response.request.header("Authorization")
 
-                    if (requestAuthHeader != null &&
-                        requestAuthHeader != "Bearer $currentToken"
-                    ) {
-                        val originalToken =
-                            requestAuthHeader.removePrefix("Bearer ")
+if (requestAuthHeader != null &&
+    requestAuthHeader != "Bearer $currentToken"
+) {
+    val originalToken =
+        requestAuthHeader.removePrefix("Bearer ")
 
-                        val originalUserId =
-                            TokenStore.getUserIdFromToken(originalToken)
+    val originalUserId =
+        TokenStore.getUserIdFromToken(originalToken)
 
-                        val currentUserId =
-                            TokenStore.getUserId(context)
+    val currentUserId =
+        TokenStore.getUserId(ctx)
 
-                        // Never substitute another user's credentials.
-                        if (originalUserId.isNullOrBlank() ||
-                            originalUserId != currentUserId
-                        ) {
-                            return@Authenticator null
-                        }
+    // Never substitute another user's credentials.
+    if (originalUserId.isNullOrBlank() ||
+        originalUserId != currentUserId
+    ) {
+        return@Authenticator null
+    }
 
-                        return@Authenticator response.request.newBuilder()
-                            .header("Authorization", "Bearer $currentToken")
-                            .build()
-                    }
+    return@Authenticator response.request.newBuilder()
+        .header("Authorization", "Bearer $currentToken")
+        .build()
+}
+
 
 
                     // Perform synchronous refresh call directly via raw HTTP to prevent re-entrant interceptors
@@ -173,19 +181,17 @@ object ApiClient {
 
                             if (refreshed != null && refreshed.token.isNotBlank()) {
                                 TokenStore.saveTokens(
-                                    context,
+                                    ctx,
                                     refreshed.token,
                                     refreshed.refreshToken.ifBlank { currentRefreshToken }
                                 )
 
                                 return@Authenticator response.request.newBuilder()
-                                    .header("Authorization", "Bearer ${refreshed.token}")
+                                    .header("Authorization", "Bearer \")
                                     .build()
                             }
                         }
 
-                        // Refresh failed or unauthorized - clear tokens
-                        TokenStore.clearTokens(context)
                         return@Authenticator null
                     } catch (e: Exception) {
                         return@Authenticator null
@@ -197,11 +203,15 @@ object ApiClient {
                 .addInterceptor(authInterceptor)
                 .authenticator(tokenAuthenticator)
                 .addInterceptor(logging)
+                .followRedirects(true)
+                .followSslRedirects(true)
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)
                 .writeTimeout(30, TimeUnit.SECONDS)
 
-            // Configure SSL for local development (ASP.NET Core dev certs on localhost)
+            if (BuildConfig.DEBUG) {
+                configureUnsafeSsl(builder)
+            }
 
 
             val client = builder.build()
@@ -231,7 +241,29 @@ object ApiClient {
         val b = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
+        if (BuildConfig.DEBUG) {
+            configureUnsafeSsl(b)
+        }
         return b.build()
+    }
+
+    private fun configureUnsafeSsl(builder: OkHttpClient.Builder) {
+        try {
+            val trustAllCerts = arrayOf<javax.net.ssl.TrustManager>(
+                object : javax.net.ssl.X509TrustManager {
+                    override fun checkClientTrusted(chain: Array<out java.security.cert.X509Certificate>?, authType: String?) {}
+                    override fun checkServerTrusted(chain: Array<out java.security.cert.X509Certificate>?, authType: String?) {}
+                    override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = emptyArray()
+                }
+            )
+            val sslContext = javax.net.ssl.SSLContext.getInstance("SSL")
+            sslContext.init(null, trustAllCerts, java.security.SecureRandom())
+            val sslSocketFactory = sslContext.socketFactory
+            builder.sslSocketFactory(sslSocketFactory, trustAllCerts[0] as javax.net.ssl.X509TrustManager)
+            builder.hostnameVerifier { _, _ -> true }
+        } catch (e: Exception) {
+            android.util.Log.e("ApiClient", "Error configuring unsafe SSL", e)
+        }
     }
 
 
@@ -267,4 +299,7 @@ object ApiClient {
 
     fun materialsService(context: Context): MaterialsService =
         retrofit(context).create(MaterialsService::class.java)
+
+    fun budgetService(context: Context): BudgetService =
+        retrofit(context).create(BudgetService::class.java)
 }

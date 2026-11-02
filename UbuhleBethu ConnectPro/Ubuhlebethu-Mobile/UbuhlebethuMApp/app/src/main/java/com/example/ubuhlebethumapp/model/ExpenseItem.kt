@@ -9,4 +9,6 @@ data class ExpenseItem(
     var status: String? = "PENDING",
     var id: String? = UUID.randomUUID().toString(),
     val projectId: String? = ""
-)
+) {
+    fun getProjectIdAsGuid(): String = projectId ?: ""
+}

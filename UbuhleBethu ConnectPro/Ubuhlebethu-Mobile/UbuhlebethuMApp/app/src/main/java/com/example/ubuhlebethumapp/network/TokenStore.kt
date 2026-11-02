@@ -17,32 +17,30 @@ object TokenStore {
     private const val KEY_ROLE = "user_role"
     private const val KEY_USERNAME = "user_name"
 
+    @Volatile
+    private var cachedPrefs: SharedPreferences? = null
+
     private fun prefs(context: Context): SharedPreferences {
-        return try {
-            EncryptedSharedPreferences.create(
-                context.applicationContext,
-                PREFS_NAME,
-                MasterKey.Builder(context.applicationContext)
-                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                    .build(),
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-        } catch (_: Exception) {
-            try {
-                context.applicationContext.deleteSharedPreferences(PREFS_NAME)
+        cachedPrefs?.let { return it }
+        return synchronized(this) {
+            cachedPrefs?.let { return it }
+            val appContext = context.applicationContext
+            val sp = try {
                 EncryptedSharedPreferences.create(
-                    context.applicationContext,
+                    appContext,
                     PREFS_NAME,
-                    MasterKey.Builder(context.applicationContext)
+                    MasterKey.Builder(appContext)
                         .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
                         .build(),
                     EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                     EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
                 )
-            } catch (_: Exception) {
-                context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            } catch (e: Exception) {
+                android.util.Log.w("TokenStore", "Fallback to standard SharedPreferences: ${e.message}")
+                appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             }
+            cachedPrefs = sp
+            sp
         }
     }
 
@@ -51,8 +49,10 @@ object TokenStore {
             prefs(context).edit()
                 .putString(KEY_TOKEN, token)
                 .putString(KEY_REFRESH, refreshToken)
-                .apply()
-        } catch (e: Exception) {}
+                .commit()
+        } catch (e: Exception) {
+            android.util.Log.e("TokenStore", "Failed to save tokens", e)
+        }
     }
 
     fun saveSession(context: Context, token: String, refreshToken: String, role: String, username: String) {
@@ -62,15 +62,30 @@ object TokenStore {
                 .putString(KEY_REFRESH, refreshToken)
                 .putString(KEY_ROLE, role)
                 .putString(KEY_USERNAME, username)
-                .apply()
-        } catch (e: Exception) {}
+                .commit()
+        } catch (e: Exception) {
+            android.util.Log.e("TokenStore", "Failed to save session", e)
+        }
     }
 
-    fun getToken(context: Context): String? =
-        try { prefs(context).getString(KEY_TOKEN, null) } catch (e: Exception) { null }
+    fun getToken(context: Context): String? {
+        val raw = try { prefs(context).getString(KEY_TOKEN, null) } catch (e: Exception) { null }
+        if (raw.isNullOrBlank()) return null
+        var cleaned = raw.trim()
+        if (cleaned.startsWith("Bearer ", ignoreCase = true)) {
+            cleaned = cleaned.substring(7).trim()
+        }
+        cleaned = cleaned.removeSurrounding("\"")
+        return if (cleaned.isNotBlank()) cleaned else null
+    }
 
-    fun getRefreshToken(context: Context): String? =
-        try { prefs(context).getString(KEY_REFRESH, null) } catch (e: Exception) { null }
+    fun getRefreshToken(context: Context): String? {
+        val raw = try { prefs(context).getString(KEY_REFRESH, null) } catch (e: Exception) { null }
+        if (raw.isNullOrBlank()) return null
+        var cleaned = raw.trim()
+        cleaned = cleaned.removeSurrounding("\"")
+        return if (cleaned.isNotBlank()) cleaned else null
+    }
 
     /** Returns the persisted UserRole name (e.g. "FIELD_WORKER"), or null if not set. */
     fun getRole(context: Context): String? =
@@ -113,7 +128,9 @@ object TokenStore {
                 .remove(KEY_REFRESH)
                 .remove(KEY_ROLE)
                 .remove(KEY_USERNAME)
-                .apply()
-        } catch (e: Exception) {}
+                .commit()
+        } catch (e: Exception) {
+            android.util.Log.e("TokenStore", "Failed to clear tokens", e)
+        }
     }
 }

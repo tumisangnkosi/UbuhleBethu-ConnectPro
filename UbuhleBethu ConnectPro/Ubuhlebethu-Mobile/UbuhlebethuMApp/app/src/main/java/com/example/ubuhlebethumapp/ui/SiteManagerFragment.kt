@@ -45,6 +45,8 @@ import com.example.ubuhlebethumapp.model.ProjectDto
 import com.example.ubuhlebethumapp.network.ApiClient
 import com.example.ubuhlebethumapp.network.TokenStore
 import com.example.ubuhlebethumapp.worker.SyncWorker
+import com.example.ubuhlebethumapp.network.UserDto
+import com.example.ubuhlebethumapp.network.BudgetSummary
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.material.textfield.TextInputEditText
@@ -80,6 +82,15 @@ class SiteManagerFragment : Fragment(), RefreshableData {
     private lateinit var rvExpenses: RecyclerView
     private lateinit var tvAttendanceSelectedDate: TextView
     private lateinit var tvProjectLoadStatus: TextView
+
+    // Budget card views
+    private lateinit var cardBudgetOverview: com.google.android.material.card.MaterialCardView
+    private lateinit var tvBudgetProjectTitle: TextView
+    private lateinit var tvBudgetTotal: TextView
+    private lateinit var tvBudgetSpent: TextView
+    private lateinit var tvBudgetRemaining: TextView
+    private lateinit var tvBudgetVariance: TextView
+    private lateinit var tvBudgetWarning: TextView
 
     private var selectedAttendanceDate: String = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
     private var allExpensesList = mutableListOf<ExpenseItem>()
@@ -146,6 +157,19 @@ class SiteManagerFragment : Fragment(), RefreshableData {
         loadExpenses()
 
 
+        // Budget card views
+        cardBudgetOverview = view.findViewById(R.id.cardBudgetOverview)
+        tvBudgetProjectTitle = view.findViewById(R.id.tvBudgetProjectTitle)
+        tvBudgetTotal = view.findViewById(R.id.tvBudgetTotal)
+        tvBudgetSpent = view.findViewById(R.id.tvBudgetSpent)
+        tvBudgetRemaining = view.findViewById(R.id.tvBudgetRemaining)
+        tvBudgetVariance = view.findViewById(R.id.tvBudgetVariance)
+        tvBudgetWarning = view.findViewById(R.id.tvBudgetWarning)
+
+        // Initially hide budget card
+        cardBudgetOverview.visibility = View.GONE
+
+        btnSelectAttendanceDate.setOnClickListener {
         btnSelectAttendanceDate.setOnClickListener {
             val calendar = Calendar.getInstance()
             val datePickerDialog = DatePickerDialog(
@@ -363,7 +387,6 @@ class SiteManagerFragment : Fragment(), RefreshableData {
 
 
     private fun checkAndDisplayDynamicRisks() {
-
         val pendingTasks = currentManagerTasks.filter {
             !it.isCompleted
         }
@@ -381,29 +404,24 @@ class SiteManagerFragment : Fragment(), RefreshableData {
 
         if (!isAdded || !::rvAlerts.isInitialized) return
 
-        val existingAdapter = rvAlerts.adapter as? AlertsAdapter
-
-        if (existingAdapter != null) {
-            existingAdapter.submitList(alertItems)
-        } else {
-            rvAlerts.adapter = AlertsAdapter { clickedAlert ->
+        val adapter = rvAlerts.adapter as? AlertsAdapter ?: run {
+            val newAdapter = AlertsAdapter { clickedAlert ->
                 Toast.makeText(
                     requireContext(),
                     "Alert: ${clickedAlert.title}",
                     Toast.LENGTH_SHORT
                 ).show()
             }
-
-            (rvAlerts.adapter as? AlertsAdapter)
-                ?.submitList(alertItems)
+            rvAlerts.adapter = newAdapter
+            newAdapter
         }
 
-        rvAlerts.visibility =
-            if (alertItems.isNotEmpty()) {
-                View.VISIBLE
-            } else {
-                View.GONE
-            }
+        adapter.submitList(alertItems)
+
+        val targetVisibility = if (alertItems.isNotEmpty()) View.VISIBLE else View.GONE
+        if (rvAlerts.visibility != targetVisibility) {
+            rvAlerts.visibility = targetVisibility
+        }
     }
 
 
@@ -461,6 +479,9 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                 }
             }
         }
+        
+        // Refresh budget when expenses change
+        selectedProjectId?.let { loadProjectBudget(it) }
     }
 
     private fun loadAttendanceForDate(dateString: String) {
@@ -547,11 +568,10 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     // Only the server's authorized Field Worker directory is trusted.
                     ApiClient.userService(ctx).getWorkers()
                         .filter { user ->
-                            user.roles.any { role ->
-                                role.equals("FieldWorker", ignoreCase = true) ||
-                                        role.equals("Field Worker", ignoreCase = true) ||
-                                        role.equals("FIELD_WORKER", ignoreCase = true)
-                            } && !user.isLockedOut
+                            (user.roles.isEmpty() || user.roles.any { role ->
+                                role.contains("Worker", ignoreCase = true) ||
+                                role.contains("Field", ignoreCase = true)
+                            }) && !user.isLockedOut
                         }
                         .distinctBy { user ->
                             user.userName.ifBlank { user.email }
@@ -617,13 +637,14 @@ class SiteManagerFragment : Fragment(), RefreshableData {
         val projectId = selectedProjectId
         val requestVersion = ++taskLoadVersion
 
-        // Clear the previous project's tasks immediately.
-        currentManagerTasks = emptyList()
         if (!isAdded || !::rvTrackTasks.isInitialized) return
-        rvTrackTasks.adapter = TasksAdapter(emptyList()) {}
-        checkAndDisplayDynamicRisks()
 
-        if (projectId.isNullOrBlank()) return
+        if (projectId.isNullOrBlank()) {
+            currentManagerTasks = emptyList()
+            rvTrackTasks.adapter = TasksAdapter(emptyList()) {}
+            checkAndDisplayDynamicRisks()
+            return
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             val ctx = context ?: return@launch
@@ -650,35 +671,38 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     )
                 }
 
+                val tasksChanged = currentManagerTasks != tasks
                 currentManagerTasks = tasks
 
-                rvTrackTasks.adapter = TasksAdapter(tasks) { updatedTask ->
+                if (tasksChanged || rvTrackTasks.adapter == null) {
+                    rvTrackTasks.adapter = TasksAdapter(tasks) { updatedTask ->
 
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        val currentCtx = context ?: return@launch
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            val currentCtx = context ?: return@launch
 
-                        try {
-                            if (updatedTask.isCompleted) {
-                                withContext(Dispatchers.IO) {
-                                    ApiClient.taskService(currentCtx)
-                                        .completeTask(updatedTask.id)
+                            try {
+                                if (updatedTask.isCompleted) {
+                                    withContext(Dispatchers.IO) {
+                                        ApiClient.taskService(currentCtx)
+                                            .completeTask(updatedTask.id)
+                                    }
+
+                                    Toast.makeText(
+                                        currentCtx,
+                                        "Task marked as completed",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
-
+                            } catch (e: Exception) {
                                 Toast.makeText(
                                     currentCtx,
-                                    "Task marked as completed",
+                                    "Could not update task",
                                     Toast.LENGTH_SHORT
                                 ).show()
-                            }
-                        } catch (e: Exception) {
-                            Toast.makeText(
-                                currentCtx,
-                                "Could not update task",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        } finally {
-                            if (isAdded) {
-                                loadTrackTasks()
+                            } finally {
+                                if (isAdded) {
+                                    loadTrackTasks()
+                                }
                             }
                         }
                     }
@@ -694,21 +718,11 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     return@launch
                 }
 
-                currentManagerTasks = emptyList()
-                rvTrackTasks.adapter = TasksAdapter(emptyList()) {}
-                checkAndDisplayDynamicRisks()
-
                 android.util.Log.e(
                     "MANAGER_TASKS",
                     "Failed to load project tasks",
                     e
                 )
-
-                Toast.makeText(
-                    ctx,
-                    "Unable to refresh project tasks",
-                    Toast.LENGTH_SHORT
-                ).show()
             }
         }
     }
@@ -800,6 +814,7 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     }
                     filterExpensesBySelectedProject()
                     loadTrackTasks() // Clears the previously selected project's list.
+                    hideBudgetCard()
                     return@launch
                 }
 
@@ -828,6 +843,7 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                                 filterExpensesBySelectedProject()
                                 loadAttendanceForDate(selectedAttendanceDate)
                                 loadTrackTasks()
+                                loadProjectBudget(newProjectId)
                             }
                         }
 
@@ -839,6 +855,7 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                 filterExpensesBySelectedProject()
                 loadAttendanceForDate(selectedAttendanceDate)
                 loadTrackTasks() // Refresh also when the selected project stays unchanged.
+                loadProjectBudget(resolvedProjectId)
             } catch (e: HttpException) {
                 if (isAdded) statusLabel.text = "Couldn't load projects (${e.code()})"
             } catch (e: IOException) {
@@ -1003,11 +1020,80 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             .build()
 
         WorkManager.getInstance(ctx)
-            .enqueueUniqueWork(
-                "sync_$userId",
-                ExistingWorkPolicy.KEEP,
-                workRequest
-            )
+           .enqueueUniqueWork(
+               "sync_$userId",
+               ExistingWorkPolicy.KEEP,
+               workRequest
+           )
+   }
+
+    /**
+     * Loads the project budget from the API and updates the UI.
+     */
+    private fun loadProjectBudget(projectId: String) {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            val ctx = context ?: return@launch
+            try {
+                val response = ApiClient.budgetService(ctx).getProjectBudget(projectId)
+                withContext(Dispatchers.Main) {
+                    if (!isAdded) return@withContext
+                    displayBudget(response)
+                }
+            } catch (e: retrofit2.HttpException) {
+                withContext(Dispatchers.Main) {
+                    if (isAdded) {
+                        hideBudgetCard()
+                        if (e.code() == 404) {
+                            // Project might not have budget set up yet
+                            android.util.Log.d("BUDGET", "No budget found for project: $projectId")
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    if (isAdded) {
+                        hideBudgetCard()
+                    }
+                }
+                android.util.Log.e("BUDGET", "Failed to load budget for project: $projectId", e)
+            }
+        }
+    }
+
+    /**
+     * Displays the budget data in the budget card.
+     */
+    private fun displayBudget(budget: BudgetSummary) {
+        if (!isAdded || view == null) return
+        
+        cardBudgetOverview.visibility = View.VISIBLE
+        tvBudgetProjectTitle.text = budget.projectTitle
+        tvBudgetTotal.text = String.format(Locale.getDefault(), "R %.2f", budget.estimatedBudget)
+        tvBudgetSpent.text = String.format(Locale.getDefault(), "R %.2f", budget.totalApprovedExpenses)
+        tvBudgetRemaining.text = String.format(Locale.getDefault(), "R %.2f", budget.budgetRemaining)
+        tvBudgetVariance.text = String.format(Locale.getDefault(), "Variance: %.2f%%", budget.variancePercent)
+        
+        // Show warning if over budget
+        if (budget.isOverBudget) {
+            tvBudgetWarning.text = "⚠️ OVER BUDGET!"
+            tvBudgetWarning.visibility = View.VISIBLE
+            tvBudgetRemaining.setTextColor(ContextCompat.getColor(requireContext(), R.color.colorError))
+        } else if (budget.variancePercent >= 80) {
+            tvBudgetWarning.text = "⚠️ Approaching budget limit"
+            tvBudgetWarning.visibility = View.VISIBLE
+            tvBudgetRemaining.setTextColor(ContextCompat.getColor(requireContext(), R.color.colorWarning))
+        } else {
+            tvBudgetWarning.visibility = View.GONE
+            tvBudgetRemaining.setTextColor(ContextCompat.getColor(requireContext(), R.color.colorSuccess))
+        }
+    }
+
+    /**
+     * Hides the budget card.
+     */
+    private fun hideBudgetCard() {
+        if (!isAdded || view == null) return
+        cardBudgetOverview.visibility = View.GONE
     }
 
 }

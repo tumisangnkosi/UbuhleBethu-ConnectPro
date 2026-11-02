@@ -150,6 +150,38 @@ namespace UbuhlebethuConnectPro.Core.Repositories
 
         public Task SaveChangesAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);
     }
+
+    public class ExpenseRepository : IExpenseRepository
+    {
+        private readonly ApplicationDbContext _db;
+        public ExpenseRepository(ApplicationDbContext db) => _db = db;
+
+        public Task<ExpenseRecord?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+            _db.ExpenseRecords.FirstOrDefaultAsync(e => e.Id == id, ct);
+
+        public Task<List<ExpenseRecord>> GetByProjectAsync(Guid projectId, CancellationToken ct = default) =>
+            _db.ExpenseRecords.AsNoTracking().Where(e => e.ProjectId == projectId).OrderByDescending(e => e.CreatedAt).ToListAsync(ct);
+
+        public Task<List<ExpenseRecord>> GetByProjectAndStatusAsync(Guid projectId, string status, CancellationToken ct = default) =>
+            _db.ExpenseRecords.AsNoTracking().Where(e => e.ProjectId == projectId && e.Status == status).OrderByDescending(e => e.CreatedAt).ToListAsync(ct);
+
+        public async Task AddAsync(ExpenseRecord expense, CancellationToken ct = default) =>
+            await _db.ExpenseRecords.AddAsync(expense, ct);
+
+        public Task UpdateAsync(ExpenseRecord expense, CancellationToken ct = default)
+        {
+            _db.ExpenseRecords.Update(expense);
+            return Task.CompletedTask;
+        }
+
+        public Task<decimal> GetTotalApprovedExpensesAsync(Guid projectId, CancellationToken ct = default) =>
+            _db.ExpenseRecords.AsNoTracking()
+                .Where(e => e.ProjectId == projectId && e.Status == "APPROVED")
+                .SumAsync(e => e.Amount, ct);
+
+        public Task SaveChangesAsync(CancellationToken ct = default) => _db.SaveChangesAsync(ct);
+    }
+
     public class NotificationRepository : INotificationRepository
     {
         private readonly ApplicationDbContext _db;
