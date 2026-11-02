@@ -10,6 +10,6 @@ namespace UbuhlebethuConnectPro.Core.Services
 
     public interface ISiteReportService
     {
-        Task<SiteReport> CreateAsync(SiteReportSubmission submission, string reportedBy, UploadedPhoto? photo, CancellationToken ct = default);
+        Task<SiteReport> CreateAsync(SiteReportSubmission submission, string reportedBy, UploadedPhoto? photo, CancellationToken ct = default, Guid? clientReportId = null);
     }
 }

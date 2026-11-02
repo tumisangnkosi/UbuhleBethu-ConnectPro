@@ -56,6 +56,15 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import com.example.ubuhlebethumapp.network.TokenStore
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import com.example.ubuhlebethumapp.worker.SyncWorker
 
 @SuppressLint("SetTextI18n")
 class SiteManagerFragment : Fragment(), RefreshableData {
@@ -294,6 +303,17 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                 return@setOnClickListener
             }
 
+            val userId = TokenStore.getUserId(requireContext())
+
+            if (userId.isNullOrBlank()) {
+                Toast.makeText(
+                    requireContext(),
+                    "Please sign in again before saving an expense",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@setOnClickListener
+            }
+
             val currentProjId = selectedProjectId ?: "proj1"
 
             val newExpense = ExpenseItem(
@@ -314,15 +334,23 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     newExpense.itemDescription ?: "",
                     newExpense.amount,
                     newExpense.status ?: "APPROVED",
-                    newExpense.projectId ?: ""
+                    newExpense.projectId ?: "",
+                    ownerUserId = userId
                 )
                 database.appDao().insertExpense(entity)
+
+                enqueueSync(ctx.applicationContext)
 
                 withContext(Dispatchers.Main) {
                     if (!isAdded) return@withContext
                     etExpenseTitle.setText("")
                     etExpenseAmount.setText("")
-                    Toast.makeText(ctx, "Site cost captured (Auto-Approved)!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        ctx,
+                        "Site cost saved locally. Sync scheduled.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
                     allExpensesList.add(0, newExpense)
                     filterExpensesBySelectedProject()
                 }
@@ -853,6 +881,17 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             return
         }
 
+        val userId = TokenStore.getUserId(requireContext())
+
+        if (userId.isNullOrBlank()) {
+            Toast.makeText(
+                requireContext(),
+                "Please sign in again before saving a report",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
         val reportEntity = SiteReportEntity(
             id = UUID.randomUUID().toString(),
             projectId = projectId,
@@ -860,7 +899,8 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             progressPercent = progress,
             photoPath = currentPhotoPath,
             latitude = currentLocation?.latitude,
-            longitude = currentLocation?.longitude
+            longitude = currentLocation?.longitude,
+            ownerUserId = userId
         )
 
         btnSubmit.isEnabled = false
@@ -875,9 +915,11 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             val syncItem = SyncQueueEntity(
                 entityType = "SITE_REPORT",
                 entityId = reportEntity.id,
-                operation = "POST"
+                operation = "POST",
+                ownerUserId = userId
             )
             db.appDao().insertSyncQueueItem(syncItem)
+            enqueueSync(ctx.applicationContext)
 
             var onlineSuccess = false
             try {
@@ -904,7 +946,8 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                     description = reportEntity.description.toRequestBody(textPlain),
                     progressPercent = reportEntity.progressPercent.toString().toRequestBody(textPlain),
                     optionalFields = optionalFields,
-                    photo = photoPart
+                    photo = photoPart,
+                    clientReportId = reportEntity.id.toRequestBody(textPlain)
                 )
 
                 db.appDao().insertSiteReport(reportEntity.copy(status = "SYNCED"))
@@ -932,4 +975,37 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             }
         }
     }
+
+    private fun enqueueSync(
+        ctx: Context = requireContext().applicationContext
+    ) {
+        val userId = TokenStore.getUserId(ctx)
+
+        if (userId.isNullOrBlank()) {
+            android.util.Log.w(
+                "SYNC_SCHEDULER",
+                "No authenticated Site Manager. Sync not scheduled."
+            )
+            return
+        }
+
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val workRequest = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(constraints)
+            .setInputData(
+                workDataOf("SYNC_USER_ID" to userId)
+            )
+            .build()
+
+        WorkManager.getInstance(ctx)
+            .enqueueUniqueWork(
+                "sync_$userId",
+                ExistingWorkPolicy.KEEP,
+                workRequest
+            )
+    }
+
 }

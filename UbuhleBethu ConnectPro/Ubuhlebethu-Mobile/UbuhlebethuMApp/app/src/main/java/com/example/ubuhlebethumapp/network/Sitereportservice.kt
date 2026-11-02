@@ -31,6 +31,7 @@ interface SiteReportService {
         @Part("Description") description: RequestBody,
         @Part("ProgressPercent") progressPercent: RequestBody,
         @PartMap optionalFields: HashMap<String, RequestBody>,
-        @Part photo: MultipartBody.Part?
+        @Part photo: MultipartBody.Part?,
+        @Part("ClientReportId") clientReportId: RequestBody? = null
     ): SiteReportCreateResponse
 }
