@@ -142,7 +142,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         }
 
         [HttpPost("jobs/delete")]
-        [Authorize(Roles = "Admin,SystemAdmin,Office,Manager,Management,Executive")]
+        [Authorize(Roles = "Admin,SystemAdmin,Manager,Management")]
         public async Task<IActionResult> DeleteProjects([FromBody] DeleteProjectsRequest request)
         {
             if (request?.ProjectIds == null || !request.ProjectIds.Any())
@@ -195,7 +195,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         }
 
         [HttpDelete("jobs/{id}")]
-        [Authorize(Roles = "Admin,SystemAdmin,Office,Manager,Management,Executive")]
+        [Authorize(Roles = "Admin,SystemAdmin,Manager,Management")]
         public async Task<IActionResult> DeleteSingleJob(string id)
         {
             if (!Guid.TryParse(id, out var projectGuid))
@@ -211,7 +211,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         }
 
         [HttpPost("jobs/{id}/delete")]
-        [Authorize(Roles = "Admin,SystemAdmin,Office,Manager,Management,Executive")]
+        [Authorize(Roles = "Admin,SystemAdmin,Manager,Management")]
         public async Task<IActionResult> PostDeleteSingleJob(string id)
         {
             return await DeleteSingleJob(id);
