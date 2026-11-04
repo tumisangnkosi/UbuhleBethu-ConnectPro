@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http;
 
@@ -23,6 +23,8 @@ namespace UbuhlebethuConnectPro.WebApp.Models.DTOs
     {
         public string Question { get; set; } = string.Empty;
         public string Provider { get; set; } = string.Empty;
+        public List<UbuhlebethuConnectPro.WebApp.ApiClient.ConversationMessageDto>? History { get; set; }
+        public Guid? ProjectId { get; set; }
     }
 
     public class SiteReportForm

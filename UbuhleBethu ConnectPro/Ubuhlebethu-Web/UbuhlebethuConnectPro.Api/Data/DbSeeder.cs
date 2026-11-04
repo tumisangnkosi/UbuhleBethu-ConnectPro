@@ -45,7 +45,8 @@ namespace UbuhlebethuConnectPro.Api.Data
                 ("office", "office@connectpro.local", "Office123!", "Office"),
                 ("client", "client@connectpro.local", "Client123!", "Client"),
                 ("manager", "manager@connectpro.local", "Manager123!", "Manager"),
-                ("site", "site@connectpro.local", "site123", "SiteManager")
+                ("site", "site@connectpro.local", "Site123!", "SiteManager"),
+                ("worker", "worker@connectpro.local", "Worker123!", "FieldWorker")
             };
 
             foreach (var u in users)

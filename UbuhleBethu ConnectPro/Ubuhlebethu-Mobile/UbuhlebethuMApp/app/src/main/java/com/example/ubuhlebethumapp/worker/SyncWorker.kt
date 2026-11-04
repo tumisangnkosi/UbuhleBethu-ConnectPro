@@ -15,6 +15,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
+import com.example.ubuhlebethumapp.utils.ImageCompressor
 import java.io.File
 
 class SyncWorker(
@@ -98,9 +99,12 @@ class SyncWorker(
                 if (!report.photoPath.isNullOrBlank()) {
                     val file = File(report.photoPath)
 
-                    if (file.exists()) {
+                    if (file.exists() && file.length() > 0L) {
+                        // Ensure photo is auto-compressed before network upload
+                        ImageCompressor.compressImageFile(file)
+
                         val requestFile = file.asRequestBody(
-                            "image/*".toMediaTypeOrNull()
+                            "image/jpeg".toMediaTypeOrNull()
                         )
 
                         photoPart =
@@ -112,9 +116,8 @@ class SyncWorker(
                     } else {
                         Log.w(
                             TAG,
-                            "Photo missing for report ${report.id}"
+                            "Photo missing or empty for report ${report.id}, syncing report without photo attachment"
                         )
-                        continue
                     }
                 }
 
@@ -145,6 +148,16 @@ class SyncWorker(
                 )
 
                 dao.deleteSyncQueueItemByEntityId(report.id)
+
+                // Clean up local temporary picture once safely synced to cloud storage
+                if (!report.photoPath.isNullOrBlank()) {
+                    try {
+                        val tempFile = File(report.photoPath)
+                        if (tempFile.exists()) tempFile.delete()
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Could not delete temporary synced photo file", e)
+                    }
+                }
 
                 Log.i(TAG, "Site report synchronized.")
 

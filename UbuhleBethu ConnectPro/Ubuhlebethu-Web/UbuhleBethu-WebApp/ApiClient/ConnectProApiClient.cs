@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -153,6 +153,22 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             var response = await _httpClient.PostAsJsonAsync("api/v1/users", request);
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<UserDto>(_jsonOptions))!;
+        }
+
+        public async Task<List<string>> GetAvailableRolesAsync()
+        {
+            try
+            {
+                var response = await _httpClient.GetAsync("api/v1/users/roles");
+                if (response.IsSuccessStatusCode)
+                {
+                    var roles = await response.Content.ReadFromJsonAsync<List<string>>(_jsonOptions);
+                    if (roles != null && roles.Any()) return roles;
+                }
+            }
+            catch { }
+
+            return new List<string> { "Admin", "Client", "FieldWorker", "Manager", "Office", "SiteManager" };
         }
 
         public async Task<UserDto> UpdateUserAsync(string id, UpdateUserRequest request)
@@ -394,6 +410,14 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             return (await response.Content.ReadFromJsonAsync<Job>(_jsonOptions)) ?? job;
         }
 
+        public async Task<Job> PayMilestoneAsync(Guid jobId, int? milestone = null)
+        {
+            var response = await _httpClient.PostAsJsonAsync($"api/v1/dashboard/jobs/{jobId}/milestone-payment", new { Milestone = milestone });
+            await ThrowIfRejectedAsync(response);
+            var result = await response.Content.ReadFromJsonAsync<MilestonePaymentResultDto>(_jsonOptions);
+            return result?.Job ?? (await GetJobsAsync()).FirstOrDefault(j => j.Id == jobId)!;
+        }
+
         public async Task<List<ProjectActivityDto>> GetJobActivitiesAsync(Guid jobId)
         {
             var response = await _httpClient.GetAsync($"api/v1/dashboard/jobs/{jobId}/activities");
@@ -428,6 +452,24 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             var response = await _httpClient.GetAsync($"api/v1/sitereports/project/{projectId}");
             response.EnsureSuccessStatusCode();
             return (await response.Content.ReadFromJsonAsync<List<SiteReportDto>>(_jsonOptions)) ?? new List<SiteReportDto>();
+        }
+
+        public async Task<(Stream Stream, string ContentType)?> GetSiteReportPhotoAsync(Guid reportId)
+        {
+            try
+            {
+                var response = await _httpClient.GetAsync($"api/v1/sitereports/{reportId}/photo");
+                if (!response.IsSuccessStatusCode)
+                    return null;
+
+                var stream = await response.Content.ReadAsStreamAsync();
+                var contentType = response.Content.Headers.ContentType?.MediaType ?? "image/jpeg";
+                return (stream, contentType);
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         public async Task<List<AttendanceDto>> GetAttendanceAsync(Guid projectId, DateTime? date = null)
@@ -466,9 +508,23 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
             {
                 try
                 {
-                    using var doc = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-                    if (doc.RootElement.TryGetProperty("error", out var e) && e.GetString() is { Length: > 0 } msg)
-                        throw new ApiRejectedException(msg);
+                    var content = await response.Content.ReadAsStringAsync();
+                    if (!string.IsNullOrWhiteSpace(content))
+                    {
+                        using var doc = System.Text.Json.JsonDocument.Parse(content);
+                        if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object && doc.RootElement.TryGetProperty("error", out var e) && e.GetString() is { Length: > 0 } msg)
+                            throw new ApiRejectedException(msg);
+                        if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.String && doc.RootElement.GetString() is { Length: > 0 } str)
+                            throw new ApiRejectedException(str);
+                        if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array)
+                        {
+                            var errors = doc.RootElement.EnumerateArray()
+                                .Select(item => item.ValueKind == System.Text.Json.JsonValueKind.Object && item.TryGetProperty("description", out var d) ? d.GetString() : item.ToString())
+                                .Where(s => !string.IsNullOrWhiteSpace(s));
+                            var combined = string.Join("; ", errors);
+                            if (!string.IsNullOrWhiteSpace(combined)) throw new ApiRejectedException(combined);
+                        }
+                    }
                 }
                 catch (System.Text.Json.JsonException) { }
             }
@@ -533,6 +589,72 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         {
             var response = await _httpClient.PostAsJsonAsync($"api/v1/office/send-feedback/{id}", new { Feedback = feedback });
             response.EnsureSuccessStatusCode();
+        }
+
+        public async Task<UbuhlebethuConnectPro.WebApp.ApiClient.ChatAskResponseDto?> ChatAskAsync(string question, string? provider = null)
+        {
+            try
+            {
+                var response = await _httpClient.PostAsJsonAsync("api/v1/chat/ask", new { Question = question, Provider = provider });
+                if (!response.IsSuccessStatusCode) return null;
+                return await response.Content.ReadFromJsonAsync<UbuhlebethuConnectPro.WebApp.ApiClient.ChatAskResponseDto>(_jsonOptions);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+        public async Task<UbuhlebethuConnectPro.WebApp.ApiClient.ConversationResponseDto?> ConversationAsync(UbuhlebethuConnectPro.WebApp.ApiClient.ConversationRequestDto request)
+        {
+            try
+            {
+                var response = await _httpClient.PostAsJsonAsync("api/v1/chat/conversation", request);
+                if (!response.IsSuccessStatusCode) return null;
+                return await response.Content.ReadFromJsonAsync<UbuhlebethuConnectPro.WebApp.ApiClient.ConversationResponseDto>(_jsonOptions);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+
+        public async Task<UbuhlebethuConnectPro.WebApp.Models.DTOs.SystemHealthViewModel?> GetHealthCheckAsync()
+        {
+            try
+            {
+                var response = await _httpClient.GetAsync("healthz");
+                return await response.Content.ReadFromJsonAsync<UbuhlebethuConnectPro.WebApp.Models.DTOs.SystemHealthViewModel>(_jsonOptions);
+            }
+            catch
+            {
+                return new UbuhlebethuConnectPro.WebApp.Models.DTOs.SystemHealthViewModel
+                {
+                    Status = "Unhealthy",
+                    TotalDuration = "N/A",
+                    CheckedAt = DateTime.UtcNow,
+                    System = new UbuhlebethuConnectPro.WebApp.Models.DTOs.SystemInfoViewModel
+                    {
+                        Server = "UbuhleBethu-Api (Unreachable)",
+                        Environment = "Unavailable",
+                        Framework = ".NET 10.0",
+                        Os = "Unknown",
+                        Uptime = "Unavailable"
+                    },
+                    Entries = new Dictionary<string, UbuhlebethuConnectPro.WebApp.Models.DTOs.HealthEntryViewModel>
+                    {
+                        {
+                            "connectivity",
+                            new UbuhlebethuConnectPro.WebApp.Models.DTOs.HealthEntryViewModel
+                            {
+                                Status = "Unhealthy",
+                                Description = "API host is unreachable or not responding to health probes.",
+                                Duration = "0.0ms"
+                            }
+                        }
+                    }
+                };
+            }
         }
     }
 }

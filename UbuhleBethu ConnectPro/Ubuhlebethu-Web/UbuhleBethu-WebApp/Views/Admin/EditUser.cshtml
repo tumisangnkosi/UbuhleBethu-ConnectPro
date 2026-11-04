@@ -41,8 +41,7 @@
     </div>
 </div>
 
-<form asp-action="EditUser" method="post">
-    @Html.AntiForgeryToken()
+<form asp-action="EditUser" asp-route-id="@Model.Id" method="post" id="editUserForm">
     <input type="hidden" asp-for="Id" />
 
     @if (!ViewData.ModelState.IsValid)
@@ -142,7 +141,6 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="post" asp-action="Deactivate">
-                @Html.AntiForgeryToken()
                 <div class="modal-header">
                     <h5 class="modal-title" id="deactivateModalLabel">Confirm Deactivate</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -163,3 +161,33 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var form = document.getElementById('editUserForm');
+            if (form) {
+                form.addEventListener('submit', function (e) {
+                    var roleCheckboxes = form.querySelectorAll('input[type="checkbox"][name*="Selected"]');
+                    var anyChecked = Array.from(roleCheckboxes).some(function (cb) { return cb.checked; });
+                    if (!anyChecked && roleCheckboxes.length > 0) {
+                        e.preventDefault();
+                        var existingAlert = document.getElementById('clientValidationAlert');
+                        if (!existingAlert) {
+                            var alertDiv = document.createElement('div');
+                            alertDiv.id = 'clientValidationAlert';
+                            alertDiv.className = 'alert alert-danger mb-3';
+                            alertDiv.setAttribute('role', 'alert');
+                            alertDiv.innerHTML = '<strong>Validation Error:</strong> At least one role must be assigned to the user.';
+                            form.insertBefore(alertDiv, form.firstChild);
+                        }
+                        var roleSection = document.querySelector('.card-body .table-responsive') || document.querySelector('.card-body');
+                        if (roleSection) {
+                            roleSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }
+                });
+            }
+        });
+    </script>
+}

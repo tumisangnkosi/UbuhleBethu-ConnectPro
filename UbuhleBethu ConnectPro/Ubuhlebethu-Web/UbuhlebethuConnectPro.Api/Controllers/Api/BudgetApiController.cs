@@ -41,11 +41,21 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                 return NotFound(new { error = "Project not found" });
             }
 
-            // Check authorization - Client can only see their own project's budget
+            // Check authorization - Staff, managers, site managers, and workers can view project budgets; Client can view their own project's budget
             var userName = User.Identity?.Name ?? string.Empty;
-            var isAdmin = User.IsInRole("Admin") || User.IsInRole("SystemAdmin") || User.IsInRole("Office") || User.IsInRole("OfficeStaff") || User.IsInRole("Manager") || User.IsInRole("Management") || User.IsInRole("Executive");
+            var isStaffOrManager = User.IsInRole("Admin") ||
+                                   User.IsInRole("SystemAdmin") ||
+                                   User.IsInRole("Office") ||
+                                   User.IsInRole("OfficeStaff") ||
+                                   User.IsInRole("Manager") ||
+                                   User.IsInRole("Management") ||
+                                   User.IsInRole("Executive") ||
+                                   User.IsInRole("SiteManager") ||
+                                   User.IsInRole("Site Manager") ||
+                                   User.IsInRole("FieldWorker") ||
+                                   User.IsInRole("Worker");
             
-            if (!isAdmin && !string.Equals(project.ClientUserName, userName, StringComparison.OrdinalIgnoreCase))
+            if (!isStaffOrManager && !string.Equals(project.ClientUserName, userName, StringComparison.OrdinalIgnoreCase))
             {
                 return Forbid();
             }

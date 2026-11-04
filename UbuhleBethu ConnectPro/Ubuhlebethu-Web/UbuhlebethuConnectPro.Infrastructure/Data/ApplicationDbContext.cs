@@ -25,6 +25,7 @@ namespace UbuhlebethuConnectPro.WebApp.Data
         public DbSet<SiteReport> SiteReports { get; set; }
         public DbSet<AttendanceRecord> AttendanceRecords { get; set; }
         public DbSet<SupportTicket> SupportTickets { get; set; }
+        public DbSet<Material> Materials { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -100,6 +101,11 @@ namespace UbuhlebethuConnectPro.WebApp.Data
             builder.Entity<AuditLog>(b => {
                 b.HasIndex(e => e.Timestamp);
                 b.HasIndex(e => e.TargetUserId);
+            });
+
+            builder.Entity<Material>(b => {
+                b.HasQueryFilter(e => !e.IsDeleted);
+                b.HasIndex(e => e.Barcode);
             });
         }
     }

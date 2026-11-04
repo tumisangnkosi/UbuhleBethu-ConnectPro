@@ -8,6 +8,7 @@ namespace UbuhlebethuConnectPro.Core.Models
         public string Description { get; set; } = string.Empty;
         public string BuildingType { get; set; } = string.Empty;
         public string ClientName { get; set; } = string.Empty;
+        public string ClientUserName { get; set; } = string.Empty;
         public string Location { get; set; } = string.Empty;
         public int Progress { get; set; }
         public int Variance { get; set; }
@@ -16,6 +17,9 @@ namespace UbuhlebethuConnectPro.Core.Models
         public string Status { get; set; } = "In Progress";
         public DateTime CreatedDate { get; set; } = DateTime.Now;
         public string SiteManager { get; set; } = string.Empty;
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
+        public double GeofenceRadiusMeters { get; set; } = 300.0;
         public bool NhbrcCompliant { get; set; } = true;
         public string Notes { get; set; } = string.Empty;
     }

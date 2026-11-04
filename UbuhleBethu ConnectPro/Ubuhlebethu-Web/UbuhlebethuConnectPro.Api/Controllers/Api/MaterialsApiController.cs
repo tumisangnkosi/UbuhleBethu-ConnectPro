@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using UbuhlebethuConnectPro.Core.Models;
 using UbuhlebethuConnectPro.WebApp.Data;
@@ -18,8 +19,18 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         public string ProjectId { get; set; } = string.Empty;
         public string MaterialName { get; set; } = string.Empty;
         public string Barcode { get; set; } = string.Empty;
-        public int Quantity { get; set; }
+        public int Quantity { get; set; } = 1;
+        public double UnitCost { get; set; } = 0.0;
         public bool IsScanned { get; set; }
+    }
+
+    public class RegisterMaterialRequest
+    {
+        public string Barcode { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public decimal UnitCost { get; set; }
+        public string Unit { get; set; } = "Units";
+        public string? ProjectId { get; set; }
     }
 
     [ApiController]
@@ -31,9 +42,6 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         private readonly ApplicationDbContext _db;
         private readonly ILogger<MaterialsApiController> _logger;
 
-        private static readonly ConcurrentDictionary<string, MaterialSyncDto> _materialsStore =
-            new ConcurrentDictionary<string, MaterialSyncDto>();
-
         public MaterialsApiController(ApplicationDbContext db, ILogger<MaterialsApiController> logger)
         {
             _db = db;
@@ -41,16 +49,98 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         }
 
         [HttpGet]
-        public IActionResult GetMaterials([FromQuery] string? projectId = null)
+        public async Task<IActionResult> GetMaterials([FromQuery] string? projectId = null)
         {
-            if (!string.IsNullOrEmpty(projectId))
+            var query = _db.Materials.Where(m => !m.IsDeleted);
+
+            if (!string.IsNullOrEmpty(projectId) && Guid.TryParse(projectId, out var pGuid))
             {
-                var filtered = _materialsStore.Values
-                    .Where(m => string.IsNullOrEmpty(m.ProjectId) || string.Equals(m.ProjectId, projectId, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-                return Ok(filtered);
+                query = query.Where(m => m.ProjectId == null || m.ProjectId == pGuid);
             }
-            return Ok(_materialsStore.Values.ToList());
+
+            var list = await query.OrderByDescending(m => m.CreatedAt).ToListAsync();
+            return Ok(list);
+        }
+
+        [HttpGet("lookup")]
+        public async Task<IActionResult> LookupMaterial([FromQuery] string barcode)
+        {
+            if (string.IsNullOrWhiteSpace(barcode))
+            {
+                return BadRequest(new { error = "Barcode parameter is required." });
+            }
+
+            var cleanBarcode = barcode.Trim();
+            var material = await _db.Materials
+                .FirstOrDefaultAsync(m => !m.IsDeleted && m.Barcode == cleanBarcode);
+
+            if (material == null)
+            {
+                return NotFound(new { error = "Item not found / not registered", barcode = cleanBarcode });
+            }
+
+            return Ok(new
+            {
+                id = material.Id,
+                barcode = material.Barcode,
+                name = material.Name,
+                unitCost = material.UnitCost,
+                unit = material.Unit,
+                projectId = material.ProjectId,
+                registeredBy = material.RegisteredBy,
+                createdAt = material.CreatedAt
+            });
+        }
+
+        [HttpPost("register")]
+        public async Task<IActionResult> RegisterMaterial([FromBody] RegisterMaterialRequest request)
+        {
+            if (request == null || string.IsNullOrWhiteSpace(request.Barcode) || string.IsNullOrWhiteSpace(request.Name))
+            {
+                return BadRequest(new { error = "Barcode and Name are required." });
+            }
+
+            var cleanBarcode = request.Barcode.Trim();
+            var cleanName = request.Name.Trim();
+            var username = User.Identity?.Name ?? "SiteManager";
+
+            Guid? pGuid = null;
+            if (!string.IsNullOrWhiteSpace(request.ProjectId) && Guid.TryParse(request.ProjectId, out var parsed))
+            {
+                pGuid = parsed;
+            }
+
+            var existing = await _db.Materials.FirstOrDefaultAsync(m => !m.IsDeleted && m.Barcode == cleanBarcode);
+            if (existing != null)
+            {
+                existing.Name = cleanName;
+                existing.UnitCost = request.UnitCost;
+                existing.Unit = string.IsNullOrWhiteSpace(request.Unit) ? "Units" : request.Unit.Trim();
+                if (pGuid.HasValue) existing.ProjectId = pGuid;
+                existing.RegisteredBy = username;
+                await _db.SaveChangesAsync();
+
+                _logger.LogInformation("Updated registered material: {Barcode} -> {Name} (R{Cost})", cleanBarcode, cleanName, request.UnitCost);
+                return Ok(existing);
+            }
+
+            var newMaterial = new Material
+            {
+                Id = Guid.NewGuid(),
+                Barcode = cleanBarcode,
+                Name = cleanName,
+                UnitCost = request.UnitCost,
+                Unit = string.IsNullOrWhiteSpace(request.Unit) ? "Units" : request.Unit.Trim(),
+                ProjectId = pGuid,
+                RegisteredBy = username,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.Materials.Add(newMaterial);
+            await _db.SaveChangesAsync();
+
+            _logger.LogInformation("Registered new material: {Barcode} -> {Name} (R{Cost}) by {User}", cleanBarcode, cleanName, request.UnitCost, username);
+            return Ok(newMaterial);
         }
 
         [HttpPost("sync")]
@@ -64,48 +154,55 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             int syncedCount = 0;
             foreach (var item in items)
             {
-                if (string.IsNullOrWhiteSpace(item.Id))
-                {
-                    item.Id = Guid.NewGuid().ToString();
-                }
+                if (string.IsNullOrWhiteSpace(item.Barcode) && string.IsNullOrWhiteSpace(item.MaterialName))
+                    continue;
 
-                _materialsStore[item.Id] = item;
                 syncedCount++;
 
-                _logger.LogInformation("Material synced: {MaterialName} (Barcode: {Barcode}, ProjectId: {ProjectId}, Scanned: {IsScanned})",
-                    item.MaterialName, item.Barcode, item.ProjectId, item.IsScanned);
-
-                // If project ID is valid GUID, also persist or update MaterialTask in DbContext
-                try
+                // If barcode exists in registered materials, ensure material is synced
+                if (!string.IsNullOrWhiteSpace(item.Barcode))
                 {
-                    if (Guid.TryParse(item.ProjectId, out var projectGuid))
+                    var cleanBarcode = item.Barcode.Trim();
+                    var existingMat = await _db.Materials.FirstOrDefaultAsync(m => !m.IsDeleted && m.Barcode == cleanBarcode);
+                    if (existingMat == null && !string.IsNullOrWhiteSpace(item.MaterialName) && item.MaterialName != "Scanned Material")
                     {
-                        var entityId = Guid.TryParse(item.Id, out var parsedId) ? parsedId : Guid.NewGuid();
-                        var existing = await _db.MaterialTasks.FindAsync(entityId);
-                        if (existing == null)
+                        var newMat = new Material
                         {
-                            var newTask = new MaterialTask
-                            {
-                                Id = entityId,
-                                ProjectId = projectGuid,
-                                TaskName = item.MaterialName,
-                                Quantity = item.Quantity,
-                                Unit = "Units",
-                                Completed = item.IsScanned,
-                                DateRequired = DateTime.UtcNow
-                            };
-                            _db.MaterialTasks.Add(newTask);
-                        }
-                        else
-                        {
-                            existing.Quantity = item.Quantity;
-                            existing.Completed = item.IsScanned;
-                        }
+                            Id = Guid.NewGuid(),
+                            Barcode = cleanBarcode,
+                            Name = item.MaterialName.Trim(),
+                            UnitCost = (decimal)item.UnitCost,
+                            RegisteredBy = User.Identity?.Name ?? "WorkerSync",
+                            CreatedAt = DateTime.UtcNow
+                        };
+                        _db.Materials.Add(newMat);
                     }
                 }
-                catch (Exception ex)
+
+                // Also record in MaterialTasks if assigned to a project
+                if (Guid.TryParse(item.ProjectId, out var projectGuid))
                 {
-                    _logger.LogWarning(ex, "Failed to persist material {Id} to EF database", item.Id);
+                    var entityId = Guid.TryParse(item.Id, out var parsedId) ? parsedId : Guid.NewGuid();
+                    var existing = await _db.MaterialTasks.FindAsync(entityId);
+                    if (existing == null)
+                    {
+                        var newTask = new MaterialTask
+                        {
+                            Id = entityId,
+                            ProjectId = projectGuid,
+                            TaskName = item.MaterialName,
+                            Quantity = item.Quantity,
+                            Unit = "Units",
+                            Completed = item.IsScanned,
+                            DateRequired = DateTime.UtcNow
+                        };
+                        _db.MaterialTasks.Add(newTask);
+                    }
+                    else
+                    {
+                        existing.Quantity = item.Quantity;
+                        existing.Completed = item.IsScanned;
+                    }
                 }
             }
 

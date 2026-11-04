@@ -147,5 +147,52 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             TempData["SuccessMessage"] = "Quotation has been rejected.";
             return RedirectToAction(nameof(Details), new { id });
         }
+    
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> PrintInvoice(Guid id)
+        {
+            var quote = await _apiClient.GetQuoteAsync(id);
+            if (quote == null) return NotFound();
+
+            var currentUserName = User.Identity?.Name ?? string.Empty;
+            bool isStaff = User.IsInRole("Admin") || User.IsInRole("SystemAdmin") || User.IsInRole("Office") || User.IsInRole("OfficeStaff") || User.IsInRole("Manager") || User.IsInRole("Management") || User.IsInRole("Executive");
+            bool isOwner = !string.IsNullOrEmpty(quote.CreatedBy) && string.Equals(quote.CreatedBy, currentUserName, StringComparison.OrdinalIgnoreCase);
+
+            if (!isStaff && !isOwner)
+            {
+                return Forbid();
+            }
+
+            var jobs = await _apiClient.GetJobsAsync();
+            var job = jobs.FirstOrDefault(j => j.JobNumber == quote.Reference || (!string.IsNullOrEmpty(quote.Reference) && j.JobNumber.Contains(quote.Reference)));
+
+            var model = DashboardController.BuildPrintInvoiceViewModel(job, quote);
+            return View("PrintInvoice", model);
+        }
+
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> PrintQuotation(Guid id) => await PrintInvoice(id);
+
+        [Authorize]
+        [HttpGet]
+        public async Task<IActionResult> InvoicePdf(Guid id)
+        {
+            var quote = await _apiClient.GetQuoteAsync(id);
+            if (quote == null) return NotFound();
+
+            if (quote.InvoiceId.HasValue)
+            {
+                try
+                {
+                    var pdfBytes = await _apiClient.GetInvoicePdfAsync(quote.InvoiceId.Value);
+                    return File(pdfBytes, "application/pdf", $"TaxInvoice_{quote.Reference ?? id.ToString().Substring(0, 8)}.pdf");
+                }
+                catch { /* Fallback */ }
+            }
+
+            return RedirectToAction(nameof(PrintInvoice), new { id });
+        }
     }
 }

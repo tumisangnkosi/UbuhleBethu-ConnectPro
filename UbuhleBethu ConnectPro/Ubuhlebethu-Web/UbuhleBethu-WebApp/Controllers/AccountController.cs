@@ -262,9 +262,20 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
 
         [AllowAnonymous]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-        public IActionResult Error()
+        public IActionResult Error(int? statusCode = null)
         {
-            return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+            var requestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier;
+            string? message = null;
+            if (statusCode == 400)
+            {
+                message = "The request could not be completed. If you were editing a user, please verify that at least one role is assigned.";
+            }
+            return View(new ErrorViewModel 
+            { 
+                RequestId = requestId,
+                StatusCode = statusCode,
+                Message = message
+            });
         }
     }
 }

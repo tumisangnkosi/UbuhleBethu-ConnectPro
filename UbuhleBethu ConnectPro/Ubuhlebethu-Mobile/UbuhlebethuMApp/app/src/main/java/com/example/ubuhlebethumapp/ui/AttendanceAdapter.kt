@@ -33,7 +33,11 @@ class AttendanceAdapter(private var list: List<AttendanceRecord>) :
         holder.name.text = item.workerName ?: "Worker"
         holder.date.text = item.date ?: ""
 
-        if (item.isPresent) {
+        if (item.isOffSite) {
+            val dist = item.distanceFromSiteMeters?.toInt()?.let { " (${it}m)" } ?: ""
+            holder.statusBadge.text = "⚠️ Off-Site$dist"
+            holder.statusBadge.setBackgroundResource(R.drawable.bg_badge_high)
+        } else if (item.isPresent) {
             holder.statusBadge.text = "✓ Present"
             holder.statusBadge.setBackgroundResource(R.drawable.bg_badge_low)
         } else {

@@ -128,7 +128,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
                 var quote = await _quoteRepo.GetByIdAsync(quoteId);
                 if (quote == null) throw new KeyNotFoundException("Quote not found");
 
-                quote.Status = "Approved";
+                quote.Status = "Invoiced";
 
                 Invoice invoice;
                 if (quote.InvoiceId.HasValue)
@@ -161,7 +161,7 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
                     QuoteRequestId = quote.Id,
                     Title = quote.ProjectDescription ?? "New Project",
                     StartDate = DateTime.UtcNow,
-                    Status = "Active",
+                    Status = "PendingPayment",
                     SiteManagerName = qsUsername,
                     ClientName = quote.ClientName ?? "Unknown",
                     ClientUserName = quote.CreatedBy ?? "Unknown",
@@ -245,8 +245,38 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
                 quote.IsPaid = true;
                 quote.Status = "Paid";
 
+                // Activate the project now that payment has been confirmed by the client
+                var project = await _projectRepo.GetByQuoteIdAsync(quote.Id);
+                if (project != null)
+                {
+                    project.Status = "Active";
+                    project.StartDate = DateTime.UtcNow;
+                    await _projectRepo.SaveChangesAsync();
+                }
+                else
+                {
+                    project = new Project
+                    {
+                        Id = Guid.NewGuid(),
+                        QuoteRequestId = quote.Id,
+                        Title = quote.ProjectDescription ?? "New Project",
+                        StartDate = DateTime.UtcNow,
+                        Status = "Active",
+                        SiteManagerName = "Site Manager",
+                        ClientName = quote.ClientName ?? "Unknown",
+                        ClientUserName = quote.CreatedBy ?? "Unknown",
+                        QuoteReference = quote.Reference ?? "",
+                        EstimatedCost = quote.EstimatedBudget,
+                        InvoicedToDate = quote.EstimatedBudget,
+                        VariancePercent = 0,
+                        Location = quote.SiteLocation ?? "Gauteng",
+                        ProjectType = quote.ProjectType ?? "General Construction"
+                    };
+                    await _projectRepo.AddAsync(project);
+                }
+
                 await _quoteRepo.SaveChangesAsync();
-                await NotifyAllAsync(quote.CreatedBy ?? "", $"Payment received for {quote.Reference}.", quote.Reference ?? "");
+                await NotifyAllAsync(quote.CreatedBy ?? "", $"Payment received for {quote.Reference}. Project is now Active!", quote.Reference ?? "");
 
                 await tx.CommitAsync();
                 return invoice;

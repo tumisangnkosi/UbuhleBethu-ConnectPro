@@ -429,13 +429,12 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
 
             if (!normalizedRoles.Any())
             {
-                return BadRequest("At least one role must be assigned to the user.");
+                return BadRequest(new { error = "At least one role must be assigned to the user." });
             }
 
             if (normalizedRoles.Any(role => !availableByName.ContainsKey(role)))
             {
-                return BadRequest(
-                    "One or more requested roles do not exist.");
+                return BadRequest(new { error = "One or more requested roles do not exist." });
             }
 
             normalizedRoles = normalizedRoles
@@ -458,7 +457,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                         user, rolesToRemove);
 
                 if (!removeResult.Succeeded)
-                    return BadRequest(removeResult.Errors);
+                    return BadRequest(new { error = string.Join("; ", removeResult.Errors.Select(e => e.Description)) });
             }
 
             if (rolesToAdd.Any())
@@ -468,7 +467,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                         user, rolesToAdd);
 
                 if (!addResult.Succeeded)
-                    return BadRequest(addResult.Errors);
+                    return BadRequest(new { error = string.Join("; ", addResult.Errors.Select(e => e.Description)) });
             }
 
             _dbContext.AuditLogs.Add(new AuditLog
@@ -548,6 +547,29 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
         // POST: api/v1/users
         // =====================================================
 
+        [HttpGet("roles")]
+        [Authorize(Roles = "Admin,SystemAdmin")]
+        public async Task<IActionResult> GetAvailableRoles()
+        {
+            var roles = await _roleManager.Roles
+                .Select(r => r.Name)
+                .ToListAsync();
+
+            var available = roles
+                .Where(r => !string.IsNullOrWhiteSpace(r) && !DisallowedRoles.Contains(r))
+                .Select(r => r!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(r => r)
+                .ToList();
+
+            if (!available.Any())
+            {
+                available = new List<string> { "Admin", "Client", "FieldWorker", "Manager", "Office", "SiteManager" };
+            }
+
+            return Ok(available);
+        }
+
         [HttpPost("")]
         [Authorize(Roles = "Admin,SystemAdmin")]
         public async Task<IActionResult> CreateUser(
@@ -566,11 +588,29 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             if (!result.Succeeded)
                 return BadRequest(result.Errors);
 
+            if (req.Roles != null && req.Roles.Any())
+            {
+                foreach (var role in req.Roles.Where(r => !string.IsNullOrWhiteSpace(r)))
+                {
+                    if (DisallowedRoles.Contains(role))
+                        continue;
+
+                    if (!await _roleManager.RoleExistsAsync(role))
+                    {
+                        await _roleManager.CreateAsync(new IdentityRole(role));
+                    }
+                    await _userManager.AddToRoleAsync(user, role);
+                }
+            }
+
+            var assignedRoles = await _userManager.GetRolesAsync(user);
+
             return Ok(new UserDto
             {
                 Id = user.Id,
                 UserName = user.UserName ?? string.Empty,
-                Email = user.Email ?? string.Empty
+                Email = user.Email ?? string.Empty,
+                Roles = assignedRoles.ToList()
             });
         }
 
@@ -736,6 +776,8 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
 
             [System.ComponentModel.DataAnnotations.Required]
             public string Password { get; set; } = string.Empty;
+
+            public List<string> Roles { get; set; } = new();
         }
 
         public class UpdateUserRequest

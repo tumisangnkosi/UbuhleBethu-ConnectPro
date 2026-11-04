@@ -67,24 +67,61 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             return File(bytes, "text/csv", "users_export.csv");
         }
 
-        // View user details
+        // Create user with role assignment
         [HttpGet]
-        public IActionResult CreateUser() => View();
+        public async Task<IActionResult> CreateUser()
+        {
+            var availableRoles = await _apiClient.GetAvailableRolesAsync();
+            var vm = new CreateUserViewModel
+            {
+                Roles = availableRoles
+                    .Select(r => new RoleCheckbox { RoleName = r, Selected = r == "FieldWorker" })
+                    .ToList()
+            };
+            return View(vm);
+        }
 
         [HttpPost]
-        public async Task<IActionResult> CreateUser(UbuhlebethuConnectPro.WebApp.ApiClient.CreateUserRequest request)
+        public async Task<IActionResult> CreateUser(CreateUserViewModel model)
         {
-            if (!ModelState.IsValid) return View(request);
+            if (!ModelState.IsValid)
+            {
+                if (model.Roles == null || !model.Roles.Any())
+                {
+                    var availableRoles = await _apiClient.GetAvailableRolesAsync();
+                    model.Roles = availableRoles.Select(r => new RoleCheckbox { RoleName = r }).ToList();
+                }
+                return View(model);
+            }
+
             try
             {
+                var selectedRoles = model.Roles?
+                    .Where(r => r.Selected)
+                    .Select(r => r.RoleName)
+                    .ToList() ?? new List<string>();
+
+                var request = new UbuhlebethuConnectPro.WebApp.ApiClient.CreateUserRequest
+                {
+                    UserName = model.UserName,
+                    Email = model.Email,
+                    Password = model.Password,
+                    Roles = selectedRoles
+                };
+
                 await _apiClient.CreateUserAsync(request);
-                TempData["Success"] = "User created successfully.";
+                TempData["Success"] = $"User '{model.UserName}' created successfully with assigned role(s).";
                 return RedirectToAction(nameof(Index));
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                ModelState.AddModelError("", "Failed to create user.");
-                return View(request);
+                ModelState.AddModelError("", "Failed to create user: " + ex.Message);
+                if (model.Roles == null || !model.Roles.Any())
+                {
+                    var availableRoles = await _apiClient.GetAvailableRolesAsync();
+                    model.Roles = availableRoles.Select(r => new RoleCheckbox { RoleName = r }).ToList();
+                }
+                return View(model);
             }
         }
 
@@ -149,11 +186,12 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
 
             if (!selectedRoles.Any())
             {
-                ModelState.AddModelError("", "At least one role must be assigned to the user.");
+                ModelState.AddModelError(string.Empty, "At least one role must be assigned to the user.");
             }
 
             if (!ModelState.IsValid)
             {
+                await RepopulateEditUserModelAsync(id, model, selectedRoles);
                 return View(model);
             }
 
@@ -175,10 +213,58 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
                 TempData["Success"] = "User details and roles updated successfully.";
                 return RedirectToAction(nameof(Index));
             }
+            catch (ApiRejectedException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+                await RepopulateEditUserModelAsync(id, model, selectedRoles);
+                return View(model);
+            }
             catch (Exception ex)
             {
-                ModelState.AddModelError("", "Failed to update user: " + ex.Message);
+                ModelState.AddModelError(string.Empty, "Failed to update user: " + ex.Message);
+                await RepopulateEditUserModelAsync(id, model, selectedRoles);
                 return View(model);
+            }
+        }
+
+        private async Task RepopulateEditUserModelAsync(string id, EditUserViewModel model, IEnumerable<string>? selectedRoles = null)
+        {
+            try
+            {
+                var roleInfo = await _apiClient.GetUserRolesAsync(id);
+                var selectedSet = new HashSet<string>(
+                    selectedRoles ?? (model.Roles ?? new List<RoleCheckbox>())
+                        .Where(r => r.Selected && !string.IsNullOrWhiteSpace(r.RoleName))
+                        .Select(r => r.RoleName.Trim()),
+                    StringComparer.OrdinalIgnoreCase);
+
+                var availableRoles = (roleInfo.AvailableRoles ?? new List<string>())
+                    .Where(r => !string.IsNullOrWhiteSpace(r))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(r => r)
+                    .ToList();
+
+                model.Roles = availableRoles
+                    .Select(r => new RoleCheckbox
+                    {
+                        RoleName = r,
+                        Selected = selectedSet.Contains(r)
+                    })
+                    .ToList();
+
+                var currentRoles = roleInfo.CurrentRoles ?? new List<string>();
+                model.StaleRoles = currentRoles
+                    .Where(r => !availableRoles.Contains(r, StringComparer.OrdinalIgnoreCase))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+            catch
+            {
+                if (model.Roles == null || !model.Roles.Any())
+                {
+                    var fallback = new[] { "Admin", "Client", "FieldWorker", "Manager", "Office", "SiteManager" };
+                    model.Roles = fallback.Select(r => new RoleCheckbox { RoleName = r }).ToList();
+                }
             }
         }
 
@@ -522,6 +608,13 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         [HttpGet]
         public IActionResult SystemSettings() => View();
 
+        [HttpGet]
+        public async Task<IActionResult> Health()
+        {
+            var health = await _apiClient.GetHealthCheckAsync();
+            return View(health);
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult SaveSettings()
@@ -547,6 +640,21 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
         public string? UserName { get; set; }
         public List<RoleCheckbox> Roles { get; set; } = new List<RoleCheckbox>();
         public List<string> StaleRoles { get; set; } = new List<string>();
+    }
+
+    public class CreateUserViewModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Username is required.")]
+        public string UserName { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Email is required.")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "Invalid email address format.")]
+        public string Email { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Password is required.")]
+        public string Password { get; set; } = string.Empty;
+
+        public List<RoleCheckbox> Roles { get; set; } = new List<RoleCheckbox>();
     }
 
     public class EditUserViewModel

@@ -7,6 +7,9 @@ using UbuhlebethuConnectPro.Core.Options;
 using UbuhlebethuConnectPro.Core.Services.AI;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
+// PostgreSQL Npgsql UTC timestamp compatibility
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 // Show money as "R 1,234.56" everywhere ("C" formats)
 var randCulture = (System.Globalization.CultureInfo)new System.Globalization.CultureInfo("en-US").Clone();
 randCulture.NumberFormat.CurrencySymbol = "R";
@@ -97,6 +100,7 @@ try
     builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.GeminiAIService>();
     builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.GroqAIService>();
     builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.NvidiaAIService>();
+    builder.Services.AddSingleton<UbuhlebethuConnectPro.Core.Services.AI.IUserAIMemoryService, UbuhlebethuConnectPro.Core.Services.AI.UserAIMemoryService>();
     builder.Services.AddScoped<UbuhlebethuConnectPro.Core.Services.AI.IAIService, UbuhlebethuConnectPro.Core.Services.AI.CompositeAIService>();
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -112,6 +116,8 @@ try
         app.UseExceptionHandler("/Account/Error");
         app.UseHsts();
     }
+
+    app.UseStatusCodePagesWithReExecute("/Account/Error", "?statusCode={0}");
 
     app.UseMiddleware<GlobalExceptionMiddleware>();
 

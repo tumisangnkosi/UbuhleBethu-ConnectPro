@@ -41,6 +41,25 @@ namespace UbuhlebethuConnectPro.Api.Data
                 "\"FileName\" TEXT NULL, \"ContentType\" TEXT NULL, \"Content\" TEXT NULL, \"CreatedBy\" TEXT NULL, \"CreatedAt\" TEXT NOT NULL)");
             await db.Database.ExecuteSqlRawAsync(
                 "CREATE INDEX IF NOT EXISTS \"IX_ProjectActivities_Project\" ON \"ProjectActivities\" (\"ProjectId\", \"Kind\")");
+
+            try
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "ALTER TABLE \"Projects\" ADD COLUMN IF NOT EXISTS \"Latitude\" double precision NULL; " +
+                    "ALTER TABLE \"Projects\" ADD COLUMN IF NOT EXISTS \"Longitude\" double precision NULL; " +
+                    "ALTER TABLE \"Projects\" ADD COLUMN IF NOT EXISTS \"GeofenceRadiusMeters\" double precision NOT NULL DEFAULT 300.0; " +
+                    "ALTER TABLE \"SiteReports\" ADD COLUMN IF NOT EXISTS \"IsOffSite\" boolean NOT NULL DEFAULT false; " +
+                    "ALTER TABLE \"SiteReports\" ADD COLUMN IF NOT EXISTS \"DistanceFromSiteMeters\" double precision NULL; " +
+                    "ALTER TABLE \"AttendanceRecords\" ADD COLUMN IF NOT EXISTS \"CheckInLatitude\" double precision NULL; " +
+                    "ALTER TABLE \"AttendanceRecords\" ADD COLUMN IF NOT EXISTS \"CheckInLongitude\" double precision NULL; " +
+                    "ALTER TABLE \"AttendanceRecords\" ADD COLUMN IF NOT EXISTS \"IsApproved\" boolean NOT NULL DEFAULT false; " +
+                    "ALTER TABLE \"AttendanceRecords\" ADD COLUMN IF NOT EXISTS \"IsOffSite\" boolean NOT NULL DEFAULT false; " +
+                    "ALTER TABLE \"AttendanceRecords\" ADD COLUMN IF NOT EXISTS \"DistanceFromSiteMeters\" double precision NULL;");
+            }
+            catch
+            {
+                // Non-fatal if database provider does not support Postgres ALTER TABLE syntax in test harness
+            }
         }
 
         public static Task<List<ProjectActivityRow>> ListAsync(DbContext db, Guid projectId, CancellationToken ct = default)

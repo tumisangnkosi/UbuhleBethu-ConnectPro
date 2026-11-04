@@ -37,12 +37,14 @@ namespace UbuhlebethuConnectPro.Core.Services.AI
     {
         private readonly HttpClient _http;
         private readonly GeminiOptions _opts;
+        private readonly AIAssistantOptions _assistant;
         private readonly AIRequestFactory _factory = new();
         private readonly ILogger<GeminiAIService> _log;
 
-        public GeminiAIService(HttpClient http, IOptions<GeminiOptions> opts, ILogger<GeminiAIService> log)
+        public GeminiAIService(HttpClient http, IOptions<GeminiOptions> opts, ILogger<GeminiAIService> log,
+            IOptions<AIAssistantOptions>? assistant = null)
         {
-            _http = http; _opts = opts.Value; _log = log;
+            _http = http; _opts = opts.Value; _log = log; _assistant = assistant?.Value ?? new AIAssistantOptions();
         }
 
         public async Task<AIEstimateResult> EstimateAsync(QuoteRequest quote, CancellationToken ct = default)
@@ -86,209 +88,112 @@ namespace UbuhlebethuConnectPro.Core.Services.AI
             }
         }
 
+        /// <summary>
+        /// Agentic chat turn: model -> (tool calls -> model)* -> answer. If the primary model is overloaded the
+        /// configured fallback models are tried before the composite service moves on to another provider.
+        /// </summary>
         public async Task<AIChatResponse> AskWithHistoryAsync(
             AIChatRequest request,
             List<AITool>? tools = null,
             Func<AIToolCall, CancellationToken, Task<AIToolResult>>? toolExecutor = null,
             CancellationToken ct = default)
         {
-            var fallback = new AIChatResponse
-            {
-                Text = "I'm having trouble connecting to my AI provider. Please try again shortly.",
-                UsedFallback = true,
-                Source = "Rule-based fallback"
-            };
-
+            var fallback = new AIChatResponse { Text = "Gemini unavailable.", UsedFallback = true, Source = "Gemini (unavailable)" };
             if (string.IsNullOrWhiteSpace(_opts.ApiKey)) return fallback;
 
-            try
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, _opts.ChatTimeoutSeconds)));
+
+            var models = new[] { _opts.Model }
+                .Concat(_opts.FallbackModels ?? Array.Empty<string>())
+                .Where(m => !string.IsNullOrWhiteSpace(m))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            foreach (var model in models)
             {
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                cts.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, _opts.TimeoutSeconds)));
-
-                var systemPrompt = AIContextBuilder.Build(request);
-
-                // Build Gemini contents array from message history
-                var contents = request.Messages
-                    .Where(m => m.Role != "system")
-                    .Select(m => (object)new
-                    {
-                        role = m.Role == "assistant" ? "model" : "user",
-                        parts = new[] { new { text = m.Content } }
-                    })
-                    .ToArray();
-
-                var toolsUsed = new List<string>();
-                var url = $"https://generativelanguage.googleapis.com/v1beta/models/{_opts.Model}:generateContent";
-
-                // ── Phase 1: Call Gemini with optional function declarations ──────────
-                object body;
-                if (tools != null && tools.Count > 0)
+                try
                 {
-                    var functionDeclarations = tools.Select(t => new
-                    {
-                        name = t.Name,
-                        description = t.Description,
-                        parameters = t.Parameters
-                    }).ToArray();
-
-                    body = new
-                    {
-                        systemInstruction = new { parts = new[] { new { text = systemPrompt } } },
-                        contents,
-                        tools = new[] { new { functionDeclarations } },
-                        generationConfig = new { temperature = 0.3 }
-                    };
+                    var result = await RunAgentAsync(model, request, tools, toolExecutor, cts.Token);
+                    if (result != null) return result;
                 }
-                else
+                catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
-                    body = new
-                    {
-                        systemInstruction = new { parts = new[] { new { text = systemPrompt } } },
-                        contents,
-                        generationConfig = new { temperature = 0.3 }
-                    };
+                    _log.LogWarning(ex, "Gemini model {Model} failed.", model);
                 }
+                if (cts.IsCancellationRequested) break;
+            }
+            return fallback;
+        }
 
-                using var msg1 = new HttpRequestMessage(HttpMethod.Post, url) { Content = System.Net.Http.Json.JsonContent.Create(body) };
-                msg1.Headers.Add("x-goog-api-key", _opts.ApiKey);
-                using var resp1 = await _http.SendAsync(msg1, cts.Token);
-                if (!resp1.IsSuccessStatusCode) return fallback;
+        private async Task<AIChatResponse?> RunAgentAsync(
+            string model, AIChatRequest request, List<AITool>? tools,
+            Func<AIToolCall, CancellationToken, Task<AIToolResult>>? toolExecutor, CancellationToken ct)
+        {
+            var systemInstruction = new { parts = new[] { new { text = AIContextBuilder.Build(request) } } };
+            var url = $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent";
 
-                using var stream1 = await resp1.Content.ReadAsStreamAsync(cts.Token);
-                using var doc1 = await JsonDocument.ParseAsync(stream1, cancellationToken: cts.Token);
+            var contents = new List<object>();
+            foreach (var m in request.Messages.Where(m => m.Role is "user" or "assistant"))
+                contents.Add(new { role = m.Role == "assistant" ? "model" : "user", parts = new[] { new { text = m.Content } } });
 
-                if (!doc1.RootElement.TryGetProperty("candidates", out var cands) || cands.GetArrayLength() == 0)
-                    return fallback;
+            var declarations = tools?.Select(t => new { name = t.Name, description = t.Description, parameters = t.Parameters }).ToArray();
+            // Gemini 3 models are tuned for their default temperature; lowering it can cause looping.
+            object? genConfig = model.StartsWith("gemini-3", StringComparison.OrdinalIgnoreCase)
+                ? new { maxOutputTokens = 2048 }
+                : new { temperature = 0.3, maxOutputTokens = 2048 };
 
-                var candidate = cands[0];
-                if (!candidate.TryGetProperty("content", out var content1)) return fallback;
-                if (!content1.TryGetProperty("parts", out var parts1) || parts1.GetArrayLength() == 0)
-                    return fallback;
+            var toolsUsed = new List<string>();
 
-                // ── Check for function calls in response ──────────────────────────────
-                var functionCallParts = new List<(string name, Dictionary<string, string> args)>();
-                foreach (var part in parts1.EnumerateArray())
+            for (var round = 0; round <= _assistant.MaxToolRounds; round++)
+            {
+                var allowTools = declarations is { Length: > 0 } && toolExecutor != null && round < _assistant.MaxToolRounds;
+                object body = allowTools
+                    ? new { systemInstruction, contents, tools = new[] { new { functionDeclarations = declarations } }, generationConfig = genConfig }
+                    : new { systemInstruction, contents, generationConfig = genConfig };
+
+                using var doc = await AIChatTransport.PostJsonAsync(
+                    _http, url, body, h => h.Add("x-goog-api-key", _opts.ApiKey!), _log, $"Gemini/{model}", ct);
+                if (doc == null) return null;
+
+                if (!doc.RootElement.TryGetProperty("candidates", out var cands) || cands.GetArrayLength() == 0) return null;
+                if (!cands[0].TryGetProperty("content", out var content) ||
+                    !content.TryGetProperty("parts", out var parts) || parts.GetArrayLength() == 0) return null;
+
+                var calls = parts.EnumerateArray().Where(p => p.TryGetProperty("functionCall", out _)).ToList();
+                if (allowTools && calls.Count > 0)
                 {
-                    if (part.TryGetProperty("functionCall", out var fc))
+                    // Echo the model turn verbatim (keeps thoughtSignature etc. that Gemini 3 requires on the next call).
+                    contents.Add(JsonSerializer.Deserialize<JsonElement>(content.GetRawText()));
+
+                    var responses = new List<object>();
+                    foreach (var part in calls)
                     {
+                        var fc = part.GetProperty("functionCall");
                         var name = fc.GetProperty("name").GetString() ?? string.Empty;
-                        var argsDict = new Dictionary<string, string>();
-                        if (fc.TryGetProperty("args", out var argsEl))
-                        {
-                            foreach (var prop in argsEl.EnumerateObject())
-                                argsDict[prop.Name] = prop.Value.ToString();
-                        }
-                        functionCallParts.Add((name, argsDict));
-                    }
-                }
-
-                if (functionCallParts.Count > 0 && toolExecutor != null)
-                {
-                    // Execute each tool call
-                    var toolResults = new List<AIToolResult>();
-                    foreach (var (name, args) in functionCallParts)
-                    {
+                        var args = fc.TryGetProperty("args", out var a) ? AIChatTransport.ToArgs(a) : new Dictionary<string, string>();
                         toolsUsed.Add(name);
-                        var toolCall = new AIToolCall { Name = name, Arguments = args };
-                        var toolResult = await toolExecutor(toolCall, cts.Token);
-                        toolResults.Add(toolResult);
+                        var result = await toolExecutor!(new AIToolCall { Name = name, Arguments = args }, ct);
+                        responses.Add(new { functionResponse = new { name, response = new { result = AIChatTransport.CapToolResult(result.Result) } } });
                     }
-
-                    // ── Phase 2: Feed tool results back to Gemini ─────────────────────
-                    var toolResponseParts = toolResults.Select(r => (object)new
-                    {
-                        functionResponse = new
-                        {
-                            name = r.ToolName,
-                            response = new { result = r.Result }
-                        }
-                    }).ToArray();
-
-                    var contentsWithTools = contents
-                        .Append((object)new
-                        {
-                            role = "model",
-                            parts = parts1.EnumerateArray()
-                                .Select(p => (object)new { functionCall = p.TryGetProperty("functionCall", out var fcPart) ? (object)fcPart : p })
-                                .ToArray()
-                        })
-                        .Append((object)new { role = "user", parts = toolResponseParts })
-                        .ToArray();
-
-                    var body2 = new
-                    {
-                        systemInstruction = new { parts = new[] { new { text = systemPrompt } } },
-                        contents = contentsWithTools,
-                        generationConfig = new { temperature = 0.3 }
-                    };
-
-                    using var msg2 = new HttpRequestMessage(HttpMethod.Post, url) { Content = System.Net.Http.Json.JsonContent.Create(body2) };
-                    msg2.Headers.Add("x-goog-api-key", _opts.ApiKey);
-                    using var resp2 = await _http.SendAsync(msg2, cts.Token);
-
-                    if (resp2.IsSuccessStatusCode)
-                    {
-                        using var stream2 = await resp2.Content.ReadAsStreamAsync(cts.Token);
-                        using var doc2 = await JsonDocument.ParseAsync(stream2, cancellationToken: cts.Token);
-
-                        if (doc2.RootElement.TryGetProperty("candidates", out var cands2) &&
-                            cands2.GetArrayLength() > 0 &&
-                            cands2[0].TryGetProperty("content", out var content2) &&
-                            content2.TryGetProperty("parts", out var parts2) &&
-                            parts2.GetArrayLength() > 0 &&
-                            parts2[0].TryGetProperty("text", out var finalText))
-                        {
-                            return new AIChatResponse
-                            {
-                                Text = finalText.GetString()?.Trim() ?? string.Empty,
-                                UsedFallback = false,
-                                Source = "Gemini",
-                                ToolsUsed = toolsUsed
-                            };
-                        }
-                    }
-
-                    // Phase 2 failed — synthesise answer from tool results directly
-                    var synthesised = string.Join("\n\n", toolResults.Select(r => r.Result));
-                    return new AIChatResponse
-                    {
-                        Text = synthesised,
-                        UsedFallback = false,
-                        Source = "Gemini (tool results)",
-                        ToolsUsed = toolsUsed
-                    };
+                    contents.Add(new { role = "user", parts = responses.ToArray() });
+                    continue;
                 }
 
-                // ── No tool calls — return plain text response ────────────────────────
-                if (parts1[0].TryGetProperty("text", out var textEl))
-                {
-                    return new AIChatResponse
-                    {
-                        Text = textEl.GetString()?.Trim() ?? string.Empty,
-                        UsedFallback = false,
-                        Source = "Gemini"
-                    };
-                }
+                var text = AIChatTransport.CleanModelText(string.Concat(parts.EnumerateArray()
+                    .Where(p => !(p.TryGetProperty("thought", out var th) && th.ValueKind == JsonValueKind.True))
+                    .Select(p => p.TryGetProperty("text", out var t) ? t.GetString() : null)));
+                if (string.IsNullOrWhiteSpace(text)) return null;
 
-                return fallback;
+                return new AIChatResponse { Text = text, UsedFallback = false, Source = $"Gemini ({model})", ToolsUsed = toolsUsed.Distinct().ToList() };
             }
-            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-            {
-                _log.LogWarning(ex, "Gemini AskWithHistoryAsync failed; returning fallback.");
-                return new AIChatResponse
-                {
-                    Text = "I'm having trouble connecting right now. Please try again.",
-                    UsedFallback = true,
-                    Source = "Fallback"
-                };
-            }
+            return null;
         }
 
         private async Task<string?> CallGeminiAsync(AIRequest req, CancellationToken ct, bool expectJson = true)
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            cts.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, _opts.TimeoutSeconds)));
+            cts.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, expectJson ? _opts.TimeoutSeconds : _opts.ChatTimeoutSeconds)));
 
             var url = $"https://generativelanguage.googleapis.com/v1beta/models/{_opts.Model}:generateContent";
             var body = new
@@ -300,25 +205,21 @@ namespace UbuhlebethuConnectPro.Core.Services.AI
                     : new { temperature = 0.3 }
             };
 
-            using var msg = new HttpRequestMessage(HttpMethod.Post, url) { Content = System.Net.Http.Json.JsonContent.Create(body) };
-            msg.Headers.Add("x-goog-api-key", _opts.ApiKey); // key sent in a header, never in the URL/logs
-            using var resp = await _http.SendAsync(msg, cts.Token);
-            if (!resp.IsSuccessStatusCode) return null;
+            using var doc = await AIChatTransport.PostJsonAsync(
+                _http, url, body, h => h.Add("x-goog-api-key", _opts.ApiKey!), _log, "Gemini", cts.Token, attempts: 1); // key in header, never in URL/logs
+            if (doc == null) return null;
 
-            using var stream = await resp.Content.ReadAsStreamAsync(cts.Token);
-            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cts.Token);
-            
             if (!doc.RootElement.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
                 return null;
-                
-            if (!candidates[0].TryGetProperty("content", out var content) || 
-                !content.TryGetProperty("parts", out var parts) || 
+
+            if (!candidates[0].TryGetProperty("content", out var content) ||
+                !content.TryGetProperty("parts", out var parts) ||
                 parts.GetArrayLength() == 0 ||
                 !parts[0].TryGetProperty("text", out var text))
             {
                 return null;
             }
-            
+
             return text.GetString();
         }
     }

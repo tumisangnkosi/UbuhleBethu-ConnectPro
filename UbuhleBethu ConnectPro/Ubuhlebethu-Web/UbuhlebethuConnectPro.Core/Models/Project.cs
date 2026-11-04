@@ -20,6 +20,9 @@ namespace UbuhlebethuConnectPro.Core.Models
         public decimal InvoicedToDate { get; set; }
         public int ProgressPercent { get; set; }
         public int VariancePercent { get; set; }
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
+        public double GeofenceRadiusMeters { get; set; } = 300.0;
         public bool NhbrcCompliant { get; set; } = true;
         public string Notes { get; set; } = string.Empty;
 

@@ -33,6 +33,11 @@ namespace UbuhlebethuConnectPro.Api.Middleware
 
         private static Task HandleExceptionAsync(HttpContext context, Exception exception)
         {
+            if (context.Response.HasStarted)
+            {
+                return Task.CompletedTask;
+            }
+
             context.Response.ContentType = "application/json";
             
             var statusCode = exception switch

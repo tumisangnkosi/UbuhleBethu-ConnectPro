@@ -18,14 +18,30 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
         private readonly IProjectRepository _projects;
         private readonly IWebHostEnvironment _env;
         private readonly IServiceScopeFactory _scopeFactory;
+        private readonly IStorageService _storageService;
 
-
-        public SiteReportService(ISiteReportRepository reports, IProjectRepository projects, IWebHostEnvironment env, IServiceScopeFactory scopeFactory)
+        public SiteReportService(ISiteReportRepository reports, IProjectRepository projects, IWebHostEnvironment env, IServiceScopeFactory scopeFactory, IStorageService storageService)
         {
             _reports = reports;
             _projects = projects;
             _env = env;
             _scopeFactory = scopeFactory;
+            _storageService = storageService;
+        }
+
+        public static double CalculateDistanceMeters(double lat1, double lon1, double lat2, double lon2)
+        {
+            const double R = 6371000.0; // Earth's radius in meters
+            var dLat = (lat2 - lat1) * Math.PI / 180.0;
+            var dLon = (lon2 - lon1) * Math.PI / 180.0;
+            var rLat1 = lat1 * Math.PI / 180.0;
+            var rLat2 = lat2 * Math.PI / 180.0;
+
+            var a = Math.Sin(dLat / 2.0) * Math.Sin(dLat / 2.0) +
+                    Math.Cos(rLat1) * Math.Cos(rLat2) *
+                    Math.Sin(dLon / 2.0) * Math.Sin(dLon / 2.0);
+            var c = 2.0 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1.0 - a));
+            return R * c;
         }
 
         public async Task<SiteReport> CreateAsync(SiteReportSubmission submission,string reportedBy,UploadedPhoto? photo,CancellationToken ct = default,Guid? clientReportId = null)
@@ -84,14 +100,37 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
                 if (ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp")
                     throw new ArgumentException("Invalid photo extension. Only images are allowed.");
 
-                var uploadsDir = Path.Combine(_env.WebRootPath ?? "wwwroot", "uploads", "sitereports");
-                Directory.CreateDirectory(uploadsDir);
-                var fileName = $"{Guid.NewGuid()}_{Path.GetFileName(photo.FileName)}";
-                var filePath = Path.Combine(uploadsDir, fileName);
+                var contentType = ext switch
+                {
+                    ".png" => "image/png",
+                    ".webp" => "image/webp",
+                    _ => "image/jpeg"
+                };
 
-                await using var fs = new FileStream(filePath, FileMode.Create);
-                await photo.Stream.CopyToAsync(fs, ct);
-                photoPath = $"/uploads/sitereports/{fileName}";
+                photoPath = await _storageService.UploadAsync(
+                    photo.Stream,
+                    photo.FileName,
+                    contentType,
+                    "sitereports",
+                    ct
+                );
+            }
+
+            double? distanceFromSite = null;
+            bool isOffSite = false;
+
+            if (submission.Latitude.HasValue && submission.Longitude.HasValue &&
+                project.Latitude.HasValue && project.Longitude.HasValue)
+            {
+                var distance = CalculateDistanceMeters(
+                    submission.Latitude.Value,
+                    submission.Longitude.Value,
+                    project.Latitude.Value,
+                    project.Longitude.Value
+                );
+                distanceFromSite = Math.Round(distance, 1);
+                var radius = project.GeofenceRadiusMeters > 0 ? project.GeofenceRadiusMeters : 300.0;
+                isOffSite = distance > radius;
             }
 
             var report = new SiteReport
@@ -105,11 +144,11 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
                 PhotoPath = photoPath,
                 Latitude = submission.Latitude,
                 Longitude = submission.Longitude,
+                DistanceFromSiteMeters = distanceFromSite,
+                IsOffSite = isOffSite,
                 LoggedAt = DateTime.UtcNow,
                 Status = "Submitted"
             };
-
-
 
             project.ProgressPercent = submission.ProgressPercent;
 
@@ -173,9 +212,6 @@ namespace UbuhlebethuConnectPro.Infrastructure.Services
             }
 
             return report;
-
-
         }
     }
 }
-

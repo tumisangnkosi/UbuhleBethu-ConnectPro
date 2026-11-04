@@ -77,6 +77,9 @@
     <color name="colorAiAssistantBackground">#F5F3FF</color>
     <color name="colorAiAssistantBorder">#DDD6FE</color>
     <color name="colorAiAssistantText">#6D28D9</color>
+    <color name="colorAiChatBubble">#F1F5F9</color>
+    <color name="colorAiChatBubbleStroke">#E2E8F0</color>
+    <color name="colorAiChatText">#0F172A</color>
 
     <!-- Buttons & Interactive Controls -->
     <color name="colorButtonPrimaryBackground">#C62828</color>

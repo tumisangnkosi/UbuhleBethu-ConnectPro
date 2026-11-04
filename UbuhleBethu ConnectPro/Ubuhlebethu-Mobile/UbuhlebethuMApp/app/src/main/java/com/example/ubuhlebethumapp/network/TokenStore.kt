@@ -36,8 +36,25 @@ object TokenStore {
                     EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
                 )
             } catch (e: Exception) {
-                android.util.Log.w("TokenStore", "Fallback to standard SharedPreferences: ${e.message}")
-                appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                android.util.Log.w("TokenStore", "EncryptedSharedPreferences error: ${e.message}. Recreating fresh prefs.")
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                        appContext.deleteSharedPreferences(PREFS_NAME)
+                    } else {
+                        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().commit()
+                    }
+                    EncryptedSharedPreferences.create(
+                        appContext,
+                        PREFS_NAME,
+                        MasterKey.Builder(appContext)
+                            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                            .build(),
+                        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                    )
+                } catch (_: Exception) {
+                    appContext.getSharedPreferences("ubuhlebethu_unencrypted_prefs", Context.MODE_PRIVATE)
+                }
             }
             cachedPrefs = sp
             sp

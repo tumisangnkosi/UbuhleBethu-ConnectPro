@@ -1,3 +1,4 @@
+using UbuhlebethuConnectPro.WebApp.Models.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -87,7 +88,28 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             ViewBag.ClientQuotes = quotes;
 
             var allJobs = await GetJobsAsync();
-            var clientJobs = allJobs.Where(j => j.ClientName == username || User.IsInRole("Admin")).ToList();
+            var clientJobs = allJobs.Where(j => 
+                string.Equals(j.ClientUserName, username, StringComparison.OrdinalIgnoreCase) || 
+                string.Equals(j.ClientName, username, StringComparison.OrdinalIgnoreCase) || 
+                User.IsInRole("Admin")
+            ).ToList();
+
+            // Load site reports & photos for each of the client's projects
+            var projectPhotos = new Dictionary<Guid, List<SiteReportDto>>();
+            foreach (var job in clientJobs)
+            {
+                try
+                {
+                    var reports = await _apiClient.GetSiteReportsAsync(job.Id);
+                    projectPhotos[job.Id] = reports.Where(r => !string.IsNullOrWhiteSpace(r.PhotoPath)).ToList();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to load site photos for project {JobId}", job.Id);
+                    projectPhotos[job.Id] = new List<SiteReportDto>();
+                }
+            }
+            ViewBag.ProjectPhotos = projectPhotos;
 
             return View(clientJobs);
         }
@@ -431,6 +453,214 @@ namespace UbuhlebethuConnectPro.WebApp.Controllers
             byte[] fileBytes = System.Text.Encoding.UTF8.GetBytes($"AI INSIGHT REPORT: {focusArea.ToUpper()}\nGenerated: {DateTime.Now:F}\n\n{insight.Text}");
             return File(fileBytes, "text/plain", $"AI_Report_{focusArea.Replace(" ", "_")}_{DateTime.Now:yyyyMMdd}.txt");
         }
+    
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Client,Admin,Office,Manager")]
+        public async Task<IActionResult> SimulateMilestonePayment(Guid jobId, int? milestone = null)
+        {
+            try
+            {
+                var updatedJob = await _apiClient.PayMilestoneAsync(jobId, milestone);
+                TempData["SuccessMessage"] = $"Milestone payment simulation successful! Invoiced to date updated to ZAR {updatedJob.InvoicedAmount:N0}.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to simulate milestone payment for job {JobId}", jobId);
+                TempData["ErrorMessage"] = "Milestone payment failed: " + ex.Message;
+            }
+            return RedirectToAction(nameof(ClientPortal));
+        }
+
+        [HttpGet]
+        [Authorize]
+        public async Task<IActionResult> PrintInvoice(Guid? id, Guid? jobId)
+        {
+            var targetId = jobId ?? id ?? Guid.Empty;
+            if (targetId == Guid.Empty) return BadRequest("Missing Project or Invoice ID.");
+
+            var jobs = await GetJobsAsync();
+            var job = jobs.FirstOrDefault(j => j.Id == targetId);
+
+            QuoteDto? quote = null;
+            if (job == null)
+            {
+                try
+                {
+                    quote = await _apiClient.GetQuoteAsync(targetId);
+                    if (quote != null)
+                    {
+                        job = jobs.FirstOrDefault(j => j.JobNumber == quote.Reference || (!string.IsNullOrEmpty(quote.Reference) && j.JobNumber.Contains(quote.Reference)));
+                    }
+                }
+                catch { /* Ignore quote lookup errors */ }
+            }
+
+            if (job == null && quote == null)
+            {
+                return NotFound("Project or Quotation not found.");
+            }
+
+            var currentUserName = User.Identity?.Name ?? string.Empty;
+            bool isStaff = User.IsInRole("Admin") || User.IsInRole("SystemAdmin") || User.IsInRole("Office") || User.IsInRole("OfficeStaff") || User.IsInRole("Manager") || User.IsInRole("Management") || User.IsInRole("Executive");
+
+            if (!isStaff)
+            {
+                if (job != null && !string.Equals(job.ClientName, currentUserName, StringComparison.OrdinalIgnoreCase) && !string.Equals(job.ClientUserName, currentUserName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return Forbid();
+                }
+                if (quote != null && !string.Equals(quote.CreatedBy, currentUserName, StringComparison.OrdinalIgnoreCase) && !string.Equals(quote.ClientName, currentUserName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return Forbid();
+                }
+            }
+
+            var model = BuildPrintInvoiceViewModel(job, quote);
+            return View("PrintInvoice", model);
+        }
+
+        [HttpGet]
+        [Authorize]
+        public async Task<IActionResult> InvoicePdf(Guid? id, Guid? jobId)
+        {
+            var targetId = jobId ?? id ?? Guid.Empty;
+            if (targetId == Guid.Empty) return BadRequest("Missing Project or Invoice ID.");
+
+            var jobs = await GetJobsAsync();
+            var job = jobs.FirstOrDefault(j => j.Id == targetId);
+
+            if (job != null)
+            {
+                try
+                {
+                    var quotes = await _apiClient.GetQuotesAsync();
+                    var matchingQuote = quotes.FirstOrDefault(q => q.Reference == job.JobNumber);
+                    if (matchingQuote?.InvoiceId != null)
+                    {
+                        var pdfBytes = await _apiClient.GetInvoicePdfAsync(matchingQuote.InvoiceId.Value);
+                        return File(pdfBytes, "application/pdf", $"TaxInvoice_{job.JobNumber}.pdf");
+                    }
+                }
+                catch { /* Fallback */ }
+            }
+
+            return RedirectToAction(nameof(PrintInvoice), new { jobId = targetId });
+        }
+
+        public static PrintInvoiceViewModel BuildPrintInvoiceViewModel(Job? job, QuoteDto? quote)
+        {
+            var model = new PrintInvoiceViewModel();
+
+            if (job != null)
+            {
+                model.JobId = job.Id;
+                model.Reference = string.IsNullOrWhiteSpace(job.JobNumber) ? job.Id.ToString().Substring(0, 8).ToUpperInvariant() : job.JobNumber;
+                model.InvoiceNumber = model.Reference.StartsWith("INV-", StringComparison.OrdinalIgnoreCase) ? model.Reference : $"INV-{model.Reference}";
+                model.ClientName = string.IsNullOrWhiteSpace(job.ClientName) ? "Valued Client" : job.ClientName;
+                model.ClientUserName = job.ClientUserName;
+                model.SiteLocation = string.IsNullOrWhiteSpace(job.Location) ? "South Africa" : job.Location;
+                model.ProjectType = string.IsNullOrWhiteSpace(job.BuildingType) ? "General Construction" : job.BuildingType;
+                model.ProjectDescription = string.IsNullOrWhiteSpace(job.Description) ? "Construction and Contracting Works" : job.Description;
+                model.SiteManager = string.IsNullOrWhiteSpace(job.SiteManager) ? "Assigned Site Manager" : job.SiteManager;
+                model.TotalAmount = job.EstimatedCost;
+                model.InvoicedAmount = job.InvoicedAmount;
+                model.Progress = job.Progress;
+                model.Variance = job.Variance;
+                model.Status = job.Status;
+                model.NhbrcCompliant = job.NhbrcCompliant;
+                model.IssueDate = job.CreatedDate;
+                model.DueDate = job.CreatedDate.AddDays(30);
+            }
+
+            if (quote != null)
+            {
+                model.QuoteId = quote.Id;
+                model.InvoiceId = quote.InvoiceId;
+                if (job == null)
+                {
+                    model.Reference = string.IsNullOrWhiteSpace(quote.Reference) ? quote.Id.ToString().Substring(0, 8).ToUpperInvariant() : quote.Reference;
+                    model.InvoiceNumber = model.Reference.StartsWith("INV-", StringComparison.OrdinalIgnoreCase) ? model.Reference : $"INV-{model.Reference}";
+                    model.ClientName = string.IsNullOrWhiteSpace(quote.ClientName) ? "Valued Client" : quote.ClientName;
+                    model.ClientUserName = quote.CreatedBy;
+                    model.SiteLocation = string.IsNullOrWhiteSpace(quote.SiteLocation) ? "South Africa" : quote.SiteLocation;
+                    model.ProjectType = string.IsNullOrWhiteSpace(quote.ProjectType) ? "General Construction" : quote.ProjectType;
+                    model.ProjectDescription = string.IsNullOrWhiteSpace(quote.ProjectDescription) ? "Construction Contract Services" : quote.ProjectDescription;
+                    model.TotalAmount = quote.EstimatedBudget;
+                    model.InvoicedAmount = quote.IsPaid ? quote.EstimatedBudget : 0m;
+                    model.Progress = quote.IsPaid ? 100 : 0;
+                    model.Status = quote.Status;
+                    model.IssueDate = quote.RequestDate;
+                    model.DueDate = quote.RequestDate.AddDays(30);
+                }
+
+                if (!string.IsNullOrWhiteSpace(quote.Email)) model.ClientEmail = quote.Email;
+                if (!string.IsNullOrWhiteSpace(quote.Phone)) model.ClientPhone = quote.Phone;
+            }
+
+            decimal totalCost = model.TotalAmount;
+            decimal invoiced = model.InvoicedAmount;
+            int progress = model.Progress;
+
+            decimal m1Amt = Math.Round(totalCost * 0.25m, 2);
+            decimal m2Amt = Math.Round(totalCost * 0.50m, 2);
+            decimal m3Amt = Math.Max(0, totalCost - m1Amt - m2Amt);
+
+            bool m1Paid = invoiced >= m1Amt;
+            bool m2Paid = invoiced >= (m1Amt + m2Amt);
+            bool m3Paid = invoiced >= totalCost && totalCost > 0;
+
+            bool m2Eligible = !m2Paid && m1Paid && progress >= 40;
+            bool m3Eligible = !m3Paid && m2Paid && progress >= 90;
+
+            string m1Status = m1Paid ? "Paid" : "Outstanding (Payable immediately)";
+            string m2Status = m2Paid ? "Paid" : (!m1Paid ? "Locked (Requires Deposit)" : (progress >= 40 ? "Outstanding (Eligible for Payment)" : $"Locked (Requires 40% site progress; current: {progress}%)"));
+            string m3Status = m3Paid ? "Paid" : (!m2Paid ? "Locked (Requires Milestone 2)" : (progress >= 90 ? "Outstanding (Eligible for Payment)" : $"Locked (Requires 90% site progress; current: {progress}%)"));
+
+            model.Milestones = new List<MilestoneItemViewModel>
+            {
+                new MilestoneItemViewModel
+                {
+                    StageNumber = 1,
+                    Title = "Milestone 1: Deposit",
+                    Description = "Project activation, mobilization & site setup",
+                    Percentage = 25m,
+                    Amount = m1Amt,
+                    RequiredProgress = 0,
+                    IsPaid = m1Paid,
+                    IsEligible = !m1Paid,
+                    Status = m1Status,
+                    StatusClass = m1Paid ? "badge-success" : "badge-primary"
+                },
+                new MilestoneItemViewModel
+                {
+                    StageNumber = 2,
+                    Title = "Milestone 2: Progress Draw",
+                    Description = "Substructure, superstructure & major construction",
+                    Percentage = 50m,
+                    Amount = m2Amt,
+                    RequiredProgress = 40,
+                    IsPaid = m2Paid,
+                    IsEligible = m2Eligible,
+                    Status = m2Status,
+                    StatusClass = m2Paid ? "badge-success" : (m2Eligible ? "badge-warning" : "badge-neutral")
+                },
+                new MilestoneItemViewModel
+                {
+                    StageNumber = 3,
+                    Title = "Milestone 3: Practical Completion / Handover",
+                    Description = "Finishes, snag list sign-off, compliance & handover",
+                    Percentage = 25m,
+                    Amount = m3Amt,
+                    RequiredProgress = 90,
+                    IsPaid = m3Paid,
+                    IsEligible = m3Eligible,
+                    Status = m3Status,
+                    StatusClass = m3Paid ? "badge-success" : (m3Eligible ? "badge-warning" : "badge-neutral")
+                }
+            };
+
+            return model;
+        }
     }
 }
-

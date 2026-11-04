@@ -13,12 +13,13 @@
         android:layout_gravity="end"
         android:layout_marginBottom="4dp"
         android:background="@drawable/bg_chat_user"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="9dp"
+        android:paddingBottom="9dp"
         android:textColor="#FFFFFF"
         android:textSize="13sp"
+        android:lineSpacingExtra="2dp"
         android:visibility="gone" />
 
     <!-- Assistant message bubble (left-aligned) -->
@@ -29,12 +30,13 @@
         android:layout_gravity="start"
         android:layout_marginBottom="4dp"
         android:background="@drawable/bg_chat_assistant"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp"
-        android:textColor="@color/colorTextPrimary"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="9dp"
+        android:paddingBottom="9dp"
+        android:textColor="@color/colorAiChatText"
         android:textSize="13sp"
+        android:lineSpacingExtra="2dp"
         android:visibility="gone" />
 
 </LinearLayout>

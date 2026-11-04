@@ -1,4 +1,4 @@
-package com.example.ubuhlebethumapp.ui
+﻿package com.example.ubuhlebethumapp.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -12,9 +12,12 @@ import android.os.Environment
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.content.Intent
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -44,6 +47,7 @@ import com.example.ubuhlebethumapp.model.ExpenseItem
 import com.example.ubuhlebethumapp.model.ProjectDto
 import com.example.ubuhlebethumapp.network.ApiClient
 import com.example.ubuhlebethumapp.network.TokenStore
+import com.example.ubuhlebethumapp.utils.ImageCompressor
 import com.example.ubuhlebethumapp.worker.SyncWorker
 import com.example.ubuhlebethumapp.network.UserDto
 import com.example.ubuhlebethumapp.network.BudgetSummary
@@ -109,8 +113,26 @@ class SiteManagerFragment : Fragment(), RefreshableData {
     private val takePictureLauncher =
         registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
             if (success) {
-                Toast.makeText(requireContext(), "Photo captured successfully", Toast.LENGTH_SHORT)
-                    .show()
+                val path = currentPhotoPath
+                if (path != null) {
+                    val file = File(path)
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        val result = ImageCompressor.compressImageFile(file)
+                        withContext(Dispatchers.Main) {
+                            if (isAdded) {
+                                val message = if (result.success) {
+                                    val sizeText = ImageCompressor.formatFileSize(result.compressedSizeBytes)
+                                    "Photo optimized for fast sync ($sizeText)"
+                                } else {
+                                    "Photo captured successfully"
+                                }
+                                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                } else {
+                    Toast.makeText(requireContext(), "Photo captured successfully", Toast.LENGTH_SHORT).show()
+                }
             } else {
                 currentPhotoPath = null
                 photoUri = null
@@ -125,6 +147,16 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             } else {
                 Toast.makeText(requireContext(), "Location permission denied", Toast.LENGTH_SHORT)
                     .show()
+            }
+        }
+
+    private val registerMaterialBarcodeLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == androidx.appcompat.app.AppCompatActivity.RESULT_OK) {
+                val barcode = result.data?.getStringExtra("SCAN_RESULT")
+                if (!barcode.isNullOrBlank()) {
+                    showRegisterMaterialDialog(barcode)
+                }
             }
         }
 
@@ -311,6 +343,11 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                 launchCamera()
             }
 
+            view.findViewById<Button>(R.id.btnRegisterMaterialBarcode)?.setOnClickListener {
+                val intent = Intent(requireContext(), ScannerActivity::class.java)
+                registerMaterialBarcodeLauncher.launch(intent)
+            }
+
             // ── AI Chat UI Setup (Site Manager) ────────────────────────────────────────
             rvAiChat = view.findViewById(R.id.rvAiChatManager)
             aiChatAdapter = AiChatAdapter(aiChatHistory)
@@ -363,8 +400,9 @@ class SiteManagerFragment : Fragment(), RefreshableData {
 
                 lifecycleScope.launch {
                     try {
+                        val outgoing = aiChatHistory.dropWhile { it.role != "user" }.takeLast(16)
                         val request = ConversationRequest(
-                            messages = aiChatHistory.toList(),
+                            messages = outgoing,
                             projectId = selectedProjectId,
                             userRole = "SiteManager"
                         )
@@ -1052,6 +1090,20 @@ class SiteManagerFragment : Fragment(), RefreshableData {
                 return
             }
 
+            val selectedProject = loadedProjects.firstOrNull { it.id == projectId }
+            val projLat = selectedProject?.latitude
+            val projLon = selectedProject?.longitude
+            val projRadius = selectedProject?.geofenceRadiusMeters ?: 300.0
+
+            if (currentLocation != null && projLat != null && projLon != null) {
+                val results = FloatArray(1)
+                Location.distanceBetween(currentLocation!!.latitude, currentLocation!!.longitude, projLat, projLon, results)
+                val dist = results[0]
+                if (dist > (projRadius ?: 300.0)) {
+                    Toast.makeText(ctx, "⚠️ Geofence Warning: You are ${dist.toInt()}m from the site (${(projRadius ?: 300.0).toInt()}m allowed). Submission flagged as Off-Site.", Toast.LENGTH_LONG).show()
+                }
+            }
+
             val reportEntity = SiteReportEntity(
                 id = UUID.randomUUID().toString(),
                 projectId = projectId,
@@ -1161,7 +1213,7 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             WorkManager.getInstance(ctx)
                 .enqueueUniqueWork(
                     "sync_$userId",
-                    ExistingWorkPolicy.KEEP,
+                    ExistingWorkPolicy.REPLACE,
                     workRequest
                 )
         }
@@ -1257,6 +1309,101 @@ class SiteManagerFragment : Fragment(), RefreshableData {
             cardBudgetOverview.visibility = View.GONE
         }
 
+        /**
+         * Shows dialog to register material details for a scanned barcode.
+         */
+        private fun showRegisterMaterialDialog(barcode: String) {
+            val ctx = context ?: return
+            val layout = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(48, 24, 48, 16)
+            }
+
+            val tvBarcode = TextView(ctx).apply {
+                text = "Scanned Barcode: $barcode"
+                textSize = 13f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(ctx, R.color.colorTextPrimary))
+                setPadding(0, 0, 0, 16)
+            }
+            layout.addView(tvBarcode)
+
+            val etName = EditText(ctx).apply {
+                hint = "Material Name (e.g. AfriSam 50kg Cement)"
+                textSize = 14f
+                setPadding(0, 16, 0, 24)
+            }
+            layout.addView(etName)
+
+            val etCost = EditText(ctx).apply {
+                hint = "Unit Cost (e.g. 115.50)"
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                textSize = 14f
+                setPadding(0, 16, 0, 24)
+            }
+            layout.addView(etCost)
+
+            val etUnit = EditText(ctx).apply {
+                hint = "Unit of Measure (e.g. Bag, Meter, Units)"
+                setText("Units")
+                textSize = 14f
+                setPadding(0, 16, 0, 16)
+            }
+            layout.addView(etUnit)
+
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle("Register Material Barcode")
+                .setView(layout)
+                .setPositiveButton("Register") { _, _ ->
+                    val name = etName.text.toString().trim()
+                    val costStr = etCost.text.toString().trim()
+                    val unit = etUnit.text.toString().trim().ifBlank { "Units" }
+
+                    if (name.isBlank()) {
+                        Toast.makeText(ctx, "Material name is required", Toast.LENGTH_SHORT).show()
+                        return@setPositiveButton
+                    }
+
+                    val cost = costStr.toDoubleOrNull() ?: 0.0
+
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        try {
+                            val req = com.example.ubuhlebethumapp.network.RegisterMaterialRequest(
+                                barcode = barcode,
+                                name = name,
+                                unitCost = cost,
+                                unit = unit,
+                                projectId = selectedProjectId
+                            )
+                            ApiClient.materialsService(ctx).registerMaterial(req)
+
+                            val userId = TokenStore.getUserId(ctx) ?: "sitemanager"
+                            val task = com.example.ubuhlebethumapp.db.MaterialTask(
+                                id = UUID.randomUUID().toString(),
+                                projectId = selectedProjectId ?: "unknown",
+                                materialName = name,
+                                barcode = barcode,
+                                quantity = 1,
+                                isScanned = true,
+                                ownerUserId = userId
+                            )
+                            AppDatabase.getDatabase(ctx).appDao().insertMaterialTask(task)
+
+                            withContext(Dispatchers.Main) {
+                                if (!isAdded) return@withContext
+                                Toast.makeText(ctx, "✅ Registered: $name (R${String.format(Locale.US, "%.2f", cost)})", Toast.LENGTH_LONG).show()
+                            }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) {
+                                if (!isAdded) return@withContext
+                                Toast.makeText(ctx, "Registration failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
     }
 
 

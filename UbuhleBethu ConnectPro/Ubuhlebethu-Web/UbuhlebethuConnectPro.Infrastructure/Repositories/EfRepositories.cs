@@ -28,8 +28,8 @@ namespace UbuhlebethuConnectPro.Core.Repositories
         public Task<List<QuoteRequest>> GetByClientAsync(string username, DateTime? from = null, DateTime? to = null, string? status = null, CancellationToken ct = default)
         {
             var query = _db.QuoteRequests.AsNoTracking().Where(q => q.CreatedBy == username);
-            if (from.HasValue) query = query.Where(q => q.RequestDate >= from.Value);
-            if (to.HasValue) query = query.Where(q => q.RequestDate < to.Value.Date.AddDays(1));
+            if (from.HasValue) query = query.Where(q => q.RequestDate >= DateTime.SpecifyKind(from.Value, DateTimeKind.Utc));
+            if (to.HasValue) query = query.Where(q => q.RequestDate < DateTime.SpecifyKind(to.Value.Date.AddDays(1), DateTimeKind.Utc));
             if (!string.IsNullOrWhiteSpace(status))
             {
                 var alt = status == "Under Review" ? "UnderReview" : status;

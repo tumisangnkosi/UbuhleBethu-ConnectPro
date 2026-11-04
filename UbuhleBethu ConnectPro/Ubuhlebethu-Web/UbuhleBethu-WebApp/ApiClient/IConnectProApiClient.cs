@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
@@ -51,6 +51,8 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         public double DailyRate { get; set; }
         public string CheckInTime { get; set; } = string.Empty;
         public string CheckOutTime { get; set; } = string.Empty;
+        public bool IsOffSite { get; set; }
+        public double? DistanceFromSiteMeters { get; set; }
     }
 
     public class SiteReportDto
@@ -62,8 +64,12 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         public int ProgressPercent { get; set; }
         public string ConstructionStage { get; set; } = string.Empty;
         public string? PhotoPath { get; set; }
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
         public DateTime LoggedAt { get; set; }
         public string Status { get; set; } = string.Empty;
+        public bool IsOffSite { get; set; }
+        public double? DistanceFromSiteMeters { get; set; }
     }
 
     public class AuditLogDto
@@ -191,6 +197,7 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         public string UserName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string Password { get; set; } = string.Empty;
+        public List<string> Roles { get; set; } = new();
     }
 
     public class UpdateUserRequest
@@ -253,6 +260,16 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         public string ContentBase64 { get; set; } = string.Empty;
     }
 
+    public class MilestonePaymentResultDto
+    {
+        public bool Ok { get; set; }
+        public string? Message { get; set; }
+        public int Milestone { get; set; }
+        public decimal AmountPaid { get; set; }
+        public decimal TotalInvoiced { get; set; }
+        public Job? Job { get; set; }
+    }
+
     /// <summary>Raised when the API rejects a request with a readable message.</summary>
     public class ApiRejectedException : Exception
     {
@@ -281,6 +298,7 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task<List<UserDto>> GetUsersAsync(string? search = null, string? role = null, int page = 1, int pageSize = 20);
         Task<UserDto> GetUserAsync(string id);
         Task<UserDto> CreateUserAsync(CreateUserRequest request);
+        Task<List<string>> GetAvailableRolesAsync();
         Task<UserDto> UpdateUserAsync(string id, UpdateUserRequest request);
         Task<string> ResetPasswordAsync(string id, ResetPasswordRequest request);
         Task ChangePasswordAsync(string id, ChangePasswordRequest request);
@@ -301,11 +319,13 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task UpdateUserRolesAsync(string id, UpdateUserRolesRequest request);
         Task<List<Job>> GetJobsAsync();
         Task<Job> UpdateJobAsync(Job job);
+        Task<Job> PayMilestoneAsync(Guid jobId, int? milestone = null);
         Task<List<ProjectActivityDto>> GetJobActivitiesAsync(Guid jobId);
         Task<ProjectActivityDto> AddJobActivityAsync(Guid jobId, ProjectActivityRequest request);
         Task<ProjectFileDto?> GetJobFileAsync(string activityId);
         Task SetJobActivityStatusAsync(Guid jobId, string activityId, string status);
         Task<List<SiteReportDto>> GetSiteReportsAsync(Guid projectId);
+        Task<(Stream Stream, string ContentType)?> GetSiteReportPhotoAsync(Guid reportId);
         Task<List<AttendanceDto>> GetAttendanceAsync(Guid projectId, DateTime? date = null);
         Task<List<SupportTicketDto>> GetSupportTicketsAsync();
         Task<SupportTicketDto> CreateSupportTicketAsync(string subject, string description);
@@ -319,5 +339,32 @@ namespace UbuhlebethuConnectPro.WebApp.ApiClient
         Task ManagerAcceptQuoteAsync(Guid id);
         Task ManagerRejectQuoteAsync(Guid id, string reason);
         Task SendFeedbackAsync(Guid id, string feedback);
+        Task<UbuhlebethuConnectPro.WebApp.Models.DTOs.SystemHealthViewModel?> GetHealthCheckAsync();
+        Task<UbuhlebethuConnectPro.WebApp.ApiClient.ChatAskResponseDto?> ChatAskAsync(string question, string? provider = null);
+        Task<UbuhlebethuConnectPro.WebApp.ApiClient.ConversationResponseDto?> ConversationAsync(UbuhlebethuConnectPro.WebApp.ApiClient.ConversationRequestDto request);
+    }
+    public class ChatAskResponseDto
+    {
+        public string? Answer { get; set; }
+        public string? Suggestion { get; set; }
+        public bool Fallback { get; set; }
+    }
+    public class ConversationMessageDto
+    {
+        public string Role { get; set; } = "user";
+        public string Content { get; set; } = string.Empty;
+    }
+    public class ConversationRequestDto
+    {
+        public List<ConversationMessageDto> Messages { get; set; } = new();
+        public Guid? ProjectId { get; set; }
+        public string? Provider { get; set; }
+    }
+    public class ConversationResponseDto
+    {
+        public string Answer { get; set; } = string.Empty;
+        public bool UsedFallback { get; set; }
+        public string Source { get; set; } = string.Empty;
+        public List<string> ToolsUsed { get; set; } = new();
     }
 }

@@ -30,6 +30,12 @@ namespace UbuhlebethuConnectPro.Core.Services.AI
 
         /// <summary>Preferred AI provider override: "gemini" | "groq" | "nvidia" | null (auto).</summary>
         public string? Provider { get; set; }
+
+        /// <summary>Server-populated: formatted per-user memory injected into the system prompt. Never trusted from clients.</summary>
+        public string? MemoryContext { get; set; }
+
+        /// <summary>Server-populated: true only when the caller presented a valid identity.</summary>
+        public bool IsAuthenticated { get; set; }
     }
 
     /// <summary>Response from the conversational AI pipeline.</summary>

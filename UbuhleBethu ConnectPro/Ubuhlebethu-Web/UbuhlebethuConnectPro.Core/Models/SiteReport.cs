@@ -15,6 +15,8 @@ namespace UbuhlebethuConnectPro.Core.Models
         public double? Longitude { get; set; }
         public DateTime LoggedAt { get; set; } = DateTime.UtcNow;
         public string Status { get; set; } = "Submitted";
+        public bool IsOffSite { get; set; }
+        public double? DistanceFromSiteMeters { get; set; }
         public bool IsDeleted { get; set; }
     }
 }

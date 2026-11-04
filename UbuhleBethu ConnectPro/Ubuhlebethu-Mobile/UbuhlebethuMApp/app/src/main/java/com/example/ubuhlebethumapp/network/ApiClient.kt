@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Singleton Retrofit holder. Base URL comes from BuildConfig so builds point at
- * the web-hosted Render API server (https://connectproapi.onrender.com/).
+ * the web-hosted Render API server (https://ubuhlebethuconnectproapi.onrender.com/).
  */
 data class SyncAccountTag(val userId: String)
 object ApiClient {

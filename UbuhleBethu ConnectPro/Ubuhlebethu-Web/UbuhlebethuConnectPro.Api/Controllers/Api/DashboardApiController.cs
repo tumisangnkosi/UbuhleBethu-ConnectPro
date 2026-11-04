@@ -71,6 +71,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
                     Description = p.Title,
                     BuildingType = p.ProjectType,
                     ClientName = p.ClientName,
+                    ClientUserName = p.ClientUserName,
                     Location = p.Location,
                     Progress = p.ProgressPercent,
                     Variance = p.VariancePercent,
@@ -110,6 +111,7 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             if (updatedJob.Progress >= 0) project.ProgressPercent = updatedJob.Progress;
             project.VariancePercent = updatedJob.Variance;
             if (updatedJob.EstimatedCost > 0) project.EstimatedCost = updatedJob.EstimatedCost;
+            if (updatedJob.InvoicedAmount >= 0) project.InvoicedToDate = updatedJob.InvoicedAmount;
             project.NhbrcCompliant = updatedJob.NhbrcCompliant;
 
             await _dbContext.SaveChangesAsync();
@@ -133,6 +135,229 @@ namespace UbuhlebethuConnectPro.Api.Controllers.Api
             };
 
             return Ok(job);
+        }
+
+        public class MilestonePaymentRequest
+        {
+            public int? Milestone { get; set; }
+        }
+
+        [HttpPost("jobs/{id}/milestone-payment")]
+        [Authorize(Roles = "Client,Admin,SystemAdmin,Office,Manager,Management,Executive")]
+        public async Task<IActionResult> PayJobMilestone(string id, [FromBody] MilestonePaymentRequest? req)
+        {
+            if (!Guid.TryParse(id, out var projectGuid))
+            {
+                return BadRequest(new { error = "Invalid job ID." });
+            }
+
+            var project = await _dbContext.Projects.FindAsync(projectGuid);
+            if (project == null) return NotFound(new { error = "Project not found." });
+
+            var currentUserName = User.Identity?.Name ?? string.Empty;
+            bool isStaff = User.IsInRole("Admin") || User.IsInRole("SystemAdmin") || User.IsInRole("Office") || User.IsInRole("Manager") || User.IsInRole("Management") || User.IsInRole("Executive");
+            bool isOwner = (!string.IsNullOrEmpty(project.ClientUserName) && string.Equals(project.ClientUserName, currentUserName, StringComparison.OrdinalIgnoreCase))
+                || (!string.IsNullOrEmpty(project.ClientName) && string.Equals(project.ClientName, currentUserName, StringComparison.OrdinalIgnoreCase));
+
+            if (!isStaff && !isOwner)
+            {
+                return Forbid();
+            }
+
+            decimal totalBudget = project.EstimatedCost;
+            if (totalBudget <= 0)
+            {
+                return BadRequest(new { error = "Project has invalid budget." });
+            }
+
+            decimal m1Amount = Math.Round(totalBudget * 0.25m, 2);
+            decimal m2Amount = Math.Round(totalBudget * 0.50m, 2);
+            decimal m3Amount = Math.Round(totalBudget - m1Amount - m2Amount, 2);
+
+            int requestedMilestone = req?.Milestone ?? 0;
+            if (requestedMilestone <= 0)
+            {
+                if (project.InvoicedToDate < m1Amount)
+                {
+                    requestedMilestone = 1;
+                }
+                else if (project.InvoicedToDate < m1Amount + m2Amount)
+                {
+                    if (project.ProgressPercent < 40)
+                    {
+                        return BadRequest(new { error = $"Milestone 2 requires site progress of at least 40%. Current progress is {project.ProgressPercent}%." });
+                    }
+                    requestedMilestone = 2;
+                }
+                else if (project.InvoicedToDate < totalBudget)
+                {
+                    if (project.ProgressPercent < 90)
+                    {
+                        return BadRequest(new { error = $"Milestone 3 requires site progress of at least 90%. Current progress is {project.ProgressPercent}%." });
+                    }
+                    requestedMilestone = 3;
+                }
+                else
+                {
+                    return BadRequest(new { error = "All milestone payments for this project have already been settled." });
+                }
+            }
+
+            decimal payAmount = 0m;
+            string milestoneName = string.Empty;
+
+            switch (requestedMilestone)
+            {
+                case 1:
+                    milestoneName = "Milestone 1: Deposit (25%)";
+                    if (project.InvoicedToDate >= m1Amount)
+                    {
+                        return BadRequest(new { error = "Milestone 1 (Deposit 25%) has already been invoiced and paid." });
+                    }
+                    payAmount = m1Amount - project.InvoicedToDate;
+                    project.InvoicedToDate = m1Amount;
+                    if (project.Status == "Planning" || project.Status == "Draft" || string.IsNullOrEmpty(project.Status))
+                    {
+                        project.Status = "In Progress";
+                    }
+                    break;
+
+                case 2:
+                    milestoneName = "Milestone 2: Progress (50%)";
+                    if (project.InvoicedToDate < m1Amount)
+                    {
+                        return BadRequest(new { error = "Milestone 1 (Deposit 25%) must be paid before Milestone 2 can be billed." });
+                    }
+                    if (project.ProgressPercent < 40)
+                    {
+                        return BadRequest(new { error = $"Milestone 2 requires site progress of at least 40%. Current progress is {project.ProgressPercent}%." });
+                    }
+                    if (project.InvoicedToDate >= m1Amount + m2Amount)
+                    {
+                        return BadRequest(new { error = "Milestone 2 (Progress 50%) has already been invoiced and paid." });
+                    }
+                    payAmount = (m1Amount + m2Amount) - project.InvoicedToDate;
+                    project.InvoicedToDate = m1Amount + m2Amount;
+                    break;
+
+                case 3:
+                    milestoneName = "Milestone 3: Practical Completion / Handover (25%)";
+                    if (project.InvoicedToDate < m1Amount + m2Amount)
+                    {
+                        return BadRequest(new { error = "Milestone 2 (Progress 50%) must be paid before Milestone 3 can be billed." });
+                    }
+                    if (project.ProgressPercent < 90)
+                    {
+                        return BadRequest(new { error = $"Milestone 3 requires site progress of at least 90%. Current progress is {project.ProgressPercent}%." });
+                    }
+                    if (project.InvoicedToDate >= totalBudget)
+                    {
+                        return BadRequest(new { error = "Milestone 3 (Practical Completion 25%) has already been invoiced and paid." });
+                    }
+                    payAmount = totalBudget - project.InvoicedToDate;
+                    project.InvoicedToDate = totalBudget;
+                    if (project.ProgressPercent >= 100)
+                    {
+                        project.Status = "Completed";
+                    }
+                    break;
+
+                default:
+                    return BadRequest(new { error = "Invalid milestone number. Must be 1, 2, or 3." });
+            }
+
+            try
+            {
+                await UbuhlebethuConnectPro.Api.Data.ProjectActivityStore.AddAsync(
+                    _dbContext,
+                    project.Id,
+                    "Milestone",
+                    $"{milestoneName} Settled",
+                    $"Payment simulation of ZAR {payAmount:N2} processed for {milestoneName}. Total invoiced to date: ZAR {project.InvoicedToDate:N2} of ZAR {project.EstimatedCost:N2}.",
+                    payAmount.ToString("F2"),
+                    DateTime.UtcNow.ToString("yyyy-MM-dd"),
+                    "Complete",
+                    null, null, null,
+                    currentUserName
+                );
+            }
+            catch { /* Ignore activity logging if table unavailable */ }
+
+            if (project.QuoteRequestId.HasValue)
+            {
+                var quote = await _dbContext.QuoteRequests.FindAsync(project.QuoteRequestId.Value);
+                if (quote != null)
+                {
+                    if (project.InvoicedToDate >= totalBudget)
+                    {
+                        quote.IsPaid = true;
+                        quote.Status = "Paid";
+                    }
+                    else
+                    {
+                        quote.Status = "Invoiced";
+                    }
+
+                    if (quote.InvoiceId.HasValue)
+                    {
+                        var inv = await _dbContext.Invoices.FindAsync(quote.InvoiceId.Value);
+                        if (inv != null)
+                        {
+                            inv.PaidAmount = project.InvoicedToDate;
+                            if (project.InvoicedToDate >= totalBudget)
+                            {
+                                inv.IsPaid = true;
+                                inv.Status = InvoiceStatus.Paid;
+                            }
+                            else
+                            {
+                                inv.Status = InvoiceStatus.PartiallyPaid;
+                            }
+                        }
+                    }
+                }
+            }
+
+            _dbContext.AuditLogs.Add(new AuditLog
+            {
+                ActionType = "MilestonePaymentSimulation",
+                PerformedBy = currentUserName,
+                TargetUserId = project.ClientUserName,
+                Reason = $"{milestoneName} payment simulation",
+                Details = $"Simulated payment of ZAR {payAmount:N2} for Project {project.QuoteReference} ({project.Title}). Invoiced to date: ZAR {project.InvoicedToDate:N2}.",
+                Timestamp = DateTime.UtcNow
+            });
+
+            await _dbContext.SaveChangesAsync();
+
+            var updatedJob = new Job
+            {
+                Id = project.Id,
+                JobNumber = project.QuoteReference,
+                Description = project.Title,
+                BuildingType = project.ProjectType,
+                ClientName = project.ClientName,
+                ClientUserName = project.ClientUserName,
+                Location = project.Location,
+                Progress = project.ProgressPercent,
+                Variance = project.VariancePercent,
+                EstimatedCost = project.EstimatedCost,
+                InvoicedAmount = project.InvoicedToDate,
+                SiteManager = project.SiteManagerName,
+                NhbrcCompliant = project.NhbrcCompliant,
+                Status = project.Status,
+                Notes = project.Notes
+            };
+
+            return Ok(new
+            {
+                ok = true,
+                message = $"{milestoneName} payment of ZAR {payAmount:N2} simulated successfully.",
+                milestone = requestedMilestone,
+                amountPaid = payAmount,
+                totalInvoiced = project.InvoicedToDate,
+                job = updatedJob
+            });
         }
 
         public class DeleteProjectsRequest

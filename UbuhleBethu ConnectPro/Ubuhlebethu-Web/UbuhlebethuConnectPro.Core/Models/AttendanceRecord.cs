@@ -28,5 +28,7 @@ namespace UbuhlebethuConnectPro.Core.Models
         public double? CheckInLongitude { get; set; }
         
         public bool IsApproved { get; set; }
+        public bool IsOffSite { get; set; }
+        public double? DistanceFromSiteMeters { get; set; }
     }
 }

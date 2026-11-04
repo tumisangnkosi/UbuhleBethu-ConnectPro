@@ -16,6 +16,9 @@ using UbuhlebethuConnectPro.Core.Services.AI;
 using UbuhlebethuConnectPro.Infrastructure.Services;
 using UbuhlebethuConnectPro.Api.Middleware;
 
+// PostgreSQL Npgsql UTC timestamp compatibility
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 // Bootstrap Serilog
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
@@ -59,6 +62,7 @@ try
 
     // Add services to the container.
     builder.Services.AddControllers();
+    builder.Services.AddSignalR();
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(c =>
     {
@@ -110,7 +114,7 @@ try
             {
                 if (Uri.TryCreate(origin, UriKind.Absolute, out var uri))
                 {
-                    return uri.Host == "localhost" || uri.Host.EndsWith("onrender.com", StringComparison.OrdinalIgnoreCase);
+                    return uri.Host == "localhost" || uri.Host.EndsWith("onrender.com", StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("runasp.net", StringComparison.OrdinalIgnoreCase);
                 }
                 return false;
             })
@@ -120,23 +124,71 @@ try
         });
     });
 
-    // Rate Limiting
+    // Rate Limiting (AspNetCoreRateLimiting)
     builder.Services.AddRateLimiter(options =>
     {
-        options.AddFixedWindowLimiter("auth", opt =>
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+        // Rate limiting for Auth endpoints (login / register): 5 requests / min partitioned by client IP to block brute force
+        options.AddPolicy("auth", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous_auth",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 5,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        // Rate limiting for Gemini AI endpoints: 15 requests / min per user/IP to prevent token exhaustion
+        options.AddPolicy("ai", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: httpContext.User?.Identity?.Name
+                    ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                    ?? "anonymous_ai",
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 15,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    QueueLimit = 0
+                }));
+
+        options.OnRejected = async (context, token) =>
         {
-            opt.PermitLimit = 5;
-            opt.Window = TimeSpan.FromMinutes(1);
-            opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-            opt.QueueLimit = 0;
-        });
+            context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            context.HttpContext.Response.ContentType = "application/json";
+
+            var retryAfterSec = 60;
+            if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            {
+                retryAfterSec = (int)Math.Max(1, retryAfter.TotalSeconds);
+            }
+            context.HttpContext.Response.Headers.RetryAfter = retryAfterSec.ToString();
+
+            await context.HttpContext.Response.WriteAsJsonAsync(new
+            {
+                error = "Too many requests. Rate limit exceeded to ensure service stability.",
+                retryAfterSeconds = retryAfterSec,
+                status = 429
+            }, cancellationToken: token);
+        };
     });
+
+    // Health Checks (Database, Storage, Memory)
+    builder.Services.AddHealthChecks()
+        .AddCheck<UbuhlebethuConnectPro.Api.Health.DatabaseHealthCheck>("database", tags: new[] { "ready", "db" })
+        .AddCheck<UbuhlebethuConnectPro.Api.Health.StorageHealthCheck>("storage", tags: new[] { "ready", "storage" })
+        .AddCheck<UbuhlebethuConnectPro.Api.Health.MemoryHealthCheck>("memory", tags: new[] { "ready", "system" });
 
     // Configure EF Core
     builder.Services.AddDbContext<ApplicationDbContext>(options =>
     {
-        options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found."));
+        options.UseNpgsql(
+            builder.Configuration.GetConnectionString("DefaultConnection")
+                ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found."),
+            b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName));
         options.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
     });
 
@@ -163,6 +215,31 @@ try
     // Email Notification Service
     builder.Services.AddScoped<IEmailNotificationService, EmailNotificationService>();
 
+    // Storage Service (Backblaze B2 / S3 & Local Storage Fallback)
+    builder.Services.Configure<StorageOptions>(builder.Configuration.GetSection(StorageOptions.Section));
+    var storageConfig = builder.Configuration.GetSection(StorageOptions.Section).Get<StorageOptions>() ?? new StorageOptions();
+    builder.Services.AddSingleton<LocalStorageService>();
+
+    if (string.Equals(storageConfig.Provider, "s3", StringComparison.OrdinalIgnoreCase) &&
+        !string.IsNullOrWhiteSpace(storageConfig.ServiceUrl) &&
+        !string.IsNullOrWhiteSpace(storageConfig.Bucket))
+    {
+        builder.Services.AddSingleton<Amazon.S3.IAmazonS3>(sp =>
+        {
+            var config = new Amazon.S3.AmazonS3Config
+            {
+                ServiceURL = storageConfig.ServiceUrl,
+                ForcePathStyle = true
+            };
+            return new Amazon.S3.AmazonS3Client(storageConfig.AccessKeyId, storageConfig.SecretAccessKey, config);
+        });
+        builder.Services.AddScoped<IStorageService, S3StorageService>();
+    }
+    else
+    {
+        builder.Services.AddScoped<IStorageService>(sp => sp.GetRequiredService<LocalStorageService>());
+    }
+
     // Phase 3 DI
     builder.Services.AddScoped<IInvoiceFactory, StandardInvoiceFactory>();
     builder.Services.AddScoped<INotificationObserver, DbNotificationObserver>();
@@ -188,6 +265,10 @@ try
     builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.GeminiAIService>();
     builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.GroqAIService>();
     builder.Services.AddHttpClient<UbuhlebethuConnectPro.Core.Services.AI.NvidiaAIService>();
+    builder.Services.Configure<UbuhlebethuConnectPro.Core.Options.AIAssistantOptions>(builder.Configuration.GetSection(UbuhlebethuConnectPro.Core.Options.AIAssistantOptions.Section));
+    // Durable per-user assistant memory (survives restarts; keyed by authenticated username)
+    builder.Services.AddSingleton<UbuhlebethuConnectPro.Core.Services.AI.IUserAIMemoryStore, UbuhlebethuConnectPro.Api.Data.DbUserAIMemoryStore>();
+    builder.Services.AddSingleton<UbuhlebethuConnectPro.Core.Services.AI.IUserAIMemoryService, UbuhlebethuConnectPro.Core.Services.AI.UserAIMemoryService>();
     builder.Services.AddScoped<UbuhlebethuConnectPro.Core.Services.AI.IAIService, UbuhlebethuConnectPro.Core.Services.AI.CompositeAIService>();
     // Phase 3B: Tool executor for AI function calling (accesses project/expense/site-report repos)
     builder.Services.AddScoped<UbuhlebethuConnectPro.Core.Services.AI.AIToolExecutor>();
@@ -221,6 +302,11 @@ try
         });
     }
 
+    var webRootPath = Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
+    Directory.CreateDirectory(webRootPath);
+    Directory.CreateDirectory(Path.Combine(webRootPath, "uploads", "sitereports"));
+    builder.Environment.WebRootPath = webRootPath;
+
     var app = builder.Build();
 
     app.UseMiddleware<GlobalExceptionMiddleware>();
@@ -249,6 +335,12 @@ try
     }
     app.UseCors();
     app.UseRateLimiter();
+    app.UseStaticFiles();
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(webRootPath),
+        RequestPath = ""
+    });
 
     // Automatically apply EF Migrations, then seed. Separate try blocks so a seeding problem is never hidden by (or hides) a migration problem.
     using (var scope = app.Services.CreateScope())
@@ -268,6 +360,8 @@ try
         {
             await UbuhlebethuConnectPro.Api.Data.ProjectActivityStore.EnsureTableAsync(
                 scope.ServiceProvider.GetRequiredService<UbuhlebethuConnectPro.WebApp.Data.ApplicationDbContext>());
+            await UbuhlebethuConnectPro.Api.Data.DbUserAIMemoryStore.EnsureTableAsync(
+                scope.ServiceProvider.GetRequiredService<UbuhlebethuConnectPro.WebApp.Data.ApplicationDbContext>());
             await UbuhlebethuConnectPro.Api.Data.DbSeeder.SeedRolesAndUsersAsync(scope.ServiceProvider);
         }
         catch (Exception ex)
@@ -278,9 +372,52 @@ try
 
     app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).AllowAnonymous();
 
+    // Comprehensive Health Checks Endpoint (/healthz)
+    app.MapHealthChecks("/healthz", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+    {
+        Predicate = _ => true,
+        ResponseWriter = async (context, report) =>
+        {
+            context.Response.ContentType = "application/json";
+            context.Response.StatusCode = report.Status == Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Unhealthy
+                ? StatusCodes.Status503ServiceUnavailable
+                : StatusCodes.Status200OK;
+
+            using var currentProc = System.Diagnostics.Process.GetCurrentProcess();
+            var uptime = DateTime.UtcNow - currentProc.StartTime.ToUniversalTime();
+
+            var payload = new
+            {
+                status = report.Status.ToString(),
+                totalDuration = $"{report.TotalDuration.TotalMilliseconds:F1}ms",
+                checkedAt = DateTime.UtcNow,
+                system = new
+                {
+                    server = "UbuhleBethu-Api",
+                    environment = builder.Environment.EnvironmentName,
+                    framework = Environment.Version.ToString(),
+                    os = Environment.OSVersion.ToString(),
+                    uptime = $"{(int)uptime.TotalDays}d {uptime.Hours}h {uptime.Minutes}m {uptime.Seconds}s"
+                },
+                entries = report.Entries.ToDictionary(
+                    kvp => kvp.Key,
+                    kvp => new
+                    {
+                        status = kvp.Value.Status.ToString(),
+                        description = kvp.Value.Description,
+                        duration = $"{kvp.Value.Duration.TotalMilliseconds:F1}ms",
+                        data = kvp.Value.Data
+                    })
+            };
+
+            await context.Response.WriteAsJsonAsync(payload);
+        }
+    }).AllowAnonymous();
+
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapControllers();
+    app.MapHub<UbuhlebethuConnectPro.Api.Hubs.SiteEventsHub>("/hubs/site-events").AllowAnonymous();
 
     app.Run();
 }
@@ -297,4 +434,5 @@ namespace UbuhlebethuConnectPro.Api
 {
     public partial class ApiProgram { }
 }
+
 

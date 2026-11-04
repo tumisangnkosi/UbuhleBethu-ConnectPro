@@ -1,4 +1,4 @@
-package com.example.ubuhlebethumapp.ui
+﻿package com.example.ubuhlebethumapp.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -38,6 +38,7 @@ import com.example.ubuhlebethumapp.model.ProjectDto
 import com.example.ubuhlebethumapp.network.ApiClient
 import com.example.ubuhlebethumapp.network.CheckInRequest
 import com.example.ubuhlebethumapp.network.CheckOutRequest
+import com.example.ubuhlebethumapp.utils.ImageCompressor
 import com.example.ubuhlebethumapp.worker.SyncWorker
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
@@ -116,7 +117,26 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
 
     private val takePictureLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
         if (success) {
-            Toast.makeText(requireContext(), "Photo captured successfully", Toast.LENGTH_SHORT).show()
+            val path = currentPhotoPath
+            if (path != null) {
+                val file = File(path)
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val result = ImageCompressor.compressImageFile(file)
+                    withContext(Dispatchers.Main) {
+                        if (isAdded) {
+                            val message = if (result.success) {
+                                val sizeText = ImageCompressor.formatFileSize(result.compressedSizeBytes)
+                                "Photo optimized for fast sync ($sizeText)"
+                            } else {
+                                "Photo captured successfully"
+                            }
+                            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            } else {
+                Toast.makeText(requireContext(), "Photo captured successfully", Toast.LENGTH_SHORT).show()
+            }
         } else {
             currentPhotoPath = null
             photoUri = null
@@ -127,28 +147,50 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
     private val scanBarcodeLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == androidx.appcompat.app.AppCompatActivity.RESULT_OK) {
             val barcode = result.data?.getStringExtra("SCAN_RESULT")
-            barcode?.let {
+            barcode?.let { scannedBarcode ->
                 lifecycleScope.launch(Dispatchers.IO) {
-
                     val ctx = context ?: return@launch
-
                     val userId = TokenStore.getUserId(ctx)
 
                     if (userId.isNullOrBlank()) {
-                        android.util.Log.w(
-                            "OFFLINE_SYNC",
-                            "Material not saved: no authenticated account"
-                        )
+                        android.util.Log.w("OFFLINE_SYNC", "Material not saved: no authenticated account")
                         return@launch
                     }
 
                     val db = AppDatabase.getDatabase(ctx)
 
+                    var registeredName: String? = null
+                    var unitCost: Double = 0.0
+
+                    try {
+                        val lookup = ApiClient.materialsService(ctx).lookupMaterial(scannedBarcode)
+                        registeredName = lookup.name
+                        unitCost = lookup.unitCost
+                    } catch (e: Exception) {
+                        val local = db.appDao().getMaterialTaskByBarcode(scannedBarcode)
+                        if (local != null && local.materialName != "Scanned Material") {
+                            registeredName = local.materialName
+                        }
+                    }
+
+                    if (registeredName.isNullOrBlank()) {
+                        withContext(Dispatchers.Main) {
+                            if (!isAdded) return@withContext
+                            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                                .setTitle("Item Not Registered")
+                                .setMessage("Barcode: $scannedBarcode\n\nItem not found / not registered. Please ask your Site Manager to register this barcode.")
+                                .setIcon(android.R.drawable.ic_dialog_alert)
+                                .setPositiveButton("OK", null)
+                                .show()
+                        }
+                        return@launch
+                    }
+
                     val task = MaterialTask(
                         id = UUID.randomUUID().toString(),
                         projectId = selectedProjectId ?: "unknown",
-                        materialName = "Scanned Material",
-                        barcode = it,
+                        materialName = registeredName,
+                        barcode = scannedBarcode,
                         quantity = 1,
                         isScanned = true,
                         ownerUserId = userId
@@ -157,7 +199,8 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
                     db.appDao().insertMaterialTask(task)
                     withContext(Dispatchers.Main) {
                         if (!isAdded) return@withContext
-                        Toast.makeText(ctx, "Material $it scanned and recorded", Toast.LENGTH_SHORT).show()
+                        val costMsg = if (unitCost > 0) " (R${String.format(java.util.Locale.US, "%.2f", unitCost)})" else ""
+                        Toast.makeText(ctx, "✅ $registeredName$costMsg verified & recorded", Toast.LENGTH_LONG).show()
                         enqueueSync()
                     }
                 }
@@ -269,6 +312,20 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
             }
 
             prefs.edit().putString(KEY_NAME, name).apply()
+
+            val selectedProject = loadedProjects.firstOrNull { it.id == selectedProjectId }
+            val projLat = selectedProject?.latitude
+            val projLon = selectedProject?.longitude
+            val projRadius = selectedProject?.geofenceRadiusMeters ?: 300.0
+
+            if (currentLocation != null && projLat != null && projLon != null) {
+                val results = FloatArray(1)
+                Location.distanceBetween(currentLocation!!.latitude, currentLocation!!.longitude, projLat, projLon, results)
+                val dist = results[0]
+                if (dist > (projRadius ?: 300.0)) {
+                    Toast.makeText(requireContext(), "⚠️ Geofence Warning: You are ${dist.toInt()}m from the site (${(projRadius ?: 300.0).toInt()}m allowed). Submission flagged as Off-Site.", Toast.LENGTH_LONG).show()
+                }
+            }
 
             lifecycleScope.launch {
                 val ctx = context ?: return@launch
@@ -396,8 +453,9 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
 
             lifecycleScope.launch {
                 try {
+                    val outgoing = aiChatHistory.dropWhile { it.role != "user" }.takeLast(16)
                     val request = ConversationRequest(
-                        messages = aiChatHistory.toList(),
+                        messages = outgoing,
                         projectId = selectedProjectId,
                         userRole = "FieldWorker"
                     )
@@ -639,6 +697,20 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
 
         btnSubmit?.isEnabled = false
 
+        val selectedProject = loadedProjects.firstOrNull { it.id == projectId }
+        val projLat = selectedProject?.latitude
+        val projLon = selectedProject?.longitude
+        val projRadius = selectedProject?.geofenceRadiusMeters ?: 300.0
+
+        if (currentLocation != null && projLat != null && projLon != null) {
+            val results = FloatArray(1)
+            Location.distanceBetween(currentLocation!!.latitude, currentLocation!!.longitude, projLat, projLon, results)
+            val dist = results[0]
+            if (dist > (projRadius ?: 300.0)) {
+                Toast.makeText(ctx, "⚠️ Geofence Warning: You are ${dist.toInt()}m from the site (${(projRadius ?: 300.0).toInt()}m allowed). Submission flagged as Off-Site.", Toast.LENGTH_LONG).show()
+            }
+        }
+
         val reportEntity = SiteReportEntity(
             id = UUID.randomUUID().toString(),
             projectId = projectId,
@@ -670,13 +742,60 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
 
                 enqueueSync(ctx)
 
+                var directUploadSuccess = false
+                withContext(Dispatchers.IO) {
+                    try {
+                        val textPlain = "text/plain".toMediaTypeOrNull()
+                        val optionalFields = HashMap<String, RequestBody>()
+                        reportEntity.latitude?.let { optionalFields["Latitude"] = it.toString().toRequestBody(textPlain) }
+                        reportEntity.longitude?.let { optionalFields["Longitude"] = it.toString().toRequestBody(textPlain) }
+
+                        var photoPart: MultipartBody.Part? = null
+                        if (!reportEntity.photoPath.isNullOrBlank()) {
+                            val file = File(reportEntity.photoPath)
+                            if (file.exists()) {
+                                ImageCompressor.compressImageFile(file)
+                                val requestFile = file.asRequestBody("image/jpeg".toMediaTypeOrNull())
+                                photoPart = MultipartBody.Part.createFormData("Photo", file.name, requestFile)
+                            }
+                        }
+
+                        ApiClient.siteReportService(ctx).submitSiteReport(
+                            projectId = reportEntity.projectId.toRequestBody(textPlain),
+                            description = reportEntity.description.toRequestBody(textPlain),
+                            progressPercent = reportEntity.progressPercent.toString().toRequestBody(textPlain),
+                            optionalFields = optionalFields,
+                            photo = photoPart,
+                            clientReportId = reportEntity.id.toRequestBody(textPlain)
+                        )
+
+                        val dao = AppDatabase.getDatabase(ctx).appDao()
+                        dao.insertSiteReport(reportEntity.copy(status = "SYNCED"))
+                        dao.deleteSyncQueueItemByEntityId(reportEntity.id)
+                        if (!reportEntity.photoPath.isNullOrBlank()) {
+                            try { File(reportEntity.photoPath).delete() } catch (_: Exception) {}
+                        }
+                        directUploadSuccess = true
+                    } catch (e: Exception) {
+                        android.util.Log.w("SYNC_DIRECT", "Direct upload failed, background SyncWorker will retry: ${e.message}")
+                    }
+                }
+
                 if (!isAdded) return@launch
 
-                Toast.makeText(
-                    ctx,
-                    "Work log saved. It will sync when a connection is available.",
-                    Toast.LENGTH_LONG
-                ).show()
+                if (directUploadSuccess) {
+                    Toast.makeText(
+                        ctx,
+                        "✅ Work log submitted and synced to office!",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        ctx,
+                        "Work log saved locally. Syncing in background...",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
 
                 etWorkLogDesc.setText("")
                 currentPhotoPath = null
@@ -751,16 +870,23 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
     }
 
     private fun refreshList() {
-        if (selectedProjectId == null) return
+        val projId = selectedProjectId ?: return
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val ctx = context ?: return@launch
             try {
-                val res = ApiClient.attendanceService(ctx).listForProject(selectedProjectId!!, today)
+                val res = ApiClient.attendanceService(ctx).listForProject(projId, today)
                 if (res.isSuccessful) {
                     val list = res.body() ?: emptyList()
-                    if (!isAdded || view == null || !::rvAttendance.isInitialized) return@launch
-                    rvAttendance.adapter = AttendanceAdapter(list)
+                    withContext(Dispatchers.Main) {
+                        if (!isAdded || view == null || !::rvAttendance.isInitialized) return@withContext
+                        val existing = rvAttendance.adapter as? AttendanceAdapter
+                        if (existing != null) {
+                            existing.updateList(list)
+                        } else {
+                            rvAttendance.adapter = AttendanceAdapter(list)
+                        }
+                    }
                 }
             } catch (e: Exception) {
                 // Ignore silent errors on refresh
@@ -811,7 +937,7 @@ class FieldWorkerFragment : Fragment(), RefreshableData {
         WorkManager.getInstance(ctx)
             .enqueueUniqueWork(
                 "sync_$userId",
-                androidx.work.ExistingWorkPolicy.KEEP,
+                androidx.work.ExistingWorkPolicy.REPLACE,
                 workRequest
             )
     }

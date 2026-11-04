@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -11,92 +11,32 @@ namespace UbuhlebethuConnectPro.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "UpdatedAt",
-                table: "SupportTickets");
+            migrationBuilder.Sql(@"
+                ALTER TABLE ""SupportTickets"" DROP COLUMN IF EXISTS ""UpdatedAt"";
 
-            migrationBuilder.AddColumn<int>(
-                name: "PaymentMethod",
-                table: "Payments",
-                type: "integer",
-                nullable: false,
-                defaultValue: 0);
+                ALTER TABLE ""Payments"" ADD COLUMN IF NOT EXISTS ""PaymentMethod"" integer NOT NULL DEFAULT 0;
+                ALTER TABLE ""Payments"" ADD COLUMN IF NOT EXISTS ""PaymentStatus"" integer NOT NULL DEFAULT 0;
+                ALTER TABLE ""Payments"" ADD COLUMN IF NOT EXISTS ""ProofPath"" text;
+                ALTER TABLE ""Payments"" ADD COLUMN IF NOT EXISTS ""RecordedBy"" text;
+                ALTER TABLE ""Payments"" ADD COLUMN IF NOT EXISTS ""VerifiedAt"" timestamp with time zone;
+                ALTER TABLE ""Payments"" ADD COLUMN IF NOT EXISTS ""VerifiedBy"" text;
 
-            migrationBuilder.AddColumn<int>(
-                name: "PaymentStatus",
-                table: "Payments",
-                type: "integer",
-                nullable: false,
-                defaultValue: 0);
+                ALTER TABLE ""Invoices"" ADD COLUMN IF NOT EXISTS ""DueDate"" timestamp with time zone NOT NULL DEFAULT '0001-01-01 00:00:00+00';
+                ALTER TABLE ""Invoices"" ADD COLUMN IF NOT EXISTS ""IssueDate"" timestamp with time zone NOT NULL DEFAULT '0001-01-01 00:00:00+00';
+                ALTER TABLE ""Invoices"" ADD COLUMN IF NOT EXISTS ""PaidAmount"" numeric(18,2) NOT NULL DEFAULT 0;
+                ALTER TABLE ""Invoices"" ADD COLUMN IF NOT EXISTS ""Status"" text NOT NULL DEFAULT '';
 
-            migrationBuilder.AddColumn<string>(
-                name: "ProofPath",
-                table: "Payments",
-                type: "text",
-                nullable: true);
-
-            migrationBuilder.AddColumn<string>(
-                name: "RecordedBy",
-                table: "Payments",
-                type: "text",
-                nullable: true);
-
-            migrationBuilder.AddColumn<DateTime>(
-                name: "VerifiedAt",
-                table: "Payments",
-                type: "timestamp with time zone",
-                nullable: true);
-
-            migrationBuilder.AddColumn<string>(
-                name: "VerifiedBy",
-                table: "Payments",
-                type: "text",
-                nullable: true);
-
-            migrationBuilder.AddColumn<DateTime>(
-                name: "DueDate",
-                table: "Invoices",
-                type: "timestamp with time zone",
-                nullable: false,
-                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified));
-
-            migrationBuilder.AddColumn<DateTime>(
-                name: "IssueDate",
-                table: "Invoices",
-                type: "timestamp with time zone",
-                nullable: false,
-                defaultValue: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified));
-
-            migrationBuilder.AddColumn<decimal>(
-                name: "PaidAmount",
-                table: "Invoices",
-                type: "numeric(18,2)",
-                nullable: false,
-                defaultValue: 0m);
-
-            migrationBuilder.AddColumn<string>(
-                name: "Status",
-                table: "Invoices",
-                type: "text",
-                nullable: false,
-                defaultValue: "");
-
-            migrationBuilder.CreateTable(
-                name: "ExpenseRecords",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    ManagerName = table.Column<string>(type: "text", nullable: false),
-                    ItemDescription = table.Column<string>(type: "text", nullable: false),
-                    Amount = table.Column<decimal>(type: "numeric(18,2)", nullable: false),
-                    Status = table.Column<string>(type: "text", nullable: false),
-                    ProjectId = table.Column<Guid>(type: "uuid", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_ExpenseRecords", x => x.Id);
-                });
+                CREATE TABLE IF NOT EXISTS ""ExpenseRecords"" (
+                    ""Id"" uuid NOT NULL,
+                    ""ManagerName"" text NOT NULL,
+                    ""ItemDescription"" text NOT NULL,
+                    ""Amount"" numeric(18,2) NOT NULL,
+                    ""Status"" text NOT NULL,
+                    ""ProjectId"" uuid NOT NULL,
+                    ""CreatedAt"" timestamp with time zone NOT NULL,
+                    CONSTRAINT ""PK_ExpenseRecords"" PRIMARY KEY (""Id"")
+                );
+            ");
         }
 
         /// <inheritdoc />

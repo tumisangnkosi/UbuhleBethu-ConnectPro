@@ -48,15 +48,19 @@ class LoginActivity : BaseActivity() {
             }
 
             if (isValidRole) {
-                // Trigger Biometric Login for existing active session
-                showBiometricPrompt(
-                    onSuccess = {
-                        navigateToMain(existingRole, existingUsername)
-                    },
-                    onError = { error ->
-                        Toast.makeText(this, error, Toast.LENGTH_SHORT).show()
-                    }
-                )
+                val bm = BiometricManager.from(this)
+                val auths = BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK
+                if (bm.canAuthenticate(auths) == BiometricManager.BIOMETRIC_SUCCESS) {
+                    // Trigger Biometric Login for existing active session
+                    showBiometricPrompt(
+                        onSuccess = {
+                            navigateToMain(existingRole, existingUsername)
+                        },
+                        onError = { error ->
+                            Toast.makeText(this, error, Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                }
             } else {
                 TokenStore.clearTokens(this)
             }
@@ -168,22 +172,30 @@ class LoginActivity : BaseActivity() {
     /**
      * Triggers the Android Biometric Prompt (Face ID / Fingerprint)
      */
+    /**
+     * Triggers the Android Biometric Prompt (Face ID / Fingerprint)
+     */
     private fun showBiometricPrompt(
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
         val biometricManager = BiometricManager.from(this)
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK
 
-        when (biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK)) {
+        when (biometricManager.canAuthenticate(authenticators)) {
             BiometricManager.BIOMETRIC_SUCCESS -> {
                 // Hardware is available and biometrics are enrolled
             }
             BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> {
-                onError("This device lacks biometric hardware.")
+                onError("This device does not have biometric hardware.")
                 return
             }
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
-                onError("No Face ID or Fingerprint set up on this device.")
+                onError("No biometric credentials enrolled. Please set up fingerprint or face unlock in system settings.")
+                return
+            }
+            BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> {
+                onError("Biometric sensor is currently unavailable. Please try again or use password.")
                 return
             }
             else -> {
@@ -203,19 +215,26 @@ class LoginActivity : BaseActivity() {
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     super.onAuthenticationError(errorCode, errString)
-                    onError("Authentication canceled or error: $errString")
+                    // If user tapped "Use Password" or dismissed/cancelled, do not show error toast
+                    if (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
+                        errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
+                        errorCode == BiometricPrompt.ERROR_CANCELED) {
+                        return
+                    }
+                    onError(errString.toString())
                 }
 
                 override fun onAuthenticationFailed() {
                     super.onAuthenticationFailed()
-                    onError("Biometric not recognized. Please try again.")
+                    // The system UI already displays "Not recognized. Try again."
                 }
             })
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("BuildRight Security")
-            .setSubtitle("Log in using Face ID or Fingerprint")
+            .setTitle(getString(R.string.app_name))
+            .setSubtitle("Authenticate using Fingerprint or Face Unlock")
             .setNegativeButtonText("Use Password")
+            .setAllowedAuthenticators(authenticators)
             .build()
 
         biometricPrompt.authenticate(promptInfo)
